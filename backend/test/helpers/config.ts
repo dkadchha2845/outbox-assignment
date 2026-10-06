@@ -1,0 +1,27 @@
+import { buildConfig, type Config } from '../../src/config/index.js';
+import { parseEnv } from '../../src/config/env.js';
+import { testDatabaseUrl, testRedisUrl } from './env.js';
+
+/** Fixed values used only by tests. They protect nothing. */
+const TEST_SESSION_SECRET = 'test-session-secret-0123456789-abcdefghij';
+const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+
+/**
+ * Environment variables for a backend under test: the test database, the test
+ * Redis database, no external credentials, and no log output.
+ */
+export function testEnv(overrides: Record<string, string> = {}): Record<string, string> {
+  return {
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    DATABASE_URL: testDatabaseUrl(),
+    REDIS_URL: testRedisUrl(),
+    SESSION_SECRET: TEST_SESSION_SECRET,
+    ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    ...overrides,
+  };
+}
+
+export function testConfig(overrides: Record<string, string> = {}): Config {
+  return buildConfig(parseEnv(testEnv(overrides)));
+}

@@ -1,0 +1,228 @@
+import { readProcessEnv, type Env } from './env.js';
+
+/**
+ * The application's configuration: validated environment variables arranged by
+ * concern, plus values derived from them. Built once at startup and frozen.
+ *
+ * Integrations that need credentials (Google, Slack, the queue dashboard) are
+ * `null` when not configured, so the type system forces every caller to handle
+ * "not configured" explicitly.
+ */
+export interface Config {
+  env: Env['NODE_ENV'];
+  isProduction: boolean;
+  isTest: boolean;
+
+  http: {
+    port: number;
+    /** Scheme, host, and port of the dashboard, with no trailing slash. */
+    frontendOrigin: string;
+    jsonBodyLimit: string;
+  };
+
+  log: {
+    level: Env['LOG_LEVEL'];
+    /** Human-readable output for a developer's terminal; JSON everywhere else. */
+    pretty: boolean;
+  };
+
+  database: { url: string; poolSize: number };
+  redis: { url: string };
+  elasticsearch: { url: string; index: string; apiKey: string | null };
+
+  session: {
+    secret: string;
+    cookieName: string;
+    ttlMs: number;
+    /** Cookies are sent over HTTPS only. Always true in production. */
+    cookieSecure: boolean;
+  };
+
+  /** AES-256-GCM key for secrets stored in the database. */
+  encryptionKey: Buffer;
+
+  google: { clientId: string; clientSecret: string; callbackUrl: string } | null;
+  slack: {
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;
+    apiBaseUrl: string;
+  } | null;
+
+  mail: {
+    transport: Env['MAIL_TRANSPORT'];
+    ethereal: {
+      host: string;
+      port: number;
+      /** Mailbox for a user's first sender. Without it, one is provisioned on demand. */
+      defaultAccount: { user: string; pass: string } | null;
+    };
+  };
+
+  worker: { concurrency: number; emailJobAttempts: number };
+
+  /** System-wide bounds on sending. Senders and campaigns can only be stricter. */
+  sending: {
+    windowMs: number;
+    maxPerWindow: number;
+    minDelayMs: number;
+  };
+
+  limits: {
+    maxRecipientsPerCampaign: number;
+    maxUploadBytes: number;
+  };
+
+  /** Request rate limits for the HTTP API, per window. Unrelated to email sending. */
+  apiRateLimit: {
+    windowMs: number;
+    general: number;
+    auth: number;
+    schedule: number;
+  };
+
+  bullBoard: { user: string; password: string } | null;
+  e2eAuthBypassSecret: string | null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function buildConfig(env: Env): Config {
+  const isProduction = env.NODE_ENV === 'production';
+  const frontendOrigin = new URL(env.FRONTEND_URL).origin;
+
+  const config: Config = {
+    env: env.NODE_ENV,
+    isProduction,
+    isTest: env.NODE_ENV === 'test',
+
+    http: {
+      port: env.PORT,
+      frontendOrigin,
+      // A campaign body is at most 100 KB and 10,000 addresses are about 300 KB.
+      jsonBodyLimit: '2mb',
+    },
+
+    log: {
+      level: env.LOG_LEVEL,
+      pretty: env.NODE_ENV === 'development',
+    },
+
+    database: { url: env.DATABASE_URL, poolSize: env.DATABASE_POOL_SIZE },
+    redis: { url: env.REDIS_URL },
+    elasticsearch: {
+      url: env.ELASTICSEARCH_URL,
+      index: env.ELASTICSEARCH_INDEX,
+      apiKey: env.ELASTICSEARCH_API_KEY ?? null,
+    },
+
+    session: {
+      secret: env.SESSION_SECRET,
+      cookieName: 'rib.sid',
+      ttlMs: 7 * DAY_MS,
+      cookieSecure: isProduction || frontendOrigin.startsWith('https://'),
+    },
+
+    encryptionKey: Buffer.from(env.ENCRYPTION_KEY, 'base64'),
+
+    google:
+      env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+        ? {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+            callbackUrl: env.GOOGLE_CALLBACK_URL,
+          }
+        : null,
+
+    slack:
+      env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET && env.SLACK_REDIRECT_URI
+        ? {
+            clientId: env.SLACK_CLIENT_ID,
+            clientSecret: env.SLACK_CLIENT_SECRET,
+            redirectUri: env.SLACK_REDIRECT_URI,
+            apiBaseUrl: env.SLACK_API_BASE_URL.replace(/\/+$/, ''),
+          }
+        : null,
+
+    mail: {
+      transport: env.MAIL_TRANSPORT,
+      ethereal: {
+        host: env.ETHEREAL_HOST,
+        port: env.ETHEREAL_PORT,
+        defaultAccount:
+          env.ETHEREAL_USER && env.ETHEREAL_PASS
+            ? { user: env.ETHEREAL_USER, pass: env.ETHEREAL_PASS }
+            : null,
+      },
+    },
+
+    worker: {
+      concurrency: env.WORKER_CONCURRENCY,
+      emailJobAttempts: env.EMAIL_JOB_ATTEMPTS,
+    },
+
+    sending: {
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      maxPerWindow: env.MAX_EMAILS_PER_HOUR_PER_SENDER,
+      minDelayMs: env.MIN_SEND_DELAY_MS,
+    },
+
+    limits: {
+      maxRecipientsPerCampaign: env.MAX_RECIPIENTS_PER_CAMPAIGN,
+      maxUploadBytes: env.MAX_UPLOAD_BYTES,
+    },
+
+    apiRateLimit: {
+      windowMs: 60_000,
+      general: 300,
+      auth: 20,
+      schedule: 10,
+    },
+
+    bullBoard:
+      env.BULL_BOARD_USER && env.BULL_BOARD_PASSWORD
+        ? { user: env.BULL_BOARD_USER, password: env.BULL_BOARD_PASSWORD }
+        : null,
+
+    e2eAuthBypassSecret: env.E2E_AUTH_BYPASS_SECRET ?? null,
+  };
+
+  return deepFreeze(config);
+}
+
+/** Reads, validates, and freezes the configuration of the running process. */
+export function loadConfig(): Config {
+  return buildConfig(readProcessEnv());
+}
+
+/**
+ * A summary that is safe to log at startup: what is configured and how, with no
+ * secret and no credential-bearing URL in it.
+ */
+export function describeConfig(config: Config): Record<string, unknown> {
+  return {
+    env: config.env,
+    port: config.http.port,
+    frontendOrigin: config.http.frontendOrigin,
+    logLevel: config.log.level,
+    databaseHost: hostOf(config.database.url),
+    redisHost: hostOf(config.redis.url),
+    elasticsearchHost: hostOf(config.elasticsearch.url),
+    mailTransport: config.mail.transport,
+    googleLogin: config.google ? 'configured' : 'not configured',
+    slack: config.slack ? 'configured' : 'not configured',
+    bullBoard: config.bullBoard ? 'configured' : 'not configured',
+    workerConcurrency: config.worker.concurrency,
+    sending: config.sending,
+  };
+}
+
+function hostOf(connectionUrl: string): string {
+  return new URL(connectionUrl).host;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== 'object' || ArrayBuffer.isView(value)) return value;
+  for (const child of Object.values(value)) deepFreeze(child);
+  return Object.freeze(value);
+}

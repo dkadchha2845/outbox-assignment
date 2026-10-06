@@ -1,13 +1,14 @@
+import { describeConfig, loadConfig } from './config/index.js';
 import { createApp } from './http/app.js';
 import { closeHttpServer, registerShutdown } from './lib/shutdown.js';
 
-// Port handling and logging are deliberately minimal here. The typed
-// configuration (Task 3.2) and the structured logger (Task 3.6) replace them.
-const port = Number(process.env.PORT ?? 4000);
+// Logging is deliberately minimal here; the structured logger replaces it in Task 3.6.
+const config = loadConfig();
 
-const app = createApp();
-const server = app.listen(port, () => {
-  process.stdout.write(`API listening on port ${port}\n`);
+const app = createApp({ config });
+const server = app.listen(config.http.port, () => {
+  process.stdout.write(`API listening on port ${config.http.port}\n`);
+  process.stdout.write(`${JSON.stringify(describeConfig(config))}\n`);
 });
 
 registerShutdown({

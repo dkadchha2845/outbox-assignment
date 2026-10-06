@@ -1,16 +1,23 @@
 import express, { type Express } from 'express';
+import type { Config } from '../config/index.js';
 import type { ErrorEnvelope } from './envelope.js';
 import { healthRouter } from './routes/health.js';
+
+/** Everything the HTTP layer needs from the outside. Tests pass their own. */
+export interface AppDependencies {
+  config: Config;
+}
 
 /**
  * Builds the Express application without starting a server, so tests can drive
  * it in-process and `server.ts` decides when and where to listen.
  */
-export function createApp(): Express {
+export function createApp(deps: AppDependencies): Express {
+  const { config } = deps;
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: config.http.jsonBodyLimit }));
 
   app.use(healthRouter());
 

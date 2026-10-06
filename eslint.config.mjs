@@ -41,9 +41,24 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    // Application code logs through the structured logger, never the console.
     files: ['backend/src/**/*.ts'],
-    rules: { 'no-console': 'error' },
+    rules: {
+      // Application code logs through the structured logger, never the console.
+      'no-console': 'error',
+      // Configuration is read and validated in one place.
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'process',
+          property: 'env',
+          message: 'Read configuration from the Config object (src/config), not process.env.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['backend/src/config/env.ts'],
+    rules: { 'no-restricted-properties': 'off' },
   },
   {
     files: ['frontend/**/*.{ts,tsx}'],

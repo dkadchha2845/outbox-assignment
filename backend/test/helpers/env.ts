@@ -34,3 +34,26 @@ export function testDatabaseUrl(): string {
 
   return url;
 }
+
+/**
+ * Returns the URL of the Redis database the test suites may use.
+ *
+ * Tests flush it, so it must not be database 0, which development uses.
+ */
+export function testRedisUrl(): string {
+  loadRootEnv();
+
+  const url = process.env.TEST_REDIS_URL;
+  if (!url) {
+    throw new Error('TEST_REDIS_URL is not set. Copy .env.example to .env and fill it in.');
+  }
+
+  const databaseIndex = Number(new URL(url).pathname.replace(/^\//, '') || '0');
+  if (!Number.isInteger(databaseIndex) || databaseIndex < 1) {
+    throw new Error(
+      'Refusing to run tests against Redis database 0: TEST_REDIS_URL must end in /1 or higher.',
+    );
+  }
+
+  return url;
+}

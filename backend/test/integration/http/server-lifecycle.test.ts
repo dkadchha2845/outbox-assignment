@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { testEnv } from '../../helpers/config.js';
 import { freePort, startProcess, type RunningProcess } from '../../helpers/process.js';
 
 /**
@@ -14,7 +15,7 @@ describe('API process lifecycle', () => {
 
   it('starts, serves /health, and exits 0 on SIGTERM', async () => {
     const port = await freePort();
-    running = startProcess('src/server.ts', { PORT: String(port) });
+    running = startProcess('src/server.ts', testEnv({ PORT: String(port) }));
     await running.waitForOutput('listening');
 
     const response = await fetch(`http://127.0.0.1:${port}/health`);
@@ -29,7 +30,7 @@ describe('API process lifecycle', () => {
 
   it('exits 0 on SIGINT as well', async () => {
     const port = await freePort();
-    running = startProcess('src/server.ts', { PORT: String(port) });
+    running = startProcess('src/server.ts', testEnv({ PORT: String(port) }));
     await running.waitForOutput('listening');
 
     running.child.kill('SIGINT');
@@ -39,7 +40,7 @@ describe('API process lifecycle', () => {
 
   it('is not held open by an idle keep-alive connection', async () => {
     const port = await freePort();
-    running = startProcess('src/server.ts', { PORT: String(port) });
+    running = startProcess('src/server.ts', testEnv({ PORT: String(port) }));
     await running.waitForOutput('listening');
 
     // fetch keeps the connection alive after the response has been read.

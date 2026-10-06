@@ -255,11 +255,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** Supertest on `/health`; unknown route returns `404` in the error envelope.
 - **Done when:** server starts and stops cleanly.
 
-### TASK 3.2 — Configuration system · NOT STARTED
+### TASK 3.2 — Configuration system · COMPLETED
 - **Purpose:** One typed source of configuration.
 - **Depends on:** 3.1.
-- **Files:** `backend/src/config/index.ts`.
-- **Notes:** Derived values (effective bounds, cookie flags) computed once; no `process.env` reads outside this module.
+- **Files:** `backend/src/config/{index,env}.ts`, `eslint.config.mjs`, `backend/test/helpers/config.ts`, `backend/test/unit/config/config.test.ts`.
+- **Notes:** Derived values (effective bounds, cookie flags) computed once; no `process.env` reads outside `config/env.ts`, enforced by an ESLint rule. Integrations without credentials are `null` in the type, so callers must handle "not configured". `describeConfig()` gives a secret-free summary for the startup log.
 - **Acceptance:** Config object is typed and frozen.
 - **Tests:** unit test of derived values.
 - **Done when:** a lint rule or grep confirms no other `process.env` access.
