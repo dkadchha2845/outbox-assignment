@@ -14,7 +14,7 @@ export interface TestQueue {
  * `useTestRedis()` or `useTestApp()`, which empty that database before each
  * test and so remove all jobs.
  */
-export function useTestQueue(options: { attempts?: number } = {}): TestQueue {
+export function useTestQueue(options: { attempts?: number; backoffMs?: number } = {}): TestQueue {
   const connections: RedisClient[] = [];
   const connect = (role: 'producer' | 'worker'): RedisClient => {
     const connection = createQueueConnection({
@@ -30,6 +30,7 @@ export function useTestQueue(options: { attempts?: number } = {}): TestQueue {
   const queue = createEmailQueue({
     connection: connect('producer'),
     attempts: options.attempts ?? 4,
+    ...(options.backoffMs === undefined ? {} : { backoffMs: options.backoffMs }),
   });
 
   beforeAll(async () => {

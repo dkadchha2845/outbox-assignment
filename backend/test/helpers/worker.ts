@@ -1,7 +1,10 @@
 import { afterEach } from 'vitest';
 import type { Database } from '../../src/db/client.js';
 import type { AppLogger } from '../../src/lib/logger.js';
-import { createEmailRepository } from '../../src/modules/emails/email.repository.js';
+import {
+  createEmailRepository,
+  type EmailRepository,
+} from '../../src/modules/emails/email.repository.js';
 import type { MailTransport } from '../../src/modules/mail/transport.js';
 import { createQueueConnection } from '../../src/redis/client.js';
 import { createEmailProcessor } from '../../src/workers/email-send.processor.js';
@@ -16,7 +19,12 @@ import { testRedisUrl } from './env.js';
  * a test starts is closed when that test ends.
  */
 export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
-  start: (options: { transport: MailTransport; concurrency?: number }) => Promise<EmailSendWorker>;
+  start: (options: {
+    transport: MailTransport;
+    concurrency?: number;
+    /** Replaces the email repository, to make its writes fail on purpose. */
+    emails?: EmailRepository;
+  }) => Promise<EmailSendWorker>;
 } {
   const running: { worker: EmailSendWorker; disconnect: () => void }[] = [];
 
@@ -30,7 +38,7 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
   });
 
   return {
-    async start({ transport, concurrency = 5 }) {
+    async start({ transport, concurrency = 5, emails }) {
       const connection = createQueueConnection({
         url: testRedisUrl(),
         name: 'test-worker',
@@ -42,8 +50,9 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
         concurrency,
         logger: deps.logger,
         processor: createEmailProcessor({
-          emails: createEmailRepository(deps.db),
+          emails: emails ?? createEmailRepository(deps.db),
           transport,
+          sleep: () => Promise.resolve(),
           logger: deps.logger,
         }),
       });

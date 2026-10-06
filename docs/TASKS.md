@@ -453,11 +453,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** integration: schedule with zero delay, run the worker, assert `SENT`.
 - **Done when:** test passes.
 
-### TASK 6.4 — Job lifecycle · NOT STARTED
+### TASK 6.4 — Job lifecycle · COMPLETED
 - **Purpose:** Correct handling of every outcome.
 - **Depends on:** 6.3.
-- **Files:** worker, job options.
-- **Notes:** Attempts, backoff, retention, `moveToDelayed` with `DelayedError`, `UnrecoverableError`.
+- **Files:** `backend/src/workers/{email-send.processor,defer}.ts`, `backend/src/queues/email-queue.ts`, `backend/test/integration/worker/lifecycle.test.ts`.
+- **Notes:** Attempts, backoff, retention, `moveToDelayed` with `DelayedError`, `UnrecoverableError`. Verified against BullMQ 6.3.11: a job allowed one attempt deferred itself three times and then completed, with `attemptsMade` at 0 on every run, so waiting never uses up a retry. A temporary failure releases the email to SCHEDULED and lets BullMQ retry with exponential backoff; the last allowed attempt marks it FAILED (`ATTEMPTS_EXHAUSTED`). A refusal fails once. An uncertain outcome, or any error the transport could not classify, fails once as `AMBIGUOUS_SMTP_OUTCOME` and is never retried. If the send succeeded but the database write fails, the write is retried, not the send; if it keeps failing the row stays in PROCESSING and the job ends, which Task 8.4 builds on. A sender deactivated after scheduling fails its emails with `SENDER_INACTIVE` without contacting the mail server.
 - **Acceptance:** Transient error retries; permanent error fails once; a deferred job does not lose an attempt.
 - **Tests:** each path with an injected transport; assert `attemptsMade` after a deferral.
 - **Done when:** tests pass.

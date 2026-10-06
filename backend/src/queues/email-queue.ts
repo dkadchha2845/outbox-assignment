@@ -29,6 +29,9 @@ export interface SendEmailJobResult {
 export type EmailQueue = Queue<SendEmailJobData, SendEmailJobResult, typeof SEND_EMAIL_JOB>;
 export type SendEmailJob = Job<SendEmailJobData, SendEmailJobResult, typeof SEND_EMAIL_JOB>;
 
+/** Wait before the first retry; it doubles for each one after. */
+export const DEFAULT_BACKOFF_MS = 30_000;
+
 const SECOND = 1;
 const HOUR = 3600 * SECOND;
 const DAY = 24 * HOUR;
@@ -45,10 +48,10 @@ const DAY = 24 * HOUR;
  *              not make a resend possible: the database, not the job ID, is
  *              what stops a sent email from being sent again.
  */
-export function emailJobDefaults(options: { attempts: number }): JobsOptions {
+export function emailJobDefaults(options: { attempts: number; backoffMs?: number }): JobsOptions {
   return {
     attempts: options.attempts,
-    backoff: { type: 'exponential', delay: 30_000 },
+    backoff: { type: 'exponential', delay: options.backoffMs ?? DEFAULT_BACKOFF_MS },
     removeOnComplete: { age: 1 * DAY, count: 10_000 },
     removeOnFail: { age: 7 * DAY },
   };
@@ -58,9 +61,11 @@ export function createEmailQueue(options: {
   /** A connection made with `createQueueConnection({ role: 'producer' })`. */
   connection: RedisClient;
   attempts: number;
+  /** Shortened by tests so they do not wait half a minute for a retry. */
+  backoffMs?: number;
 }): EmailQueue {
   return new Queue(EMAIL_QUEUE, {
     connection: options.connection,
-    defaultJobOptions: emailJobDefaults({ attempts: options.attempts }),
+    defaultJobOptions: emailJobDefaults(options),
   });
 }
