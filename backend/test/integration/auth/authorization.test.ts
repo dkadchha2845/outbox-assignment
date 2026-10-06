@@ -67,7 +67,9 @@ describe('authorization', () => {
         sendersController: anyController(),
         emailsController: anyController(),
         recipientsController: anyController(),
+        campaignsController: anyController(),
         upload: () => undefined,
+        scheduleLimiter: () => undefined,
       });
 
       const layers = router.stack.map((layer) => {

@@ -139,6 +139,12 @@ The worker command is added in Phase 6.
 - In a handler, get the signed-in user with `currentUser(req)`. Pass `user.id` to every repository call that touches user-owned data.
 - Tests sign in with `loginAs(app)` or `twoUsers(app)` (the test-only login route). Use `useGoogleStub()` only when the test is about the Google flow itself.
 - Constant-time comparison for any secret: `constantTimeEqual` in `src/lib/secure-compare.ts`.
+- Secrets stored in the database go through `createSecretBox(config.encryptionKey)` (`src/lib/crypto.ts`) with a context string that names the row and field, for example `sender:<id>:smtp-password`.
+- Sending limits are combined only in `src/modules/rate-limit/effective-limits.ts`: minimum of the limits, maximum of the delays. A user-supplied value outside the allowed range is rejected with the bound stated, never clamped.
+- Email status changes go through the transition methods of `src/modules/emails/email.repository.ts` and nothing else. Each is one conditional UPDATE; act on its boolean result.
+- Recipient lists are run through `classifyRecipients` on the server every time, whatever the client already validated.
+- HTML from the client goes through `cleanBody` (`src/modules/campaigns/html.ts`) before it is stored.
+- Only repositories import Prisma. A service that needs a transaction asks its repository for one method that does the whole thing (see `createWithEmails`).
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

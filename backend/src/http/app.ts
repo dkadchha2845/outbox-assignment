@@ -7,6 +7,8 @@ import { recordAudit } from '../modules/audit/audit.service.js';
 import { createAuthService } from '../modules/auth/auth.service.js';
 import { createGoogleIdentity, type GoogleIdentity } from '../modules/auth/google-identity.js';
 import { createUserRepository } from '../modules/auth/user.repository.js';
+import { createCampaignRepository } from '../modules/campaigns/campaign.repository.js';
+import { createScheduleService } from '../modules/campaigns/schedule.service.js';
 import { createEmailRepository } from '../modules/emails/email.repository.js';
 import { createEmailService } from '../modules/emails/email.service.js';
 import { createRecipientsService } from '../modules/recipients/recipients.service.js';
@@ -15,6 +17,7 @@ import { createSenderRepository } from '../modules/senders/sender.repository.js'
 import { createSenderService } from '../modules/senders/sender.service.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
+import { createCampaignsController } from './controllers/campaigns.controller.js';
 import { createEmailsController } from './controllers/emails.controller.js';
 import { createRecipientsController } from './controllers/recipients.controller.js';
 import { createSendersController } from './controllers/senders.controller.js';
@@ -84,9 +87,10 @@ export function createApp(deps: AppDependencies): Express {
   const authController = createAuthController({ config, auth, logger });
 
   const secrets = createSecretBox(config.encryptionKey);
+  const senderRepository = createSenderRepository(deps.db);
   const senderService = createSenderService({
     config,
-    senders: createSenderRepository(deps.db),
+    senders: senderRepository,
     secrets,
     provisioner: deps.mailboxProvisioner ?? null,
   });
@@ -95,6 +99,14 @@ export function createApp(deps: AppDependencies): Express {
   const emailRepository = createEmailRepository(deps.db);
   const emailsController = createEmailsController(createEmailService(emailRepository));
   const recipientsController = createRecipientsController(createRecipientsService(config));
+  const campaignsController = createCampaignsController(
+    createScheduleService({
+      config,
+      senders: senderRepository,
+      campaigns: createCampaignRepository(deps.db),
+      logger,
+    }),
+  );
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.http.trustProxy);
@@ -135,7 +147,9 @@ export function createApp(deps: AppDependencies): Express {
       sendersController,
       emailsController,
       recipientsController,
+      campaignsController,
       upload: singleFileUpload(config),
+      scheduleLimiter: limiters.schedule,
     }),
   );
 

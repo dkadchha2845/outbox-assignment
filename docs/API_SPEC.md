@@ -53,7 +53,7 @@ Error:
 
 ### Error codes
 
-`VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_FILE`, `INVALID_RECIPIENTS`, `TOO_MANY_RECIPIENTS`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `OAUTH_STATE_MISMATCH`, `OAUTH_FAILED`, `SLACK_NOT_CONNECTED`, `SLACK_ERROR`, `SEARCH_UNAVAILABLE`, `QUEUE_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
+`BAD_REQUEST`, `VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_FILE`, `INVALID_RECIPIENTS`, `TOO_MANY_RECIPIENTS`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `OAUTH_STATE_MISMATCH`, `OAUTH_FAILED`, `NOT_CONFIGURED`, `UNSUPPORTED_MEDIA_TYPE`, `SLACK_NOT_CONNECTED`, `SLACK_ERROR`, `SEARCH_UNAVAILABLE`, `QUEUE_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
 ### Pagination
 
@@ -135,11 +135,18 @@ Creates a sender backed by a newly provisioned Ethereal account.
 { "displayName": "Oliver (Sales)", "hourlyLimit": 100, "minDelayMs": 3000 }
 ```
 
-`hourlyLimit` and `minDelayMs` are optional. `201` with the sender. `503 SERVICE_UNAVAILABLE` if Ethereal cannot be reached.
+`hourlyLimit` and `minDelayMs` are optional and may only be stricter than the system's: a larger limit or a shorter delay is rejected with `422` and the bound stated. Unknown fields are rejected. `201` with the sender. The user's first sender becomes their default.
+
+Errors: `409 CONFLICT` at 20 senders; `503 NOT_CONFIGURED` when mailbox provisioning is not configured on the server.
 
 ### `PATCH /api/senders/:id`
 
 Updates `displayName`, `hourlyLimit`, `minDelayMs`, `isDefault`, or `isActive`. `200` with the sender.
+
+- `hourlyLimit: null` or `minDelayMs: null` removes the sender's own value, so the system value applies.
+- `isDefault` accepts only `true`: a default is replaced by choosing another, which clears the flag on the previous one.
+- `409 CONFLICT` when deactivating the default sender, or making an inactive sender the default.
+- `404` for an unknown sender and for one that belongs to another user. Senders cannot be deleted, only deactivated.
 
 ## 5. Recipients
 
@@ -165,13 +172,15 @@ Updates `displayName`, `hourlyLimit`, `minDelayMs`, `isDefault`, or `isActive`. 
 
 Parsing rules: a byte-order mark is stripped; if a header row names an email column (`email`, `e-mail`, `email address`, case-insensitive) that column is used, otherwise the first column whose cells mostly look like addresses; `.txt` files may separate addresses by newline, comma, semicolon, or whitespace; addresses are trimmed and lowercased before comparison; blank rows are ignored.
 
-Errors: `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_FILE_TYPE`, `422 INVALID_FILE` (not UTF-8 text, empty, or no addresses found), `422 TOO_MANY_RECIPIENTS`.
+An address is compared in lowercase. `Name <address>` is accepted and unwrapped. Quoted names, IP-address domains, and non-ASCII local parts are rejected as invalid. The file's name only selects the parser; its declared content type is ignored; a file whose content is not UTF-8 text is refused whatever it is called. A file whose rows are all invalid is a normal `200` result with `valid: []`.
+
+Errors: `400 BAD_REQUEST` (more than one file, a file in another field, or extra form fields), `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_FILE_TYPE` (not `.csv` or `.txt`), `422 VALIDATION_ERROR` (no file attached), `422 INVALID_FILE` (not UTF-8 text, empty, or no addresses found), `422 TOO_MANY_RECIPIENTS` (more unique valid addresses than `MAX_RECIPIENTS_PER_CAMPAIGN`).
 
 ## 6. Scheduling
 
 ### `POST /api/emails/schedule`
 
-Header: `Idempotency-Key: <uuid>`. Optional; the server generates one if absent, in which case retries are not de-duplicated.
+Header: `Idempotency-Key`, 8 to 128 characters from letters, digits, and `_ . : -` (a UUID is the usual choice). Optional; the server generates one if absent, in which case retries are not de-duplicated. Limited to 10 requests per minute per user.
 
 ```json
 {
@@ -188,12 +197,12 @@ Header: `Idempotency-Key: <uuid>`. Optional; the server generates one if absent,
 | Field | Rules |
 | --- | --- |
 | `senderId` | An active sender owned by the caller. |
-| `subject` | 1 to 200 characters after trimming. |
-| `bodyHtml` | 1 character to 100 KB. Sanitized on the server. Must contain visible text. |
+| `subject` | 1 to 200 characters after trimming, on a single line. |
+| `bodyHtml` | 1 character to 100 KB. Sanitized on the server against an allowlist (paragraphs, headings, lists, quotes, bold, italic, underline, strike, links, text alignment); everything else, including scripts, images, and event handlers, is removed. Must contain visible text after sanitizing. |
 | `recipients` | 1 to `MAX_RECIPIENTS_PER_CAMPAIGN` addresses. Validated again on the server. Duplicates are removed and counted. Any invalid address fails the request. |
 | `startAt` | ISO 8601 or `null` for now. No more than 60 seconds in the past, no more than one year ahead. |
-| `delaySeconds` | Number, at least the sender's floor, at most 3600. |
-| `hourlyLimit` | Integer, at least 1, at most the sender's ceiling. |
+| `delaySeconds` | Number (decimals allowed), at least the sender's minimum delay, at most 3600. |
+| `hourlyLimit` | Integer, at least 1, at most the sender's hourly limit. |
 
 `201`:
 
@@ -214,7 +223,9 @@ Header: `Idempotency-Key: <uuid>`. Optional; the server generates one if absent,
 
 `lastPlannedSendAt` is the planned time of the last email before rate limiting. With 250 emails and a limit of 200 per hour, the last 50 will be moved into the next window at run time.
 
-Idempotency: the same key with the same payload returns `200` with the original result and `"replayed": true`. The same key with a different payload returns `409 IDEMPOTENCY_KEY_REUSED`.
+Idempotency: the same key with the same payload returns `200` with the original result and `"replayed": true`. The same key with a different payload returns `409 IDEMPOTENCY_KEY_REUSED`. Keys are per user. The check happens before any rule that depends on the clock, so a retry that arrives after the start time has passed still gets the original result. Two identical requests arriving at the same moment create one campaign: one answers `201`, the other `200`.
+
+Unknown fields are rejected, and so is any attempt to supply a count: the server stores what it validated and reports that.
 
 Other errors: `422 VALIDATION_ERROR`, `422 INVALID_RECIPIENTS` (with up to 50 offending values in `details`), `404 NOT_FOUND` (sender), `503 QUEUE_UNAVAILABLE`.
 

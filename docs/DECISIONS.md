@@ -192,3 +192,24 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** The third.
 - **Reason:** Linking is needed so that data created before a first login (the development seed) becomes the user's. Always linking is unsafe: a company can reassign an address to a new person, who would then inherit the previous owner's account. Google's guidance is to treat the account ID, not the email, as the identity.
 - **Trade-off:** A person whose address was genuinely moved to a new Google account cannot log in and sees `account_conflict`. Resolving that would need an account-recovery flow, which is out of scope.
+
+## D-28 Idempotent scheduling: a client key, a payload hash, and the check before the clock
+
+- **Options:** No idempotency at the API (rely on the UI disabling its button); de-duplicate on a hash of the payload alone; a client-supplied key; a key plus a payload hash.
+- **Chosen:** `Idempotency-Key` from the client, unique per user in the database, stored with a SHA-256 of the normalized request. Same key and same hash returns the original result; same key and a different hash is `409`. The lookup runs before any validation that depends on the clock or on current state.
+- **Reason:** A hash alone would stop a user from deliberately scheduling the same campaign twice. A key alone would let a client bug reuse a key for a different request and silently get the wrong campaign back. Checking before the clock matters because a retry is by definition later than the original: validated afresh, a request whose start time has since passed would be refused as "in the past" even though it already succeeded. The unique constraint, not the lookup, is what holds under concurrency: of two simultaneous identical requests one insert wins and the other is answered as a replay of it.
+- **Trade-off:** A request without the header gets a generated key and is never de-duplicated. The dashboard always sends one.
+
+## D-29 Any invalid recipient fails the whole schedule request
+
+- **Options:** Skip invalid addresses and schedule the rest; reject the request.
+- **Chosen:** Reject with `422 INVALID_RECIPIENTS`, listing up to 50. Duplicates, by contrast, are removed and counted.
+- **Reason:** The user confirmed a specific number of emails on screen. Scheduling fewer than that without saying so would break the promise that what was confirmed is what is sent. The upload endpoint has already shown them which rows are invalid, so a clean request is easy to produce. Dropping a duplicate changes nothing about who receives the email, so it is safe to do quietly and report.
+- **Trade-off:** A client that skips the preview has to clean its list itself.
+
+## D-30 The message body is sanitized once, on write, against an allowlist
+
+- **Options:** Store what the editor sent and escape or sanitize when displaying; sanitize on write; sanitize in both places.
+- **Chosen:** Sanitize on write with `sanitize-html` and an allowlist that matches the editor's toolbar. Store the clean HTML and a plain-text rendering.
+- **Reason:** The API can be called directly, so the editor is not a trust boundary. Sanitizing on write means every later reader (the dashboard, the search index, the outgoing email) gets safe content without having to remember to make it safe, and an allowlist fails closed when HTML gains a new dangerous feature. Images are not on the list: they are what tracking pixels are made of, and attachments are out of scope.
+- **Trade-off:** If the allowlist is later widened, bodies stored before that keep their narrower formatting.

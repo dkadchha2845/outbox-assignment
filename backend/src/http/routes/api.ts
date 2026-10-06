@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { UserRepository } from '../../modules/auth/user.repository.js';
 import type { AuthController } from '../controllers/auth.controller.js';
+import type { CampaignsController } from '../controllers/campaigns.controller.js';
 import type { EmailsController } from '../controllers/emails.controller.js';
 import type { RecipientsController } from '../controllers/recipients.controller.js';
 import type { SendersController } from '../controllers/senders.controller.js';
@@ -13,8 +14,11 @@ export interface ApiRouterDependencies {
   sendersController: SendersController;
   emailsController: EmailsController;
   recipientsController: RecipientsController;
+  campaignsController: CampaignsController;
   /** Reads one uploaded file into memory, within the configured size limit. */
   upload: RequestHandler;
+  /** A tighter request limit for scheduling, which is expensive. */
+  scheduleLimiter: RequestHandler;
 }
 
 /**
@@ -46,6 +50,7 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   router.patch('/senders/:id', deps.sendersController.update);
 
   router.post('/emails/recipients/parse', deps.upload, deps.recipientsController.parse);
+  router.post('/emails/schedule', deps.scheduleLimiter, deps.campaignsController.schedule);
 
   // The fixed paths come before `/:id`, or "scheduled" would be read as an ID.
   router.get('/emails/scheduled', deps.emailsController.listScheduled);

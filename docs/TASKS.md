@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 3 complete. Phase 4 (Google auth) is built and tested but IN REVIEW: Task 4.3's live Google login needs the user's credentials. Next: Phase 5 (Email domain), awaiting approval.
+Last updated: 2026-10-06 · Phases 0 to 3 complete. Phase 4 (Google auth) is built and tested but IN REVIEW: Task 4.3's live Google login needs the user's credentials. Phase 5 (Email domain) complete. Next: Phase 6 (BullMQ), awaiting approval.
 
 ## Rules
 
@@ -30,7 +30,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 2 | Database | 5 | COMPLETED |
 | 3 | Backend foundation | 6 | COMPLETED |
 | 4 | Google auth | 6 | IN REVIEW |
-| 5 | Email domain | 6 | IN PROGRESS |
+| 5 | Email domain | 6 | COMPLETED |
 | 6 | BullMQ | 6 | NOT STARTED |
 | 7 | SMTP | 5 | NOT STARTED |
 | 8 | Reliability | 5 | NOT STARTED |
@@ -411,11 +411,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** validator table test; endpoint tests for valid file, oversized, wrong type, binary content, empty.
 - **Done when:** tests pass.
 
-### TASK 5.6 — Scheduling API (database half) · NOT STARTED
+### TASK 5.6 — Scheduling API (database half) · COMPLETED
 - **Purpose:** Accept and persist a schedule request.
 - **Depends on:** 5.3, 5.5.
-- **Files:** `backend/src/modules/campaigns/schedule.service.ts`, routes, controller, schemas, HTML sanitizer.
-- **Notes:** Zod validation, server-side re-validation of recipients, sanitization, one transaction, idempotency key and request hash. Enqueueing is added in 6.2; until then rows have `enqueuedAt` null.
+- **Files:** `backend/src/modules/campaigns/{schedule.service,html}.ts`, `backend/src/http/{controllers/campaigns.controller,schemas/schedule}.ts`, `backend/src/http/routes/api.ts`, `backend/test/unit/campaigns/html.test.ts`, `backend/test/integration/campaigns/schedule.test.ts`.
+- **Notes:** Zod validation, server-side re-validation of recipients, sanitization, one transaction, idempotency key and request hash. Enqueueing is added in 6.2; until then rows have `enqueuedAt` null. Any invalid recipient fails the request (D-29); duplicates are removed and counted. The idempotency check runs before clock-dependent validation, and the unique constraint decides simultaneous duplicates (D-28). The body is sanitized on write against an allowlist (D-30). The route has its own request limit of 10 per minute per user.
 - **Acceptance:** Valid request creates one campaign and N emails; invalid input returns `422`; a replay returns the original; a reused key with a different payload returns `409`.
 - **Tests:** endpoint tests for each rule in `API_SPEC.md` section 6; 1,000-recipient insert; script tags stripped from the body.
 - **Done when:** tests pass.
