@@ -15,7 +15,8 @@ const integer = (min: number, max: number) => z.coerce.number().int().min(min).m
 
 const url = (protocol: RegExp) => z.url({ protocol });
 
-export const envSchema = z.object({
+/** Per-variable rules. Rules that involve several variables are in `envSchema` below. */
+export const envVariables = z.object({
   // --- Process ---------------------------------------------------------------
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: integer(1, 65_535).default(4000),
@@ -84,7 +85,66 @@ export const envSchema = z.object({
   E2E_AUTH_BYPASS_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
 });
 
+/** Variables that are only meaningful as a group: all set, or none. */
+const GROUPS: (keyof z.infer<typeof envVariables>)[][] = [
+  ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  ['SLACK_CLIENT_ID', 'SLACK_CLIENT_SECRET', 'SLACK_REDIRECT_URI'],
+  ['ETHEREAL_USER', 'ETHEREAL_PASS'],
+  ['BULL_BOARD_USER', 'BULL_BOARD_PASSWORD'],
+];
+
+export const envSchema = envVariables.superRefine((env, ctx) => {
+  const reject = (variable: keyof typeof env, message: string): void => {
+    ctx.addIssue({ code: 'custom', path: [variable], message });
+  };
+
+  for (const group of GROUPS) {
+    const missing = group.filter((name) => env[name] === undefined);
+    if (missing.length > 0 && missing.length < group.length) {
+      for (const name of missing) {
+        reject(name, `is required when ${group.filter((n) => n !== name).join(' or ')} is set`);
+      }
+    }
+  }
+
+  // The per-variable rule has already reported a FRONTEND_URL that is not an
+  // http(s) URL. The rules below only apply to one that is.
+  const frontend = parseHttpUrl(env.FRONTEND_URL);
+  if (frontend && (frontend.pathname !== '/' || frontend.search !== '' || frontend.hash !== '')) {
+    reject('FRONTEND_URL', 'must be an origin only, with no path, query, or fragment');
+  }
+
+  // A login route that bypasses Google must never exist outside the test suite.
+  if (env.E2E_AUTH_BYPASS_SECRET !== undefined && env.NODE_ENV !== 'test') {
+    reject('E2E_AUTH_BYPASS_SECRET', 'is only allowed when NODE_ENV is "test"');
+  }
+
+  if (env.NODE_ENV === 'production') {
+    if (env.MAIL_TRANSPORT !== 'smtp') {
+      reject('MAIL_TRANSPORT', 'must be "smtp" in production; "stream" sends nothing');
+    }
+    if (env.GOOGLE_CLIENT_ID === undefined) {
+      reject('GOOGLE_CLIENT_ID', 'is required in production; without it nobody can log in');
+    }
+    if (frontend && frontend.protocol !== 'https:') {
+      reject('FRONTEND_URL', 'must use https in production');
+    }
+    if (env.SLACK_API_BASE_URL !== 'https://slack.com') {
+      reject('SLACK_API_BASE_URL', 'must not be overridden in production');
+    }
+    if (env.BULL_BOARD_PASSWORD !== undefined && env.BULL_BOARD_PASSWORD.length < 12) {
+      reject('BULL_BOARD_PASSWORD', 'must be at least 12 characters in production');
+    }
+  }
+});
+
 export type Env = z.infer<typeof envSchema>;
+
+function parseHttpUrl(value: string): URL | null {
+  if (!URL.canParse(value)) return null;
+  const parsed = new URL(value);
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed : null;
+}
 
 /** Thrown when the environment is unusable. The message names variables, never values. */
 export class EnvValidationError extends Error {
@@ -105,13 +165,16 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 
   const result = envSchema.safeParse(present);
   if (!result.success) {
-    throw new EnvValidationError(
-      result.error.issues.map(
-        (issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`,
-      ),
-    );
+    throw new EnvValidationError(result.error.issues.map(describeIssue));
   }
   return result.data;
+}
+
+/** One line per problem: the variable and what is wrong with it. Never its value. */
+function describeIssue(issue: z.core.$ZodIssue): string {
+  const variable = issue.path.join('.') || 'environment';
+  const missing = issue.code === 'invalid_type' && issue.message.includes('received undefined');
+  return `${variable}: ${missing ? 'is required' : issue.message}`;
 }
 
 /**

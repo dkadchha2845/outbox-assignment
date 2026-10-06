@@ -264,11 +264,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** unit test of derived values.
 - **Done when:** a lint rule or grep confirms no other `process.env` access.
 
-### TASK 3.3 — Environment validation · NOT STARTED
+### TASK 3.3 — Environment validation · COMPLETED
 - **Purpose:** Fail fast on bad configuration.
 - **Depends on:** 3.2.
 - **Files:** `backend/src/config/env.ts`, `.env.example`.
-- **Notes:** Zod schema; `ENCRYPTION_KEY` must decode to 32 bytes; `SESSION_SECRET` at least 32 characters; `MAIL_TRANSPORT=stream` and `E2E_AUTH_BYPASS_SECRET` refused in production.
+- **Notes:** Zod schema; `ENCRYPTION_KEY` must decode to 32 bytes; `SESSION_SECRET` at least 32 characters; `MAIL_TRANSPORT=stream` and `E2E_AUTH_BYPASS_SECRET` refused in production. Also: credential groups are all-or-nothing (Google, Slack, Ethereal, Bull Board); the login bypass is accepted only when `NODE_ENV=test`; production additionally requires Google credentials, an https frontend, the real Slack URL, and a dashboard password of 12 or more characters. Google and Slack credentials are optional outside production so the backend can start before they exist. Error messages name variables and never include values.
 - **Acceptance:** Missing or malformed variables stop startup with a message naming them; `.env.example` lists every variable with a comment and no real values.
 - **Tests:** unit tests for valid, missing, malformed, and production-refusal cases.
 - **Done when:** `.env.example` and the schema list the same variables (asserted by a test).

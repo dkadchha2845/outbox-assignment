@@ -51,3 +51,24 @@ describe('API process lifecycle', () => {
     expect(await running.exited).toBe(0);
   });
 });
+
+describe('API process startup with bad configuration', () => {
+  it('refuses to start, names the variable, and does not print its value', async () => {
+    const port = await freePort();
+    const running = startProcess(
+      'src/server.ts',
+      testEnv({ PORT: String(port), SESSION_SECRET: 'much-too-short', WORKER_CONCURRENCY: '0' }),
+    );
+
+    expect(await running.exited).toBe(1);
+
+    const output = running.output();
+    expect(output).toContain('Invalid environment configuration');
+    expect(output).toContain('SESSION_SECRET: must be at least 32 characters');
+    expect(output).toContain('WORKER_CONCURRENCY:');
+    expect(output).not.toContain('much-too-short');
+    expect(output).not.toContain('listening');
+    // The cause is the environment, so there is no stack trace to read through.
+    expect(output).not.toMatch(/\n\s+at /);
+  });
+});
