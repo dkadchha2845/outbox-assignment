@@ -15,6 +15,7 @@ export default defineConfig({
           name: 'integration',
           include: ['test/integration/**/*.test.ts'],
           environment: 'node',
+          globalSetup: ['test/helpers/global-setup.ts'],
           // These suites share one PostgreSQL database and truncate it between
           // tests, so test files must not run at the same time.
           fileParallelism: false,
