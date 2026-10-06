@@ -150,3 +150,10 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** Tiptap with a small set of extensions matching the Figma toolbar.
 - **Reason:** Headless, so it takes the Figma's styling; produces clean HTML.
 - **Trade-off:** The largest frontend dependency. Loaded only on the compose route. The server sanitizes its output and does not trust it.
+
+## D-22 TypeScript 6.0, backend as native ES modules
+
+- **Options:** TypeScript 7 (current release) or 6.0; backend as CommonJS, as ES modules with `NodeNext` resolution, or bundled.
+- **Chosen:** TypeScript pinned to 6.0.3. Backend is an ES module package compiled by `tsc` with `module: NodeNext`; relative imports carry the `.js` extension.
+- **Reason:** `typescript-eslint` 8 supports TypeScript below 6.1, and type-aware linting (unawaited promises in queue code) is worth more here than the newest compiler. `NodeNext` type-checks imports the way Node resolves them, so what compiles also runs, with no bundler in the backend.
+- **Trade-off:** Writing `.js` in import paths of `.ts` files looks odd to readers who have not met it. Upgrading to TypeScript 7 waits on the linter.

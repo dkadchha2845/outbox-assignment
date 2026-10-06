@@ -135,7 +135,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm install`; `git check-ignore .env`.
 - **Done when:** repository initialized and the planning documents committed.
 
-### TASK 1.2 — Configure TypeScript · NOT STARTED
+### TASK 1.2 — Configure TypeScript · COMPLETED
 - **Purpose:** Strict typing in both workspaces.
 - **Depends on:** 1.1.
 - **Files:** `tsconfig.base.json`, `backend/tsconfig.json`, `frontend/tsconfig.json`.
