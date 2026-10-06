@@ -1,0 +1,15 @@
+Name,Company,Email,Phone
+John Smith,Acme Inc,john.smith@acme.example,555-0100
+Olive Martin,"Martin, Lopez & Co",olive@martin-lopez.example,555-0101
+Priya Nair,Globex,PRIYA.NAIR@Globex.example,555-0102
+Chen Wei,Initech,chen.wei@initech.example,
+
+Fatima Khan,Umbrella,fatima.khan@umbrella.example,555-0104
+Bad Row,Nowhere,not-an-email,555-0105
+Lucas Meyer,Hooli,lucas@,555-0106
+John Smith,Acme Inc,John.Smith@acme.example,555-0100
+Sarah Wilson,Stark,sarah.wilson@stark.example,555-0107
+No Address,Wayne,,555-0108
+Diego Alvarez,Wonka,diego @wonka.example,555-0109
+Hannah Berg,Soylent,hannah.berg@soylent.example,555-0110
+Priya Nair,Globex,priya.nair@globex.example,555-0102

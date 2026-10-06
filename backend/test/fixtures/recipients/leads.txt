@@ -1,0 +1,6 @@
+ada@example.com
+grace@example.com, alan@example.com;linus@example.com
+
+  margaret@example.com   katherine@example.com
+not-an-address
+ada@example.com

@@ -393,11 +393,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** every legal and illegal transition; two concurrent `claim` calls yield exactly one winner.
 - **Done when:** tests pass.
 
-### TASK 5.4 — CSV and text parser · NOT STARTED
+### TASK 5.4 — CSV and text parser · COMPLETED
 - **Purpose:** Turn an upload into addresses safely.
 - **Depends on:** 3.4.
-- **Files:** `backend/src/modules/recipients/parser.ts`.
-- **Notes:** Pure function over a buffer. BOM, CRLF, quoted fields, header detection, column detection, `.txt` separators, UTF-8 validation, row cap.
+- **Files:** `backend/src/modules/recipients/parser.ts`, `backend/test/unit/recipients/parser.test.ts`, `backend/test/fixtures/recipients/{leads.csv,leads.txt}`.
+- **Notes:** Pure function over a buffer. BOM, CRLF, quoted fields, header detection, column detection, `.txt` separators, UTF-8 validation. It returns candidate values with line numbers; deciding which are valid is Task 5.5. The delimiter (comma, semicolon, or tab) is detected once per file from its first line: accepting all three at once mis-split a row that began with a tab, which a test caught. Non-UTF-8 and binary files are refused, never decoded lossily; a UTF-16 file gets a message saying how to re-save it. There is no row cap here: the upload size limit bounds the work, and the recipient cap is applied to valid addresses in 5.5.
 - **Acceptance:** Rules in `API_SPEC.md` section 5.
 - **Tests:** unit tests with fixture files for each rule and edge case in the PRD.
 - **Done when:** tests pass.
