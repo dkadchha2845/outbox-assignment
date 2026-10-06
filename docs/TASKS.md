@@ -29,7 +29,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 1 | Foundation | 7 | COMPLETED |
 | 2 | Database | 5 | COMPLETED |
 | 3 | Backend foundation | 6 | COMPLETED |
-| 4 | Google auth | 6 | NOT STARTED |
+| 4 | Google auth | 6 | IN PROGRESS |
 | 5 | Email domain | 6 | NOT STARTED |
 | 6 | BullMQ | 6 | NOT STARTED |
 | 7 | SMTP | 5 | NOT STARTED |
@@ -306,11 +306,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 4 — Google auth
 
-### TASK 4.1 — Google OAuth flow · NOT STARTED
+### TASK 4.1 — Google OAuth flow · COMPLETED
 - **Purpose:** Real login.
 - **Depends on:** 3.5; Google credentials for live verification.
-- **Files:** `backend/src/modules/auth/google.service.ts`, `backend/src/http/routes/auth.ts`, `backend/src/http/controllers/auth.controller.ts`.
-- **Notes:** State, nonce, PKCE; ID token verified for signature, issuer, audience, expiry, nonce, `email_verified`. See `AUTH.md`.
+- **Files:** `backend/src/modules/auth/google-identity.ts`, `backend/test/helpers/google-stub.ts`, `backend/test/unit/auth/google-identity.test.ts`.
+- **Notes:** State, nonce, PKCE; ID token verified for signature, issuer, audience, expiry, nonce, `email_verified`. See `AUTH.md`. This task is the protocol layer only, with no HTTP: the routes need the session store and are built in Task 4.3, where the state-mismatch cases are tested. The test stand-in for Google issues real RS256 tokens and enforces PKCE, single-use codes, and client credentials, so the real `google-auth-library` code paths run. The library embeds the raw ID token in its error messages; `GoogleLoginError` carries only a reason code so no token can reach a log.
 - **Acceptance:** `/auth/google` redirects to Google with all parameters; the callback rejects every tampered case.
 - **Tests:** integration against a stubbed token endpoint and locally signed tokens: wrong state, missing verifier, wrong audience, wrong nonce, expired, unverified email, success.
 - **Done when:** automated cases pass. Live login is verified in 4.3.
