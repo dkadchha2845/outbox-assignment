@@ -40,7 +40,7 @@ flowchart LR
 | Rate-limit counters, slot reservations, alert dedup keys | Redis | Must be shared by all workers and updated atomically. |
 | Sessions | Redis | Revocable on logout, shared by API instances. |
 | Search documents | Elasticsearch | Derived data. Rebuildable from PostgreSQL at any time. |
-| Process memory | Nothing required for correctness | Only caches: SMTP connection pools, the loaded Lua script SHA. |
+| Process memory | Nothing required for correctness | Only caches: the loaded Lua script SHA. SMTP connections are opened per email and not kept (D-36). |
 
 ## 4. Scheduling flow
 

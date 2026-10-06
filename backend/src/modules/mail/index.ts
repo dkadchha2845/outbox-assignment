@@ -1,17 +1,22 @@
 import type { Config } from '../../config/index.js';
+import { createSmtpTransport } from './smtp.transport.js';
 import { createStreamTransport } from './stream.transport.js';
-import type { MailTransport } from './transport.js';
+import type { MailSender, MailTransport } from './transport.js';
 
-/** The mail transport the configuration asks for. */
-export function createMailTransport(config: Config): MailTransport {
+export interface MailTransportDependencies {
+  /** Decrypts a sender's stored SMTP password. Used by the SMTP transport only. */
+  readSmtpPassword: (sender: MailSender) => string;
+}
+
+/** The mail transport the configuration asks for (MAIL_TRANSPORT). */
+export function createMailTransport(
+  config: Config,
+  deps: MailTransportDependencies,
+): MailTransport {
   switch (config.mail.transport) {
     case 'stream':
       return createStreamTransport();
     case 'smtp':
-      // Sending through Ethereal SMTP is built in Phase 7 (Task 7.2).
-      throw new Error(
-        'The SMTP mail transport is not built yet (Task 7.2). ' +
-          'Until then, run the worker with MAIL_TRANSPORT=stream.',
-      );
+      return createSmtpTransport({ readPassword: deps.readSmtpPassword });
   }
 }

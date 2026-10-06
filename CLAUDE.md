@@ -122,7 +122,7 @@ Run from the repository root.
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 
 | `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
-| `npm run dev:worker -w backend` | Start a worker with reload. Until Task 7.2 it needs `MAIL_TRANSPORT=stream`; with `smtp` it refuses to start. |
+| `npm run dev:worker -w backend` | Start a worker with reload. It sends through SMTP by default; `MAIL_TRANSPORT=stream` builds each message and transmits nothing. |
 | `npm run build -w backend` then `npm run start -w backend` / `npm run start:worker -w backend` | Compile and run the API / a worker as in production. |
 
 ## Backend conventions (established in Phase 3)
@@ -150,6 +150,8 @@ Run from the repository root.
   - The only place the job ID format is written is `emailJobId` (`src/queues/names.ts`).
   - The worker's logic is `createEmailProcessor` (`src/workers/email-send.processor.ts`); `email-send.worker.ts` is only BullMQ wiring. Test logic by calling the processor, behavior by starting workers with `useTestWorkers`.
   - A mail transport reports failure as `MailSendError` with kind `transient`, `permanent`, or `ambiguous`. Only `transient` is ever retried. Anything unclassified is treated as `ambiguous`.
+  - SMTP goes through `createSmtpTransport` (`src/modules/mail/smtp.transport.ts`), which drives Nodemailer's `SMTPConnection` step by step and records the phase. Do not replace it with `nodemailer.createTransport()`: its errors do not say whether the message body had been sent (D-36). Both transports build the message with `composeMessage`.
+  - To make an SMTP failure happen in a test, use the scripted server (`useSmtpServer` in `test/helpers/smtp-server.ts`): `server().at('BODY', 'drop')`, `server().at('RCPT', '450 ...')`.
   - To make a running job wait, use `deferJob` (`src/workers/defer.ts`). Never sleep in the worker to wait for a time.
   - Anything started at process startup that uses the database or Redis must be registered as a shutdown step and awaited before those connections close.
   - `docker compose exec -T ...` reads stdin; in a shell loop give it `</dev/null` or it eats the loop's input.

@@ -1,3 +1,4 @@
+import { createTransport } from 'nodemailer';
 import type { OutgoingMessage } from './transport.js';
 
 /**
@@ -28,5 +29,43 @@ export function buildMessage(email: {
     html: email.campaign.bodyHtml,
     text: email.campaign.bodyText,
     messageId: messageIdFor(email.id, email.sender.email),
+  };
+}
+
+/** A message as it goes on the wire, with the addresses SMTP is told separately. */
+export interface ComposedMessage {
+  /** The complete RFC 5322 message: headers, a text part, and an HTML part. */
+  raw: Buffer;
+  /** The Message-ID header, as the message carries it. */
+  messageId: string;
+  /** MAIL FROM and RCPT TO: bare addresses, no display names. */
+  envelope: { from: string; to: string[] };
+}
+
+// Nodemailer's stream transport builds a message and transmits nothing. It is
+// used here only as the message builder, so that header encoding, MIME
+// structure, and line folding are Nodemailer's, not ours.
+const composer = createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
+
+/**
+ * Turns a message into the bytes that are sent. Every transport sends exactly
+ * what this returns, so what the tests and load runs build with the stream
+ * transport is what Ethereal receives from the SMTP transport.
+ */
+export async function composeMessage(message: OutgoingMessage): Promise<ComposedMessage> {
+  const info = await composer.sendMail({
+    from: message.from,
+    to: message.to,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+    messageId: message.messageId,
+  });
+
+  return {
+    // With `buffer: true` the built message is a Buffer.
+    raw: info.message as Buffer,
+    messageId: info.messageId,
+    envelope: { from: info.envelope.from || message.from.address, to: info.envelope.to },
   };
 }

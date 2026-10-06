@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Task 7.1 complete, Task 7.2 next.
+Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Tasks 7.1 and 7.2 complete, Task 7.3 next.
 
 ## Rules
 
@@ -496,13 +496,13 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Done when:** a sender is provisioned against Ethereal.
 - **Verified live (2026-10-06):** `npm run test:live -w backend` created Ethereal accounts and logged in to `smtp.ethereal.email:587` with them (a wrong password was refused). `npm run db:seed -w backend` gave the two seeded senders mailboxes, and the passwords read back from the database were accepted by Ethereal.
 
-### TASK 7.2 — SMTP service · NOT STARTED
+### TASK 7.2 — SMTP service · COMPLETED
 - **Purpose:** The production transport.
 - **Depends on:** 7.1, 6.3.
-- **Files:** `backend/src/modules/mail/smtp.transport.ts`.
-- **Notes:** One pooled transporter per sender, cached with a size bound; connection, greeting, and socket timeouts; credentials decrypted on creation only.
+- **Files:** `backend/src/modules/mail/{smtp.transport,message,stream.transport,index}.ts`, `backend/src/modules/senders/smtp-password.ts`, `backend/src/worker.ts`, `backend/test/helpers/smtp-server.ts`, `backend/test/unit/mail/{smtp-transport,create-mail-transport}.test.ts`, `backend/test/integration/worker/worker-process.test.ts`.
+- **Notes:** Built differently from the original note ("one pooled transporter per sender, cached"), for a reason found while building it (D-36). Nodemailer's own transports report a dropped connection or a timeout identically wherever it happened, so they cannot tell "not sent" from "maybe sent". The transport therefore drives Nodemailer's `SMTPConnection` itself: one connection per email, in explicit steps, recording the phase (`connect`, `login`, `envelope`, `body`) that every failure then carries as an `SmtpFailure`. There is no cache: nothing outlives a send, including the decrypted password, which is read immediately before logging in. STARTTLS is required before the password is sent, TLS 1.2 is the minimum, and every wait is bounded (name lookup, connect, greeting, silence, and the conversation as a whole). Both transports build the message with one function, `composeMessage`. Failures are made to happen in tests by a small scripted SMTP server (`test/helpers/smtp-server.ts`), which can refuse, go silent, or drop the connection at any chosen point. Turning an `SmtpFailure` into retry, fail, or never-resend is Task 7.5; until then the worker treats one as "may have been sent", which is the safe default (D-33). The worker now starts with `MAIL_TRANSPORT=smtp`.
 - **Acceptance:** Transport selected by `MAIL_TRANSPORT`.
-- **Tests:** unit test of transporter cache and option building.
+- **Tests:** unit tests of option building; the transport against the scripted server (success, every failure point, time limits, cleanup, no second attempt); transport selection; the real worker process starting with the SMTP transport.
 - **Done when:** tests pass.
 
 ### TASK 7.3 — Actual sending · NOT STARTED

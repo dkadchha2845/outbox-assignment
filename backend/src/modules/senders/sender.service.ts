@@ -8,6 +8,7 @@ import { senderLimits, type SendingLimits } from '../rate-limit/effective-limits
 import { configuredMailbox } from './ethereal.provisioner.js';
 import type { MailboxProvisioner, ProvisionedMailbox } from './mailbox-provisioner.js';
 import type { SenderRepository } from './sender.repository.js';
+import { smtpPasswordContext } from './smtp-password.js';
 
 /** A sender as the API returns it. SMTP credentials are never part of it. */
 export interface SenderView {
@@ -61,8 +62,7 @@ export const MAX_SENDERS_PER_USER = 20;
 /** As enforced on the API (`createSenderBody`). */
 export const MAX_DISPLAY_NAME_LENGTH = 100;
 
-/** The `context` a sender's SMTP password is encrypted under. */
-export const smtpPasswordContext = (senderId: string): string => `sender:${senderId}:smtp-password`;
+export { smtpPasswordContext };
 
 export function createSenderService(deps: {
   config: Config;

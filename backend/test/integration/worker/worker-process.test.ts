@@ -46,6 +46,35 @@ describe('worker process', () => {
     expect(worker.output()).toContain('"service":"worker"');
   });
 
+  it('starts with the SMTP transport, which is the default', async () => {
+    const worker = startWorker({ MAIL_TRANSPORT: '' });
+
+    await worker.waitForOutput('WORKER_STARTED');
+
+    expect(worker.output()).toMatch(/"event":"WORKER_STARTED",[^\n]*"mailTransport":"smtp"/);
+    worker.child.kill('SIGTERM');
+    expect(await worker.exited).toBe(0);
+    expect(worker.output()).not.toContain('SHUTDOWN_STEP_FAILED');
+  });
+
+  it('fails an email whose sender has no readable mailbox password, without retrying', async () => {
+    // The factory's sender carries a placeholder where the encrypted password goes.
+    const email = await createEmail(db, { scheduledAt: new Date(Date.now() - 1000) });
+    await enqueuer.enqueuePending();
+
+    const worker = startWorker({ MAIL_TRANSPORT: 'smtp' });
+    await worker.waitForOutput('EMAIL_FAILED');
+
+    const row = await db.email.findUniqueOrThrow({ where: { id: email.id } });
+    expect(row).toMatchObject({
+      status: 'FAILED',
+      attemptCount: 1,
+      failureCode: 'SMTP_PERMANENT',
+      failureReason: "The sender's mailbox password could not be read.",
+    });
+    expect(worker.output()).not.toContain('EMAIL_RETRY_SCHEDULED');
+  });
+
   it('sends an email that was scheduled before the worker existed', async () => {
     // Scheduled first, with nothing running to process it.
     const email = await createEmail(db, { scheduledAt: new Date(Date.now() - 1000) });

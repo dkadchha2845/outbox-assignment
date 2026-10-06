@@ -1,10 +1,11 @@
-import { createTransport } from 'nodemailer';
+import { composeMessage } from './message.js';
 import type { MailTransport, OutgoingMessage, SendResult } from './transport.js';
 
 /**
  * A transport that builds each message exactly as it would be sent, with real
- * headers and MIME structure, and then does not transmit it. It is Nodemailer's
- * own stream transport, not a hand-written stand-in.
+ * headers and MIME structure, and then does not transmit it. The message is
+ * built by the same function the SMTP transport uses (`composeMessage`), which
+ * is Nodemailer's own message builder, not a hand-written stand-in.
  *
  * It exists for tests and for load runs: the brief says thousands of Ethereal
  * sends are not required, and with this the whole pipeline (queue, worker,
@@ -19,24 +20,14 @@ export function createStreamTransport(
     onMessage?: (raw: string, message: OutgoingMessage) => void;
   } = {},
 ): MailTransport {
-  const transporter = createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
-
   return {
     async send(_sender, message): Promise<SendResult> {
-      const info = await transporter.sendMail({
-        from: message.from,
-        to: message.to,
-        subject: message.subject,
-        html: message.html,
-        text: message.text,
-        messageId: message.messageId,
-      });
+      const composed = await composeMessage(message);
 
-      // With `buffer: true` the built message is a Buffer.
-      options.onMessage?.((info.message as Buffer).toString('utf8'), message);
+      options.onMessage?.(composed.raw.toString('utf8'), message);
 
       return {
-        messageId: info.messageId,
+        messageId: composed.messageId,
         response: 'stream transport: message built, not transmitted',
         previewUrl: null,
       };

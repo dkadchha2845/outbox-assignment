@@ -1,10 +1,12 @@
 import { EnvValidationError } from './config/env.js';
 import { describeConfig, loadConfig, type Config } from './config/index.js';
 import { createDatabase } from './db/client.js';
+import { createSecretBox } from './lib/crypto.js';
 import { createLogger, type AppLogger } from './lib/logger.js';
 import { registerShutdown, shutdownLogger } from './lib/shutdown.js';
 import { createEmailRepository } from './modules/emails/email.repository.js';
 import { createMailTransport } from './modules/mail/index.js';
+import { smtpPasswordReader } from './modules/senders/smtp-password.js';
 import { createQueueConnection } from './redis/client.js';
 import { createEmailProcessor } from './workers/email-send.processor.js';
 import { createEmailSendWorker } from './workers/email-send.worker.js';
@@ -14,7 +16,9 @@ import { createEmailSendWorker } from './workers/email-send.worker.js';
  * them. It serves no HTTP. Run as many copies as needed.
  */
 async function main(config: Config, logger: AppLogger): Promise<void> {
-  const transport = createMailTransport(config);
+  const transport = createMailTransport(config, {
+    readSmtpPassword: smtpPasswordReader(createSecretBox(config.encryptionKey)),
+  });
 
   const db = createDatabase({
     ...config.database,
