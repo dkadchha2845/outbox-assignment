@@ -315,11 +315,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** integration against a stubbed token endpoint and locally signed tokens: wrong state, missing verifier, wrong audience, wrong nonce, expired, unverified email, success.
 - **Done when:** automated cases pass. Live login is verified in 4.3.
 
-### TASK 4.2 — User persistence · NOT STARTED
+### TASK 4.2 — User persistence · COMPLETED
 - **Purpose:** Store who logged in.
 - **Depends on:** 4.1, 2.5.
-- **Files:** `backend/src/modules/auth/user.repository.ts`, `backend/src/modules/audit/audit.service.ts`.
-- **Notes:** Upsert `User` and `OAuthAccount` by Google `sub` in one transaction with an audit entry. If no account exists for the subject but a user with the same verified email does (the seeded user, when `SEED_USER_EMAIL` is your Google address), link the new account to that user instead of failing on the unique email.
+- **Files:** `backend/src/modules/auth/user.repository.ts`, `backend/src/modules/audit/audit.service.ts`, `backend/test/integration/auth/user-repository.test.ts`.
+- **Notes:** Upsert `User` and `OAuthAccount` by Google `sub` in one transaction with an audit entry. If no account exists for the subject but a user with the same verified email does (the seeded user, when `SEED_USER_EMAIL` is your Google address), link the new account to that user instead of failing on the unique email. A user who already has a different Google account is never linked by email (`AccountConflictError`): addresses get reassigned. The stored email is not changed on later logins. Simultaneous first logins are safe: a unique violation is retried once, and a test with eight concurrent logins found and fixed a race in the conflict check.
 - **Acceptance:** First login creates one user; second login updates profile fields and `lastLoginAt` without a second row.
 - **Tests:** repository integration tests for first and repeat login.
 - **Done when:** tests pass.
