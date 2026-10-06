@@ -365,7 +365,7 @@ describe('sessions when Redis is down', () => {
   });
 
   it('still serves requests that carry no session', async () => {
-    const response = await request(broken.app).get('/api/anything');
+    const response = await request(broken.app).get('/any/thing');
 
     expect(response.status).toBe(404);
   });

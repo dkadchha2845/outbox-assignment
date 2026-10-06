@@ -14,6 +14,7 @@ import { requestId } from './middleware/request-id.js';
 import { pathOf, requestLogger } from './middleware/request-logger.js';
 import { corsPolicy, noStore, securityHeaders } from './middleware/security.js';
 import { sessionMiddleware } from './middleware/session.js';
+import { apiRouter } from './routes/api.js';
 import { authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 
@@ -88,6 +89,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use(express.json({ limit: config.http.jsonBodyLimit }));
 
   app.use(authRouter(authController));
+  app.use('/api', apiRouter({ users, authController }));
 
   // The 404 comes after every router, the error handler after everything.
   app.use(notFoundHandler());

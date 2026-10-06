@@ -24,7 +24,7 @@ describe('unknown routes', () => {
   const { app } = useTestApp();
 
   it('return 404 in the error envelope, as JSON', async () => {
-    const response = await request(app).get('/api/does-not-exist');
+    const response = await request(app).get('/any/does-not-exist');
 
     expect(response.status).toBe(404);
     expect(response.headers['content-type']).toMatch(/application\/json/);
@@ -32,7 +32,7 @@ describe('unknown routes', () => {
   });
 
   it('do the same for other methods', async () => {
-    const response = await request(app).post('/api/does-not-exist').send({ any: 'thing' });
+    const response = await request(app).post('/any/does-not-exist').send({ any: 'thing' });
 
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ success: false, error: { code: 'NOT_FOUND' } });

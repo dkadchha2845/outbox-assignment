@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import type { Config } from '../../config/index.js';
 import type { AppLogger } from '../../lib/logger.js';
 import { LoginRefusedError, type AuthService } from '../../modules/auth/auth.service.js';
+import { sendSuccess } from '../envelope.js';
+import { currentUser } from '../middleware/require-auth.js';
 import { regenerateSession, saveSession } from '../middleware/session.js';
 
 export interface AuthControllerDependencies {
@@ -16,9 +18,11 @@ function queryString(value: unknown): string | undefined {
 }
 
 /**
- * The two endpoints of the Google login flow. Both are reached by the browser
- * navigating, not by the dashboard's JavaScript, so they answer with redirects:
- * to Google, to the dashboard, or back to the login page with an error code.
+ * Login, logout, and "who am I".
+ *
+ * The two Google endpoints are reached by the browser navigating, not by the
+ * dashboard's JavaScript, so they answer with redirects: to Google, to the
+ * dashboard, or back to the login page with an error code.
  *
  * The redirect targets are fixed. No part of them comes from the request, so
  * these endpoints cannot be used to bounce a user to another site.
@@ -80,6 +84,12 @@ export function createAuthController(deps: AuthControllerDependencies) {
       } catch (error) {
         refuse(res, error);
       }
+    },
+
+    /** GET /api/auth/me */
+    me: (req: Request, res: Response): void => {
+      const { id, email, name, avatarUrl } = currentUser(req);
+      sendSuccess(res, { id, email, name, avatarUrl });
     },
   };
 }

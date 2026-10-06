@@ -254,9 +254,9 @@ describe('the application wiring', () => {
   const { app, logs } = useTestApp();
 
   it('routes unknown paths and malformed JSON through the same handler', async () => {
-    const missing = await request(app).get('/api/nope');
+    const missing = await request(app).get('/any/nope');
     const malformed = await request(app)
-      .post('/api/anything')
+      .post('/any/anything')
       .set('Content-Type', 'application/json')
       .send('{not json');
 
@@ -269,10 +269,10 @@ describe('the application wiring', () => {
 
   it('accepts a body up to the configured limit and rejects one beyond it', async () => {
     const underLimit = await request(app)
-      .post('/api/anything')
+      .post('/any/anything')
       .send({ blob: 'x'.repeat(1_000_000) });
     const overLimit = await request(app)
-      .post('/api/anything')
+      .post('/any/anything')
       .send({ blob: 'x'.repeat(3_000_000) });
 
     expect(underLimit.status).toBe(404);

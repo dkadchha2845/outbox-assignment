@@ -1,0 +1,35 @@
+import { Router } from 'express';
+import type { UserRepository } from '../../modules/auth/user.repository.js';
+import type { AuthController } from '../controllers/auth.controller.js';
+import { requireAuth } from '../middleware/require-auth.js';
+
+export interface ApiRouterDependencies {
+  users: UserRepository;
+  authController: AuthController;
+}
+
+/**
+ * Everything under /api.
+ *
+ * Access is denied by default: the authentication guard is installed on the
+ * router itself, so every route registered after it is protected without
+ * having to remember to protect it, and a path that does not exist answers 401
+ * to an anonymous caller rather than revealing that it does not exist.
+ *
+ * The few public routes are registered above the guard, where they are easy to
+ * see and to review. A test fails if a route appears there that is not on its
+ * list of intended public routes.
+ */
+export function apiRouter(deps: ApiRouterDependencies): Router {
+  const router = Router();
+
+  // --- Public routes ---------------------------------------------------------
+  // (none yet)
+
+  router.use(requireAuth(deps.users));
+
+  // --- Authenticated routes --------------------------------------------------
+  router.get('/auth/me', deps.authController.me);
+
+  return router;
+}

@@ -333,11 +333,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** cookie attributes; session ID changes at login; **live Google login by hand, recorded in the QA log**.
 - **Done when:** a real Google account has logged in and the result is recorded.
 
-### TASK 4.4 — `GET /api/auth/me` · NOT STARTED
+### TASK 4.4 — `GET /api/auth/me` · COMPLETED
 - **Purpose:** Let the SPA know who is signed in.
 - **Depends on:** 4.3.
-- **Files:** auth controller and routes.
-- **Notes:** Loads the user by the session's `userId` on each request; returns only id, email, name, and avatar.
+- **Files:** `backend/src/http/middleware/require-auth.ts`, `backend/src/http/routes/api.ts`, auth controller, `backend/test/integration/auth/me.test.ts`.
+- **Notes:** Loads the user by the session's `userId` on each request; returns only id, email, name, and avatar. The authentication guard (`requireAuth`, planned for 4.6) was built here because `/me` needs it. It is installed on the `/api` router itself, so access is denied by default: an unknown `/api` path answers 401 to an anonymous caller and 404 only to a signed-in one. A session whose user was deleted is destroyed.
 - **Acceptance:** Returns the user with a session, `401` without.
 - **Tests:** both cases.
 - **Done when:** tests pass.

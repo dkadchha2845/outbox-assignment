@@ -13,7 +13,7 @@ describe('request rate limiting', () => {
     configure: (config) => ({ ...config, apiRateLimit: tightLimits }),
   });
 
-  const hit = (path = '/api/anything') => request(ctx.app).get(path);
+  const hit = (path = '/any/anything') => request(ctx.app).get(path);
 
   it('allows requests up to the limit and refuses the next one with 429', async () => {
     const statuses: number[] = [];
@@ -66,7 +66,7 @@ describe('request rate limiting', () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i += 1) {
       const instance = i % 2 === 0 ? ctx.app : second;
-      statuses.push((await request(instance).get('/api/anything')).status);
+      statuses.push((await request(instance).get('/any/anything')).status);
     }
 
     // Three requests each: neither instance alone reached five, together they did.
@@ -118,7 +118,7 @@ describe('request rate limiting when Redis is down', () => {
     const started = Date.now();
     const statuses: number[] = [];
     for (let i = 0; i < 8; i += 1) {
-      statuses.push((await request(ctx.app).get('/api/anything')).status);
+      statuses.push((await request(ctx.app).get('/any/anything')).status);
     }
 
     expect(statuses).toEqual(Array(8).fill(404));
