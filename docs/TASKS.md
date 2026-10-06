@@ -126,7 +126,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 1 — Foundation
 
-### TASK 1.1 — Initialize the monorepo · IN PROGRESS
+### TASK 1.1 — Initialize the monorepo · COMPLETED
 - **Purpose:** A clean, versioned workspace.
 - **Depends on:** Phase 0 approved.
 - **Files:** `package.json`, `.gitignore`, `.editorconfig`, `.nvmrc`, `backend/package.json`, `frontend/package.json`, `README.md` (stub).

@@ -1,0 +1,14 @@
+{
+  "name": "reachinbox-email-scheduler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Email job scheduler and dashboard: BullMQ delayed jobs, per-sender rate limiting, Ethereal SMTP.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {}
+}
