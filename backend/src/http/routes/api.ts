@@ -2,7 +2,9 @@ import { Router } from 'express';
 import type { UserRepository } from '../../modules/auth/user.repository.js';
 import type { AuthController } from '../controllers/auth.controller.js';
 import type { EmailsController } from '../controllers/emails.controller.js';
+import type { RecipientsController } from '../controllers/recipients.controller.js';
 import type { SendersController } from '../controllers/senders.controller.js';
+import type { RequestHandler } from 'express';
 import { requireAuth } from '../middleware/require-auth.js';
 
 export interface ApiRouterDependencies {
@@ -10,6 +12,9 @@ export interface ApiRouterDependencies {
   authController: AuthController;
   sendersController: SendersController;
   emailsController: EmailsController;
+  recipientsController: RecipientsController;
+  /** Reads one uploaded file into memory, within the configured size limit. */
+  upload: RequestHandler;
 }
 
 /**
@@ -39,6 +44,8 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   router.get('/senders', deps.sendersController.list);
   router.post('/senders', deps.sendersController.create);
   router.patch('/senders/:id', deps.sendersController.update);
+
+  router.post('/emails/recipients/parse', deps.upload, deps.recipientsController.parse);
 
   // The fixed paths come before `/:id`, or "scheduled" would be read as an ID.
   router.get('/emails/scheduled', deps.emailsController.listScheduled);

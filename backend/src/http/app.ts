@@ -9,12 +9,14 @@ import { createGoogleIdentity, type GoogleIdentity } from '../modules/auth/googl
 import { createUserRepository } from '../modules/auth/user.repository.js';
 import { createEmailRepository } from '../modules/emails/email.repository.js';
 import { createEmailService } from '../modules/emails/email.service.js';
+import { createRecipientsService } from '../modules/recipients/recipients.service.js';
 import type { MailboxProvisioner } from '../modules/senders/mailbox-provisioner.js';
 import { createSenderRepository } from '../modules/senders/sender.repository.js';
 import { createSenderService } from '../modules/senders/sender.service.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
 import { createEmailsController } from './controllers/emails.controller.js';
+import { createRecipientsController } from './controllers/recipients.controller.js';
 import { createSendersController } from './controllers/senders.controller.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { originCheck } from './middleware/origin-check.js';
@@ -23,6 +25,7 @@ import { requestId } from './middleware/request-id.js';
 import { pathOf, requestLogger } from './middleware/request-logger.js';
 import { corsPolicy, noStore, securityHeaders } from './middleware/security.js';
 import { sessionMiddleware } from './middleware/session.js';
+import { singleFileUpload } from './middleware/upload.js';
 import { apiRouter } from './routes/api.js';
 import { authRouter } from './routes/auth.js';
 import { testLoginRouter } from './routes/test-login.js';
@@ -91,6 +94,7 @@ export function createApp(deps: AppDependencies): Express {
 
   const emailRepository = createEmailRepository(deps.db);
   const emailsController = createEmailsController(createEmailService(emailRepository));
+  const recipientsController = createRecipientsController(createRecipientsService(config));
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.http.trustProxy);
@@ -123,7 +127,17 @@ export function createApp(deps: AppDependencies): Express {
   if (config.e2eAuthBypassSecret) {
     app.use(testLoginRouter({ secret: config.e2eAuthBypassSecret, users }));
   }
-  app.use('/api', apiRouter({ users, authController, sendersController, emailsController }));
+  app.use(
+    '/api',
+    apiRouter({
+      users,
+      authController,
+      sendersController,
+      emailsController,
+      recipientsController,
+      upload: singleFileUpload(config),
+    }),
+  );
 
   // The 404 comes after every router, the error handler after everything.
   app.use(notFoundHandler());

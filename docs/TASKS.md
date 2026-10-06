@@ -402,11 +402,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** unit tests with fixture files for each rule and edge case in the PRD.
 - **Done when:** tests pass.
 
-### TASK 5.5 — Address validation and the parse endpoint · NOT STARTED
+### TASK 5.5 — Address validation and the parse endpoint · COMPLETED
 - **Purpose:** Authoritative counts.
 - **Depends on:** 5.4, 4.6.
-- **Files:** `backend/src/modules/recipients/validator.ts`, upload middleware, route, controller.
-- **Notes:** Syntax and length rules; normalization (trim, lowercase); duplicate detection; Multer memory storage with size and type limits. Add Multer's errors (file too large, unexpected field) to `toHttpFailure`.
+- **Files:** `backend/src/modules/recipients/{validator,recipients.service}.ts`, `backend/src/http/{middleware/upload,controllers/recipients.controller}.ts`, error handler (upload errors), `backend/test/unit/recipients/validator.test.ts`, `backend/test/integration/recipients/parse.test.ts`.
+- **Notes:** Syntax and length rules; normalization (trim, lowercase); duplicate detection; Multer memory storage with size and type limits. Add Multer's errors (file too large, unexpected field) to `toHttpFailure` (done). The validator is conservative on purpose: quoted names, IP-literal domains, and non-ASCII local parts are rejected, since for outreach a rejected oddity costs nothing and an accepted typo costs a bounce. Addresses are compared in lowercase. `Name <address>` is accepted and unwrapped. The upload is held in memory, capped while it is read, limited to one file and no other fields, and never written to disk. The file's name only selects the parser; its declared content type is ignored; its content must be UTF-8 text.
 - **Acceptance:** `POST /api/emails/recipients/parse` returns exact counts; bad files return the documented errors.
 - **Tests:** validator table test; endpoint tests for valid file, oversized, wrong type, binary content, empty.
 - **Done when:** tests pass.

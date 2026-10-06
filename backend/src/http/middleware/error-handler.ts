@@ -49,7 +49,7 @@ export function toHttpFailure(error: unknown): HttpFailure {
     return expected(422, 'VALIDATION_ERROR', 'The request is not valid.', { details });
   }
 
-  const bodyFailure = fromBodyParser(error);
+  const bodyFailure = fromBodyParser(error) ?? fromUpload(error);
   if (bodyFailure) return bodyFailure;
 
   switch (databaseErrorKind(error)) {
@@ -114,6 +114,24 @@ function fromBodyParser(error: unknown): HttpFailure | null {
       return expected(400, 'BAD_REQUEST', 'The request body could not be read.');
     default:
       return null;
+  }
+}
+
+/** Errors raised by Multer while reading a multipart upload. */
+function fromUpload(error: unknown): HttpFailure | null {
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  if (name !== 'MulterError') return null;
+
+  switch (code) {
+    case 'LIMIT_FILE_SIZE':
+      return expected(413, 'PAYLOAD_TOO_LARGE', 'The file is too large.');
+    case 'LIMIT_FILE_COUNT':
+    case 'LIMIT_UNEXPECTED_FILE':
+    case 'LIMIT_FIELD_COUNT':
+    case 'LIMIT_PART_COUNT':
+      return expected(400, 'BAD_REQUEST', 'Upload exactly one file, in the "file" field.');
+    default:
+      return expected(400, 'BAD_REQUEST', 'The upload could not be read.');
   }
 }
 
