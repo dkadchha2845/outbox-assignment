@@ -8,7 +8,7 @@ A box is ticked only with evidence: the command that was run and its output, or 
 
 | ID | Scenario | Expected | Type | Evidence |
 | --- | --- | --- | --- | --- |
-| AT-1 | Schedule an email for a future time | Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay | Automated | |
+| AT-1 | Schedule an email for a future time | Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay | Automated | **Passes** (2026-10-06): `backend/test/acceptance/at-01-schedule-future-email.test.ts`. Each row is `SCHEDULED` with `enqueued_at` set; each job is `delayed`, carries only IDs, and is due within 50 ms of the planned time. |
 | AT-2 | Worker sends the email | Job completes; SMTP send occurs; row is `SENT` with `sentAt` and `messageId` | Automated, plus one Ethereal send | |
 | AT-3 | Kill API and worker, restart before the scheduled time | Email sends once at the scheduled time | Automated with child processes | |
 | AT-4 | Submit the same request twice with one `Idempotency-Key`; add the same job twice | One campaign, one job per email, one send per email | Automated | |
@@ -39,16 +39,16 @@ A box is ticked only with evidence: the command that was run and its output, or 
 - [ ] Multiple senders supported and selectable
 
 ### Queue and persistence
-- [ ] Rows persist in PostgreSQL
-- [ ] BullMQ delayed jobs created with deterministic IDs
+- [x] Rows persist in PostgreSQL — one transaction per campaign; atomicity tested across insert batches
+- [x] BullMQ delayed jobs created with deterministic IDs — AT-1 and `job-ids.test.ts`
 - [ ] Redis persistence (AOF) on; jobs survive a Redis restart
-- [ ] Worker processes jobs
+- [x] Worker processes jobs — in-process and as a real separate process (stream transport; SMTP in Phase 7)
 - [ ] Ethereal send works (live), preview link opens
 - [ ] Restart persistence tested
 - [ ] Idempotency tested
 
 ### Throughput
-- [ ] Concurrency configurable through `WORKER_CONCURRENCY`
+- [x] Concurrency configurable through `WORKER_CONCURRENCY` — read from the environment; peak-concurrency test in Task 9.1
 - [ ] Minimum delay configurable and enforced
 - [ ] Hourly limit configurable and enforced
 - [ ] Limiting holds across multiple worker processes

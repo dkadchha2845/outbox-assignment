@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 3 complete. Phases 0 to 5 complete, including the live Google login for Task 4.3 (done 2026-10-06). Next: Phase 6 (BullMQ), awaiting approval.
+Last updated: 2026-10-06 · Phases 0 to 3 complete. Phases 0 to 6 complete. Next: Phase 7 (SMTP), awaiting approval.
 
 ## Rules
 
@@ -31,7 +31,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 3 | Backend foundation | 6 | COMPLETED |
 | 4 | Google auth | 6 | COMPLETED |
 | 5 | Email domain | 6 | COMPLETED |
-| 6 | BullMQ | 6 | IN PROGRESS |
+| 6 | BullMQ | 6 | COMPLETED |
 | 7 | SMTP | 5 | NOT STARTED |
 | 8 | Reliability | 5 | NOT STARTED |
 | 9 | Rate limiting | 6 | NOT STARTED |
@@ -462,20 +462,20 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** each path with an injected transport; assert `attemptsMade` after a deferral.
 - **Done when:** tests pass.
 
-### TASK 6.5 — Deterministic job IDs · NOT STARTED
+### TASK 6.5 — Deterministic job IDs · COMPLETED
 - **Purpose:** Queue-level de-duplication.
 - **Depends on:** 6.2.
-- **Files:** `backend/src/queues/names.ts`.
-- **Notes:** One function builds the ID (`email-{emailId}`) and is the only place the format is written. No colons: BullMQ rejects them in custom IDs. The function itself (`emailJobId` in `backend/src/queues/names.ts`) was written in Task 2.4; this task proves the queue-level behavior.
+- **Files:** `backend/src/queues/names.ts` (written in 2.4), `backend/test/integration/queue/job-ids.test.ts`.
+- **Notes:** One function builds the ID (`email-{emailId}`) and is the only place the format is written. No colons: BullMQ rejects them in custom IDs. The function itself (`emailJobId` in `backend/src/queues/names.ts`) was written in Task 2.4; this task proves the queue-level behavior: a second add with the same ID, ten simultaneous adds, and a batch that repeats an ID all leave one job, and the first job keeps its data and due time. One test documents the limit: once BullMQ has removed a finished job its ID can be added again, which is why the database claim, not the job ID, is the last line of defence.
 - **Acceptance:** Adding the same email twice leaves one job.
 - **Tests:** double add; assert one job and that `bullJobId` matches.
 - **Done when:** test passes.
 
-### TASK 6.6 — Database state transitions in the worker · NOT STARTED
+### TASK 6.6 — Database state transitions in the worker · COMPLETED
 - **Purpose:** The atomic claim.
 - **Depends on:** 6.4, 5.3.
-- **Files:** worker.
-- **Notes:** Steps 1, 3, and 5 of `QUEUE_DESIGN.md` section 4.
+- **Files:** `backend/src/workers/email-send.processor.ts` (written in 6.3), `backend/test/integration/worker/claim.test.ts`.
+- **Notes:** Steps 1, 3, and 5 of `QUEUE_DESIGN.md` section 4. Twenty-five processors run together on one email produce one send. Three real workers given three jobs per email (the duplicates added on purpose under other IDs) sent each of 40 emails exactly once: 120 jobs, 40 sends, 80 skips. An email found in PROCESSING is skipped for now; deciding between "another worker has it" and "its worker died" is Task 8.4.
 - **Acceptance:** A job for a terminal email is a no-op; two workers racing one email send once.
 - **Tests:** run the processor twice concurrently for one email with a counting transport; assert one send.
 - **Done when:** tests pass.

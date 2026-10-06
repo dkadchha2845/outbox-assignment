@@ -44,6 +44,10 @@ Job-ID de-duplication only lasts while the job is still in Redis. After a comple
 
 `queue.addBulk` in chunks of 500, after the database transaction commits. Order of operations and the repair for a crash between commit and enqueue are described in [ARCHITECTURE.md](ARCHITECTURE.md#4-scheduling-flow).
 
+One routine does all enqueueing: `enqueuePending` (`backend/src/queues/enqueue.ts`). It does not take a list of emails from the request. It asks the database for scheduled emails that have no job (`enqueued_at IS NULL`), adds jobs for them, and marks them. The same routine therefore serves a new campaign, a retried request, and the one-shot startup repair, and running it twice changes nothing: BullMQ ignores an add for a job ID that already exists, and a test checks that an existing job keeps its creation time and delay.
+
+BullMQ waits for its Redis connection without a limit, so with Redis unreachable `addBulk` would hang the HTTP request. `enqueuePending` puts a five-second limit around it; past that the request fails with `503 QUEUE_UNAVAILABLE`, the emails stay stored, and a retry enqueues them.
+
 Why database first: if jobs were added first and the commit then failed, workers would find jobs for emails that do not exist; and a job with zero delay could run before its row is visible. With database first, the worst case is a row without a job, which is detectable (`enqueuedAt IS NULL`) and repairable without risk, because re-adding is idempotent.
 
 ## 4. Processing steps
@@ -75,7 +79,18 @@ The rate limiter runs before the claim. If it ran after, a job told to wait woul
 
 The claim is placed immediately before the SMTP call so that the window in which a crash leaves a row in `PROCESSING` is as short as possible.
 
-`moveToDelayed` followed by `DelayedError` is BullMQ's supported way to put an active job back into the delayed set. It is expected not to count as a failed attempt; Task 6.4 includes a test that asserts this against the installed version.
+`moveToDelayed` followed by `DelayedError` is BullMQ's supported way to put an active job back into the delayed set (`deferJob` in `backend/src/workers/defer.ts`). It does not count as a failed attempt. This is verified against BullMQ 6.3.11: a job allowed a single attempt deferred itself three times and then completed, with `attemptsMade` at 0 on every run.
+
+Failure codes stored on an email (`failure_code`):
+
+| Code | Meaning | Retried? |
+| --- | --- | --- |
+| `SMTP_PERMANENT` | The mail server refused the message. | No |
+| `ATTEMPTS_EXHAUSTED` | Every allowed attempt met a temporary failure. | It was, up to `EMAIL_JOB_ATTEMPTS` |
+| `AMBIGUOUS_SMTP_OUTCOME` | The server may or may not have accepted the message, or the transport failed in a way it could not classify. | Never |
+| `SENDER_INACTIVE` | The sender was deactivated after the email was scheduled. The mail server is not contacted. | No |
+
+If the send succeeds and the database write that records it fails, the write is retried (three times, backing off), not the send. If it still fails, the job ends as unrecoverable and the row stays in `PROCESSING`, which recovery treats as "do not resend" (section 7).
 
 ## 5. SMTP error classification
 
@@ -114,7 +129,7 @@ Recovering a claimed email (row found in `PROCESSING`):
 - If `processingStartedAt` is younger than the lock duration, another live worker may still own it (for example after a long event-loop pause made BullMQ think it stalled). The job is delayed briefly and re-checked. It does not send.
 - Otherwise the previous attempt is dead and nobody knows whether SMTP accepted the message. The row is marked `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`. It is not resent.
 
-Graceful shutdown: on `SIGTERM` or `SIGINT` the worker stops taking jobs, waits for active jobs to finish (bounded by a timeout), then closes Redis and PostgreSQL. A clean stop therefore leaves nothing in `PROCESSING`.
+Graceful shutdown: on `SIGTERM` or `SIGINT` the worker stops taking jobs, waits for active jobs to finish (bounded by a timeout), then closes Redis and PostgreSQL. A clean stop therefore leaves nothing in `PROCESSING`. The API does the same for in-flight requests, and first stops its startup repair at a batch boundary and waits for it, so nothing is still using a connection when it is closed. Both processes exit explicitly once their shutdown steps have completed, so a handle left open by a library cannot keep a finished process alive.
 
 ## 8. The SMTP exactly-once gap
 

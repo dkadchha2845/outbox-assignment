@@ -121,9 +121,8 @@ Run from the repository root.
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. |
 
 | `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
-| `npm run build -w backend` then `npm run start -w backend` | Compile and run the API as in production. |
-
-The worker command is added in Phase 6.
+| `npm run dev:worker -w backend` | Start a worker with reload. Until Task 7.2 it needs `MAIL_TRANSPORT=stream`; with `smtp` it refuses to start. |
+| `npm run build -w backend` then `npm run start -w backend` / `npm run start:worker -w backend` | Compile and run the API / a worker as in production. |
 
 ## Backend conventions (established in Phase 3)
 
@@ -145,6 +144,14 @@ The worker command is added in Phase 6.
 - Recipient lists are run through `classifyRecipients` on the server every time, whatever the client already validated.
 - HTML from the client goes through `cleanBody` (`src/modules/campaigns/html.ts`) before it is stored.
 - Only repositories import Prisma. A service that needs a transaction asks its repository for one method that does the whole thing (see `createWithEmails`).
+- Queue and worker (Phase 6):
+  - All enqueueing goes through `enqueuePending` (`src/queues/enqueue.ts`), which works from database rows with `enqueued_at IS NULL`. Never add email jobs from a request's own list.
+  - The only place the job ID format is written is `emailJobId` (`src/queues/names.ts`).
+  - The worker's logic is `createEmailProcessor` (`src/workers/email-send.processor.ts`); `email-send.worker.ts` is only BullMQ wiring. Test logic by calling the processor, behavior by starting workers with `useTestWorkers`.
+  - A mail transport reports failure as `MailSendError` with kind `transient`, `permanent`, or `ambiguous`. Only `transient` is ever retried. Anything unclassified is treated as `ambiguous`.
+  - To make a running job wait, use `deferJob` (`src/workers/defer.ts`). Never sleep in the worker to wait for a time.
+  - Anything started at process startup that uses the database or Redis must be registered as a shutdown step and awaited before those connections close.
+  - `docker compose exec -T ...` reads stdin; in a shell loop give it `</dev/null` or it eats the loop's input.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

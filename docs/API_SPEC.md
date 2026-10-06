@@ -227,7 +227,9 @@ Idempotency: the same key with the same payload returns `200` with the original 
 
 Unknown fields are rejected, and so is any attempt to supply a count: the server stores what it validated and reports that.
 
-Other errors: `422 VALIDATION_ERROR`, `422 INVALID_RECIPIENTS` (with up to 50 offending values in `details`), `404 NOT_FOUND` (sender), `503 QUEUE_UNAVAILABLE`.
+Other errors: `422 VALIDATION_ERROR`, `422 INVALID_RECIPIENTS` (with up to 50 offending values in `details`), `422 TOO_MANY_RECIPIENTS`, `404 NOT_FOUND` (sender), `429 RATE_LIMITED`.
+
+`503 QUEUE_UNAVAILABLE` means the campaign and its emails were stored but their queue jobs could not be created because Redis was unreachable. Nothing is lost: retrying the request with the same `Idempotency-Key` creates the jobs and returns the original result, and the API also does this by itself the next time it starts. No email is sent before its job exists.
 
 ## 7. Email lists
 

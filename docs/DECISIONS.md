@@ -213,3 +213,24 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** Sanitize on write with `sanitize-html` and an allowlist that matches the editor's toolbar. Store the clean HTML and a plain-text rendering.
 - **Reason:** The API can be called directly, so the editor is not a trust boundary. Sanitizing on write means every later reader (the dashboard, the search index, the outgoing email) gets safe content without having to remember to make it safe, and an allowlist fails closed when HTML gains a new dangerous feature. Images are not on the list: they are what tracking pixels are made of, and attachments are out of scope.
 - **Trade-off:** If the allowlist is later widened, bodies stored before that keep their narrower formatting.
+
+## D-31 Enqueue by asking the database what has no job
+
+- **Options:** Pass the list of emails from the request straight to the queue; an outbox table drained by a poller; a routine that enqueues whatever the database says is not enqueued yet.
+- **Chosen:** `enqueuePending`: find scheduled emails with `enqueued_at IS NULL`, add their jobs, mark them. Called after a schedule request commits, on a retried request, and once at API startup.
+- **Reason:** The database commit and the Redis write cannot be made atomic, so the gap between them has to be repairable. Working from the rows means the normal path and the repair path are the same code, tested once. It needs no poller: the only triggers are a request and process start. Re-running is harmless because job IDs are derived from email IDs.
+- **Trade-off:** One extra indexed read per schedule request. A campaign interrupted before enqueueing waits for a retry or the next API start; no periodic process picks it up, because the brief rules out polling.
+
+## D-32 Processes exit explicitly when shutdown completes
+
+- **Options:** Release every resource and let the event loop empty; call `process.exit` after the last step.
+- **Chosen:** Run the shutdown steps in order (stop accepting work, wait for work in progress, close connections), then exit explicitly.
+- **Reason:** Found by a test: a startup repair still running when shutdown closed the database reopened the pool, and the process never ended. The repair is now stopped and awaited first, which fixes the cause. The explicit exit remains as the backstop for the same class of problem in a library.
+- **Trade-off:** An explicit exit could hide a leaked handle. The lifecycle tests guard against that by asserting that no shutdown step failed and that nothing is logged after `SHUTDOWN_COMPLETED`.
+
+## D-33 An unclassified send failure counts as "may have been sent"
+
+- **Options:** Treat an unknown error from the mail transport as temporary and retry; treat it as permanent; treat it as ambiguous.
+- **Chosen:** Ambiguous: mark the email failed with `AMBIGUOUS_SMTP_OUTCOME` and do not retry.
+- **Reason:** Retrying is only safe when the server is known not to have accepted the message. An error we cannot explain gives no such knowledge, and the hard requirement is no duplicates.
+- **Trade-off:** A bug in the transport fails emails that were never sent. They are visible in the Sent view with a reason, and the error is logged with its cause.

@@ -47,8 +47,8 @@ flowchart LR
 1. `POST /api/emails/schedule` passes auth, rate limit, and Zod validation.
 2. The service re-validates and de-duplicates recipients, sanitizes the body HTML, and resolves effective limits.
 3. One transaction inserts the campaign and all email rows (`status = SCHEDULED`, `scheduledAt = startAt + i × delay`), in chunks of 1,000 rows.
-4. After commit, jobs are added with `queue.addBulk` in chunks of 500, each with `jobId = email-{emailId}` and `delay = scheduledAt − now`.
-5. `enqueuedAt` is set on the rows that were enqueued.
+4. After commit, `enqueuePending` reads the campaign's emails that have no job yet and adds them with `queue.addBulk` in chunks of 500, each with `jobId = email-{emailId}` and `delay = scheduledAt − now`.
+5. `enqueuedAt` is set on each chunk once Redis has its jobs.
 6. A `search-index` job for the campaign is added.
 7. The response returns the campaign ID and the counts.
 
