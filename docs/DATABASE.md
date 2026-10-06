@@ -64,7 +64,7 @@ Unique `(provider, providerAccountId)`. No Google tokens are stored: login only 
 | isActive | bool | soft deactivation; rows are never deleted while emails reference them |
 | createdAt, updatedAt | timestamptz | |
 
-Unique `(userId, email)`. Check `hourlyLimit > 0`, `minDelayMs >= 0`. Partial unique index on `(userId) WHERE isDefault` so a user has at most one default.
+Unique `(userId, email)`. Checks: lowercase email, `hourlyLimit > 0`, `minDelayMs >= 0`, SMTP port in range. Partial unique index on `(userId) WHERE isDefault` so a user has at most one default.
 
 ### EmailCampaign
 
@@ -126,11 +126,7 @@ Constraints:
 - Unique `(campaignId, recipient)`: a recipient cannot appear twice in a campaign. This is the email's natural idempotency identity.
 - Unique `(campaignId, sequence)`.
 - Unique `(bullJobId)`.
-- Check `recipient = lower(recipient)`.
-- Check `status <> 'SENT' OR (sentAt IS NOT NULL AND messageId IS NOT NULL)`.
-- Check `status <> 'FAILED' OR failedAt IS NOT NULL`.
-- Check `status NOT IN ('SENT','FAILED','CANCELLED') OR finalizedAt IS NOT NULL`.
-- Check `attemptCount >= 0`.
+- Nine CHECK constraints, listed in section 3a. In short: the recipient is lowercase; the job ID is derived from the row ID; a row in `PROCESSING` always names its claim; `SENT` always has a time and a Message-ID; `FAILED` always has a time and a code; and `finalizedAt` is set exactly when the status is terminal.
 
 ### SlackConnection
 
@@ -198,6 +194,35 @@ Each index exists for a named query.
 Two indexes from the first draft were dropped as redundant. A separate index on `Email.createdAt` is unnecessary because the primary key is a UUID v7, which is already time-ordered, and reindexing pages by primary key. A separate index on `Sender.userId` is unnecessary because the unique index on `(userId, email)` has `userId` as its leading column and serves the same lookups. Every index costs a write on each insert, so an index without a query is a net loss.
 
 Partial indexes are declared in `schema.prisma` through Prisma's `partialIndexes` preview feature, so Prisma knows about them and never generates a migration that drops them. CHECK constraints cannot be expressed in the schema language and are raw SQL in the migration files.
+
+## 3a. CHECK constraints
+
+All twenty are raw SQL in the migration `constraints_and_partial_indexes`. Each has a test in `backend/test/integration/db/constraints.test.ts` that writes a violating row directly to PostgreSQL and asserts that this named constraint rejected it.
+
+| Table | Constraint | Rule |
+| --- | --- | --- |
+| users | `users_email_lowercase_check` | `email = lower(email)` |
+| senders | `senders_email_lowercase_check` | `email = lower(email)` |
+| senders | `senders_hourly_limit_positive_check` | `hourly_limit > 0` (null allowed) |
+| senders | `senders_min_delay_non_negative_check` | `min_delay_ms >= 0` (null allowed) |
+| senders | `senders_smtp_port_range_check` | `smtp_port BETWEEN 1 AND 65535` |
+| email_campaigns | `email_campaigns_delay_non_negative_check` | `delay_ms >= 0` |
+| email_campaigns | `email_campaigns_hourly_limit_positive_check` | `hourly_limit > 0` |
+| email_campaigns | `email_campaigns_total_recipients_positive_check` | `total_recipients > 0` |
+| emails | `emails_recipient_lowercase_check` | `recipient = lower(recipient)` |
+| emails | `emails_sequence_non_negative_check` | `sequence >= 0` |
+| emails | `emails_attempt_count_non_negative_check` | `attempt_count >= 0` |
+| emails | `emails_version_positive_check` | `version >= 1` |
+| emails | `emails_bull_job_id_deterministic_check` | `bull_job_id = 'email-' \|\| id::text` |
+| emails | `emails_processing_has_claim_check` | `PROCESSING` implies `claim_token` and `processing_started_at` are set |
+| emails | `emails_sent_has_evidence_check` | `SENT` implies `sent_at` and `message_id` are set |
+| emails | `emails_failed_has_reason_check` | `FAILED` implies `failed_at` and `failure_code` are set |
+| emails | `emails_finalized_iff_terminal_check` | status is `SENT`, `FAILED`, or `CANCELLED` exactly when `finalized_at` is set |
+| rate_limit_events | `rate_limit_events_window_order_check` | `window_end > window_start` |
+| rate_limit_events | `rate_limit_events_hourly_limit_positive_check` | `hourly_limit > 0` |
+| rate_limit_events | `rate_limit_events_deferred_count_non_negative_check` | `deferred_count >= 0` |
+
+A note on the partial index for the Sent view: its predicate is written as `status = 'SENT' OR status = 'FAILED'`, not `status IN (...)`. PostgreSQL stores an `IN` list as `= ANY (ARRAY[...])`, which Prisma then reads back as a different predicate and proposes to drop and recreate the index on every migration. The `OR` form is stored as written. A test confirms the planner still uses the index for a query that filters with `IN`.
 
 ## 4. Email status machine
 

@@ -222,11 +222,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** drop and recreate the test database, deploy, list tables.
 - **Done when:** a clean database migrates from zero.
 
-### TASK 2.4 — Indexes and constraints · NOT STARTED
+### TASK 2.4 — Indexes and constraints · COMPLETED
 - **Purpose:** Integrity enforced by the database.
 - **Depends on:** 2.3.
-- **Files:** a second migration with raw SQL.
-- **Notes:** CHECK constraints and partial indexes from `DATABASE.md` sections 2 and 3.
+- **Files:** `backend/prisma/migrations/20261006112414_constraints_and_partial_indexes/`, `backend/prisma/schema.prisma`, `backend/src/lib/ids.ts`, `backend/src/queues/names.ts`, `backend/test/helpers/{db,factories,expect-violation}.ts`, `backend/test/integration/db/{constraints,indexes}.test.ts`.
+- **Notes:** Twenty CHECK constraints as raw SQL; three partial indexes declared in the schema through Prisma's `partialIndexes` preview feature so they cause no drift. The test helpers and factories planned for 2.5 were written here, because the constraint tests need them. `emailJobId()` (planned for 6.5) also landed here, since the factories and a CHECK constraint depend on the format.
 - **Acceptance:** Each constraint rejects a violating row; each index exists.
 - **Tests:** integration tests: duplicate `(campaignId, recipient)` rejected; `SENT` without `sentAt` rejected; uppercase recipient rejected; non-positive limit rejected; second default sender rejected; `pg_indexes` lists every index.
 - **Done when:** constraint tests pass.
@@ -234,7 +234,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 ### TASK 2.5 — Seed and test helpers · NOT STARTED
 - **Purpose:** Data for UI work and a clean slate for tests.
 - **Depends on:** 2.4.
-- **Files:** `backend/prisma/seed.ts`, `backend/test/helpers/db.ts`, `backend/test/helpers/factories.ts`.
+- **Files:** `backend/prisma/seed.ts`, `backend/test/integration/db/{seed,factories}.test.ts`. (The helpers `db.ts` and `factories.ts` were written in 2.4.)
 - **Notes:** Seed refuses to run in production. Test helper truncates all tables between tests.
 - **Acceptance:** `npm run db:seed` creates the demo user, two senders, and mixed-status emails.
 - **Tests:** run the seed twice (idempotent); factory smoke test.
@@ -466,7 +466,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Queue-level de-duplication.
 - **Depends on:** 6.2.
 - **Files:** `backend/src/queues/names.ts`.
-- **Notes:** One function builds the ID (`email-{emailId}`) and is the only place the format is written. No colons: BullMQ rejects them in custom IDs.
+- **Notes:** One function builds the ID (`email-{emailId}`) and is the only place the format is written. No colons: BullMQ rejects them in custom IDs. The function itself (`emailJobId` in `backend/src/queues/names.ts`) was written in Task 2.4; this task proves the queue-level behavior.
 - **Acceptance:** Adding the same email twice leaves one job.
 - **Tests:** double add; assert one job and that `bullJobId` matches.
 - **Done when:** test passes.

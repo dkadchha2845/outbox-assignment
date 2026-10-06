@@ -8,12 +8,15 @@
 //   - Every timestamp is timestamptz with millisecond precision, matching JS Date.
 //   - CHECK constraints cannot be expressed here. They are raw SQL in the
 //     migrations and are listed in docs/DATABASE.md.
+//   - Partial indexes use the `partialIndexes` preview feature, so Prisma knows
+//     about them and does not try to drop them in a later migration.
 //
 // The connection URL is not here: Prisma 7 reads it from prisma.config.ts.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -133,6 +136,8 @@ model Sender {
   rateLimitEvents RateLimitEvent[]
 
   @@unique([userId, email])
+  // At most one default sender per user.
+  @@unique([userId], where: raw("is_default"), map: "senders_one_default_per_user_key")
   @@map("senders")
 }
 
@@ -221,6 +226,11 @@ model Email {
   // "How many of this sender's emails are still due before the window ends?"
   @@index([senderId, status, scheduledAt])
   @@index([recipient])
+  // Sent view and its count. Partial: only finished emails are in it, so it stays
+  // small and is not touched when emails are scheduled.
+  @@index([userId, finalizedAt(sort: Desc)], where: raw("status = 'SENT' OR status = 'FAILED'"), map: "emails_sent_view_idx")
+  // Rows whose enqueue was interrupted. Normally empty; read once at API startup.
+  @@index([id], where: raw("status = 'SCHEDULED' AND enqueued_at IS NULL"), map: "emails_pending_enqueue_idx")
   @@map("emails")
 }
 
