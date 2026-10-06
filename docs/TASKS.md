@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Tasks 7.1 and 7.2 complete, Task 7.3 next.
+Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Tasks 7.1 to 7.3 complete, Task 7.4 next.
 
 ## Rules
 
@@ -505,14 +505,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** unit tests of option building; the transport against the scripted server (success, every failure point, time limits, cleanup, no second attempt); transport selection; the real worker process starting with the SMTP transport.
 - **Done when:** tests pass.
 
-### TASK 7.3 — Actual sending · NOT STARTED
+### TASK 7.3 — Actual sending · COMPLETED
 - **Purpose:** Email through Ethereal.
 - **Depends on:** 7.2.
-- **Files:** worker, message builder.
-- **Notes:** HTML and text parts; deterministic `Message-ID`; `From` with display name.
+- **Files:** `backend/src/modules/mail/smtp.transport.ts` (preview URL), `backend/test/acceptance/{at-02-worker-sends-email,at-02-ethereal.live}.test.ts`, `docs/QA_CHECKLIST.md`.
+- **Notes:** HTML and text parts; deterministic `Message-ID`; `From` with display name: all built by `composeMessage` and asserted on the message as the SMTP server received it. AT-2 exists twice. The automated one always runs: API, queue, a real worker, the real SMTP transport, and a local SMTP server. The live one (`npm run test:live -w backend`) uses a real Ethereal mailbox created through the API and the transport exactly as the worker process builds it, then reads the message back from Ethereal's web inbox; a second live test does the same with `src/server.ts` and `src/worker.ts` as separate operating-system processes. The preview URL is taken from Ethereal's acceptance reply with `nodemailer.getTestMessageUrl`. Ethereal preview links are public to anyone holding the URL.
 - **Acceptance (AT-2):** An email scheduled through the API arrives in the Ethereal mailbox.
 - **Tests:** live integration test through the full path; preview URL fetched.
 - **Done when:** AT-2 passes against Ethereal and the preview URL is recorded in the QA log.
+- **Verified live (2026-10-06):** 5 live tests passed; the preview URL is in `docs/QA_CHECKLIST.md` (live verification log) and was opened in a browser.
 
 ### TASK 7.4 — Sent status · NOT STARTED
 - **Purpose:** Record the outcome.

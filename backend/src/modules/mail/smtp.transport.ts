@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { getTestMessageUrl } from 'nodemailer';
 import SMTPConnection, { type SMTPConnectionOptions } from 'nodemailer/lib/smtp-connection';
 import { composeMessage } from './message.js';
 import {
@@ -121,6 +122,15 @@ export function smtpConnectionOptions(
 
 type Done<T> = (error?: Error | null, value?: T) => void;
 
+/**
+ * Where an accepted message can be read in Ethereal's web inbox. Ethereal ends
+ * its acceptance reply with the message's ID there (`[STATUS=new MSGID=...]`),
+ * and Nodemailer turns that into the URL. Null for any other reply.
+ */
+function previewUrlOf(response: string): string | null {
+  return getTestMessageUrl({ response }) || null;
+}
+
 export function createSmtpTransport(options: SmtpTransportOptions): MailTransport {
   const settings = {
     timeouts: { ...DEFAULT_SMTP_TIMEOUTS, ...options.timeouts },
@@ -225,7 +235,11 @@ export function createSmtpTransport(options: SmtpTransportOptions): MailTranspor
         // The server has the message. QUIT is a courtesy; if it fails the send
         // still succeeded.
         connection.quit();
-        return { messageId: composed.messageId, response: info.response, previewUrl: null };
+        return {
+          messageId: composed.messageId,
+          response: info.response,
+          previewUrl: previewUrlOf(info.response),
+        };
       } catch (error) {
         connection.close();
         throw error;

@@ -1,6 +1,6 @@
 # QA Checklist
 
-Status: nothing verified yet · 2026-10-06
+Status: in progress · 2026-10-06
 
 A box is ticked only with evidence: the command that was run and its output, or a note of what was done by hand and when. "Automated" means a test in the repository. "Live" means exercised by hand against the real external service.
 
@@ -9,7 +9,7 @@ A box is ticked only with evidence: the command that was run and its output, or 
 | ID | Scenario | Expected | Type | Evidence |
 | --- | --- | --- | --- | --- |
 | AT-1 | Schedule an email for a future time | Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay | Automated | **Passes** (2026-10-06): `backend/test/acceptance/at-01-schedule-future-email.test.ts`. Each row is `SCHEDULED` with `enqueued_at` set; each job is `delayed`, carries only IDs, and is due within 50 ms of the planned time. |
-| AT-2 | Worker sends the email | Job completes; SMTP send occurs; row is `SENT` with `sentAt` and `messageId` | Automated, plus one Ethereal send | |
+| AT-2 | Worker sends the email | Job completes; SMTP send occurs; row is `SENT` with `sentAt` and `messageId` | Automated, plus one Ethereal send | **Passes** (2026-10-06). Automated: `backend/test/acceptance/at-02-worker-sends-email.test.ts` schedules through the API and a real worker sends over a real SMTP conversation to a local server; the job completes, the server holds the message with our Message-ID and both parts, and the row is `SENT`. Live: `at-02-ethereal.live.test.ts` does the same against Ethereal, in-process and with the API and worker as separate processes, and reads the message back from Ethereal's inbox. See the live log. |
 | AT-3 | Kill API and worker, restart before the scheduled time | Email sends once at the scheduled time | Automated with child processes | |
 | AT-4 | Submit the same request twice with one `Idempotency-Key`; add the same job twice | One campaign, one job per email, one send per email | Automated | |
 | AT-5 | Limit 2 per window, 5 emails | 2 in the first window, 2 in the second, 1 in the third; none lost | Automated, short windows | |
@@ -42,8 +42,8 @@ A box is ticked only with evidence: the command that was run and its output, or 
 - [x] Rows persist in PostgreSQL — one transaction per campaign; atomicity tested across insert batches
 - [x] BullMQ delayed jobs created with deterministic IDs — AT-1 and `job-ids.test.ts`
 - [ ] Redis persistence (AOF) on; jobs survive a Redis restart
-- [x] Worker processes jobs — in-process and as a real separate process (stream transport; SMTP in Phase 7)
-- [ ] Ethereal send works (live), preview link opens
+- [x] Worker processes jobs — in-process and as a real separate process, with the stream transport and with SMTP
+- [x] Ethereal send works (live), preview link opens — 2026-10-06, see the live verification log
 - [ ] Restart persistence tested
 - [ ] Idempotency tested
 
@@ -98,7 +98,8 @@ A box is ticked only with evidence: the command that was run and its output, or 
 | 2026-10-06 | Google OAuth round trip | **Passed** | Real Google account, real consent screen ("Sign in to continue to REACHINBOX"). `LOGIN_SUCCEEDED` logged with outcome `created`; `GET /api/auth/me` returned the name, email, and avatar; PostgreSQL has the user, the Google account link, and a `LOGIN` audit entry, and no token anywhere; Redis has one session holding only `userId`, with the pre-login session gone (rotated). |
 | 2026-10-06 | Logout, called from the dashboard's origin | **Passed** | From a page on `http://localhost:5173`: `/me` 200, `POST /api/auth/logout` 204, `/me` 401, logout again 204. Session removed from Redis; `LOGOUT` audited. This also exercised CORS with credentials across origins. |
 | 2026-10-06 | Write from a non-dashboard origin | **Refused, as designed** | The same logout call from a page on `http://localhost:4000` (the API's own origin) returned 403 `ORIGIN_NOT_ALLOWED` and left the session intact. |
-| | Ethereal send and preview | | |
+| 2026-10-06 | Ethereal mailbox provisioning | **Passed** | `npm run test:live -w backend`: real accounts created at Ethereal; `smtp.ethereal.email:587` accepted a login with the returned credentials over STARTTLS and refused a wrong password (`EAUTH`). `npm run db:seed -w backend` gave both seeded senders mailboxes; the passwords, read back from the database and decrypted, were accepted by Ethereal. |
+| 2026-10-06 | Ethereal send and preview (AT-2) | **Passed** | `npm run test:live -w backend`, 5 tests. The API process (`src/server.ts`) and the worker process (`src/worker.ts`, `MAIL_TRANSPORT=smtp`) ran as separate processes. An email scheduled over HTTP to `grace.hopper@example.com` was sent by the worker; Ethereal answered `250 Accepted [STATUS=new MSGID=asUwRz.La…]`; the row became `SENT` with message ID `<01a11244-9933-75e6-ba6d-9379e784423f@ethereal.email>`. Preview: https://ethereal.email/message/asUwRz.LazyYOI3easUwTFz99noLdObXAAAAAZeW46IXzHloHXPswLliTNI — opened in a browser: subject, `From: Live Check <qa7lx54qmxmffwsg@ethereal.email>`, the recipient, our Message-ID, and both an HTML and a plain-text view. Ethereal keeps messages for a limited time, so this link will stop working; rerun the command for a fresh one. Note: Ethereal preview links are public to anyone who has the URL, so the API returns `previewUrl` only to the email's owner. |
 | | Slack OAuth connect | | |
 | | Slack test message | | |
 | | Slack rate-limit alert | | |
