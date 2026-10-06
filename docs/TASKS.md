@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Tasks 7.1 to 7.3 complete, Task 7.4 next.
+Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Tasks 7.1 to 7.4 complete, Task 7.5 next.
 
 ## Rules
 
@@ -515,11 +515,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Done when:** AT-2 passes against Ethereal and the preview URL is recorded in the QA log.
 - **Verified live (2026-10-06):** 5 live tests passed; the preview URL is in `docs/QA_CHECKLIST.md` (live verification log) and was opened in a browser.
 
-### TASK 7.4 — Sent status · NOT STARTED
+### TASK 7.4 — Sent status · COMPLETED
 - **Purpose:** Record the outcome.
 - **Depends on:** 7.3.
-- **Files:** worker, email repository.
-- **Notes:** The `SENT` update is guarded by status and claim token. The preview URL comes from `nodemailer.getTestMessageUrl`.
+- **Files:** `backend/src/modules/mail/smtp.transport.ts` (`previewUrlOf`), `backend/test/integration/worker/sent-status.test.ts`, `backend/test/unit/mail/smtp-transport.test.ts`, `backend/test/helpers/smtp-sender.ts`.
+- **Notes:** The `SENT` update is guarded by status and claim token; that guard was written in Task 5.3 and is tested at the repository (`transitions.test.ts`), and removing either half of it was confirmed to fail those tests. This task proves what is on the row after a real SMTP send, and hardens one thing: the preview URL comes from `nodemailer.getTestMessageUrl`, which builds it from text the mail server sent, so it is stored only if it is exactly an Ethereal message address of bounded length. The server's reply is stored as received, shortened to 500 characters. `sentAt` equals `finalizedAt`; the claim token is cleared; `version` goes 1 → 2 (claimed) → 3 (sent). The preview address is visible only through the owner-scoped detail endpoint, which matters because Ethereal preview links are readable by anyone who has them.
 - **Acceptance:** Row has `SENT`, `sentAt`, `messageId`, `smtpResponse`, `previewUrl`.
 - **Tests:** assertions on the row after a send.
 - **Done when:** tests pass.

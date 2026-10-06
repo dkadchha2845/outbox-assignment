@@ -114,7 +114,7 @@ One row per recipient. This is the unit the queue processes.
 | failureReason | text | nullable |
 | messageId | text | nullable; SMTP Message-ID |
 | smtpResponse | text | nullable |
-| previewUrl | text | nullable; Ethereal message URL |
+| previewUrl | text | nullable; Ethereal message URL. Stored only if it is exactly `https://ethereal.email/message/<id>`. Anyone holding the link can read the message, so it is returned only to the email's owner. |
 | enqueuedAt | timestamptz | nullable; set once the BullMQ job exists |
 | version | int | default 1; incremented on every state change, used as the Elasticsearch external version |
 | createdAt, updatedAt | timestamptz | |

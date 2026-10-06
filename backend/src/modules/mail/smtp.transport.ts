@@ -122,13 +122,21 @@ export function smtpConnectionOptions(
 
 type Done<T> = (error?: Error | null, value?: T) => void;
 
+/** An Ethereal message URL as we are prepared to store and show it. */
+const PREVIEW_URL = /^https:\/\/ethereal\.email\/message\/[A-Za-z0-9._~-]{1,200}$/;
+
 /**
  * Where an accepted message can be read in Ethereal's web inbox. Ethereal ends
  * its acceptance reply with the message's ID there (`[STATUS=new MSGID=...]`),
- * and Nodemailer turns that into the URL. Null for any other reply.
+ * and Nodemailer turns that into the URL.
+ *
+ * The ID is text a mail server sent us, and the URL ends up as a link in the
+ * dashboard, so it is kept only if it is exactly an Ethereal message address.
+ * Null for any other reply.
  */
-function previewUrlOf(response: string): string | null {
-  return getTestMessageUrl({ response }) || null;
+export function previewUrlOf(response: string): string | null {
+  const url = getTestMessageUrl({ response });
+  return url && PREVIEW_URL.test(url) ? url : null;
 }
 
 export function createSmtpTransport(options: SmtpTransportOptions): MailTransport {

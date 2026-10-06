@@ -5,6 +5,7 @@ import { buildMessage } from '../../../src/modules/mail/message.js';
 import {
   createSmtpTransport,
   DEFAULT_SMTP_TIMEOUTS,
+  previewUrlOf,
   smtpConnectionOptions,
   SmtpFailure,
   type SmtpTimeouts,
@@ -89,6 +90,30 @@ describe('smtpConnectionOptions', () => {
   });
 });
 
+describe('previewUrlOf', () => {
+  it("builds the Ethereal inbox address from Ethereal's acceptance reply", () => {
+    expect(
+      previewUrlOf(
+        '250 Accepted [STATUS=new MSGID=asUwRz.LazyYOI3easUwTFz99noLdObXAAAAAZeW46IXzHloHXPswLliTNI]',
+      ),
+    ).toBe(
+      'https://ethereal.email/message/asUwRz.LazyYOI3easUwTFz99noLdObXAAAAAZeW46IXzHloHXPswLliTNI',
+    );
+  });
+
+  it.each([
+    ['an ordinary acceptance', '250 2.0.0 OK: queued as 4F3A91C2'],
+    ['an empty reply', ''],
+    ['a status with no message ID', '250 Accepted [STATUS=new]'],
+    ['an ID with markup in it', '250 Accepted [STATUS=new MSGID="><script>alert(1)</script>]'],
+    ['an ID that climbs out of the path', '250 Accepted [STATUS=new MSGID=../../login?next=evil]'],
+    ['an ID with a query string', '250 Accepted [STATUS=new MSGID=abc?redirect=//evil.example]'],
+    ['an absurdly long ID', `250 Accepted [STATUS=new MSGID=${'a'.repeat(5000)}]`],
+  ])('is null for %s', (_name, response) => {
+    expect(previewUrlOf(response)).toBeNull();
+  });
+});
+
 describe('SMTP transport', () => {
   const server = useSmtpServer();
 
@@ -149,6 +174,18 @@ describe('SMTP transport', () => {
         messageId: `<${EMAIL_ID}@ethereal.email>`,
         response: '250 2.0.0 Accepted',
         previewUrl: null,
+      });
+    });
+
+    it("returns the server's own reply, and the preview address when the reply carries one", async () => {
+      server().at('BODY', '250 Accepted [STATUS=new MSGID=Zx9.abc-DEF_123]');
+
+      const result = await transport().send(sender(), message);
+
+      expect(result).toEqual({
+        messageId: `<${EMAIL_ID}@ethereal.email>`,
+        response: '250 Accepted [STATUS=new MSGID=Zx9.abc-DEF_123]',
+        previewUrl: 'https://ethereal.email/message/Zx9.abc-DEF_123',
       });
     });
 

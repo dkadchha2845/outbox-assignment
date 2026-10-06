@@ -1,19 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createSecretBox } from '../../src/lib/crypto.js';
-import { newId } from '../../src/lib/ids.js';
 import type { ScheduleResult } from '../../src/modules/campaigns/schedule.service.js';
-import { createSmtpTransport } from '../../src/modules/mail/smtp.transport.js';
-import {
-  smtpPasswordContext,
-  smtpPasswordReader,
-} from '../../src/modules/senders/smtp-password.js';
 import { emailJobId } from '../../src/queues/names.js';
 import { useTestApp } from '../helpers/app.js';
 import { loginAs } from '../helpers/auth.js';
 import { testConfig } from '../helpers/config.js';
-import { createSender } from '../helpers/factories.js';
 import { dataOf } from '../helpers/http.js';
 import { waitFor } from '../helpers/queue.js';
+import { createLocalSmtpSender, localSmtpTransport } from '../helpers/smtp-sender.js';
 import { TEST_SMTP_CREDENTIALS, useSmtpServer } from '../helpers/smtp-server.js';
 import { useTestWorkers } from '../helpers/worker.js';
 
@@ -36,32 +29,10 @@ describe('AT-2: the worker sends the email', () => {
   });
   const workers = useTestWorkers({ db, logger: logs.logger });
   const server = useSmtpServer();
-  const secrets = createSecretBox(config.encryptionKey);
 
   /** A sender whose mailbox is on the local SMTP server, with its password stored encrypted. */
-  const senderFor = (userId: string) => {
-    const id = newId();
-    return createSender(db, {
-      id,
-      userId,
-      email: 'oliver.brown@test.local',
-      displayName: 'Oliver Brown',
-      smtpHost: server().host,
-      smtpPort: server().port,
-      smtpSecure: false,
-      smtpUser: TEST_SMTP_CREDENTIALS.user,
-      smtpPassEncrypted: secrets.encrypt(TEST_SMTP_CREDENTIALS.pass, smtpPasswordContext(id)),
-    });
-  };
-
-  const startWorker = () =>
-    workers.start({
-      transport: createSmtpTransport({
-        readPassword: smtpPasswordReader(secrets),
-        // The local server has no TLS. Production wiring requires it.
-        requireTls: false,
-      }),
-    });
+  const senderFor = (userId: string) => createLocalSmtpSender(db, config, server(), { userId });
+  const startWorker = () => workers.start({ transport: localSmtpTransport(config) });
 
   it('sends a scheduled email over SMTP and records it as sent', async () => {
     const { agent, user } = await loginAs(app);
