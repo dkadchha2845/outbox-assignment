@@ -65,6 +65,7 @@ describe('authorization', () => {
         users: {} as UserRepository,
         authController: anyController(),
         sendersController: anyController(),
+        emailsController: anyController(),
       });
 
       const layers = router.stack.map((layer) => {

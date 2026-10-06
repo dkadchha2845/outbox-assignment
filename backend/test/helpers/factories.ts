@@ -114,3 +114,32 @@ export async function createEmail(
     : await createCampaign(db);
   return db.email.create({ data: buildEmail(campaign, overrides) });
 }
+
+/** Fields that make an email a valid SENT row, finished at the given time. */
+export function sentAt(at: Date): Partial<Prisma.EmailUncheckedCreateInput> {
+  return {
+    status: 'SENT',
+    scheduledAt: at,
+    sentAt: at,
+    finalizedAt: at,
+    attemptCount: 1,
+    messageId: `<${newId()}@ethereal.email>`,
+    smtpResponse: '250 Accepted',
+  };
+}
+
+/** Fields that make an email a valid FAILED row, finished at the given time. */
+export function failedAt(
+  at: Date,
+  reason = '550 mailbox unavailable',
+): Partial<Prisma.EmailUncheckedCreateInput> {
+  return {
+    status: 'FAILED',
+    scheduledAt: at,
+    failedAt: at,
+    finalizedAt: at,
+    attemptCount: 1,
+    failureCode: 'SMTP_PERMANENT',
+    failureReason: reason,
+  };
+}

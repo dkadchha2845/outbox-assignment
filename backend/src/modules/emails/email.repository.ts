@@ -1,0 +1,245 @@
+import type { Database } from '../../db/client.js';
+import type { EmailStatus, Prisma } from '../../generated/prisma/client.js';
+
+/**
+ * Data access for emails.
+ *
+ * Status transitions
+ * ------------------
+ * Every change of status is ONE conditional UPDATE that names the status the
+ * row must currently have (and, when leaving PROCESSING, the claim token of the
+ * attempt that owns it). The method returns whether a row was changed.
+ *
+ * There is no "read the status, then decide, then write" anywhere. Two workers
+ * that both try to claim the same email both send the same UPDATE; PostgreSQL
+ * applies one, the other matches zero rows, and that worker learns from the
+ * `false` return that the email is not its to send. This is what makes sending
+ * idempotent under concurrency. See docs/DATABASE.md, section 4.
+ *
+ * Every transition also increments `version`, which orders updates in the
+ * search index.
+ *
+ * Reads for the dashboard take the owner's `userId` and filter on it.
+ */
+
+const bump = { version: { increment: 1 } } as const;
+
+/** Statuses shown on the Scheduled view and on the Sent view. */
+export const SCHEDULED_VIEW: EmailStatus[] = ['SCHEDULED', 'PROCESSING'];
+export const SENT_VIEW: EmailStatus[] = ['SENT', 'FAILED'];
+
+const listSelect = {
+  id: true,
+  campaignId: true,
+  recipient: true,
+  status: true,
+  scheduledAt: true,
+  deferredUntil: true,
+  sentAt: true,
+  failedAt: true,
+  failureReason: true,
+  campaign: { select: { subject: true, bodyText: true } },
+  sender: { select: { id: true, email: true, displayName: true } },
+} satisfies Prisma.EmailSelect;
+
+const detailSelect = {
+  ...listSelect,
+  attemptCount: true,
+  failureCode: true,
+  messageId: true,
+  previewUrl: true,
+  createdAt: true,
+  updatedAt: true,
+  campaign: { select: { subject: true, bodyText: true, bodyHtml: true } },
+} satisfies Prisma.EmailSelect;
+
+export type EmailListRow = Prisma.EmailGetPayload<{ select: typeof listSelect }>;
+export type EmailDetailRow = Prisma.EmailGetPayload<{ select: typeof detailSelect }>;
+
+export interface PageRequest {
+  page: number;
+  pageSize: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+export interface EmailRepository {
+  // --- Transitions ------------------------------------------------------------
+
+  /** SCHEDULED → PROCESSING. True if this caller now owns the email. */
+  claim(id: string, claimToken: string, now?: Date): Promise<boolean>;
+
+  /** PROCESSING → SENT, by the attempt holding `claimToken`. */
+  markSent(
+    id: string,
+    claimToken: string,
+    result: {
+      sentAt: Date;
+      messageId: string;
+      smtpResponse?: string | null;
+      previewUrl?: string | null;
+    },
+  ): Promise<boolean>;
+
+  /** PROCESSING → FAILED, by the attempt holding `claimToken`. Final. */
+  markFailed(
+    id: string,
+    claimToken: string,
+    failure: { failedAt: Date; code: string; reason: string },
+  ): Promise<boolean>;
+
+  /**
+   * PROCESSING → SCHEDULED, by the attempt holding `claimToken`: the send did
+   * not happen and is safe to try again. `reason` records why.
+   */
+  release(id: string, claimToken: string, reason: string): Promise<boolean>;
+
+  // --- Reads for the dashboard --------------------------------------------------
+
+  listScheduled(
+    userId: string,
+    options: PageRequest & { senderId?: string | undefined },
+  ): Promise<Page<EmailListRow>>;
+
+  listSent(
+    userId: string,
+    options: PageRequest & {
+      status?: 'SENT' | 'FAILED' | undefined;
+      senderId?: string | undefined;
+    },
+  ): Promise<Page<EmailListRow>>;
+
+  counts(userId: string): Promise<{ scheduled: number; sent: number; failed: number }>;
+
+  findDetail(userId: string, id: string): Promise<EmailDetailRow | null>;
+}
+
+export function createEmailRepository(db: Database): EmailRepository {
+  const page = async (
+    where: Prisma.EmailWhereInput,
+    orderBy: Prisma.EmailOrderByWithRelationInput[],
+    { page: pageNumber, pageSize }: PageRequest,
+  ): Promise<Page<EmailListRow>> => {
+    const [items, total] = await Promise.all([
+      db.email.findMany({
+        where,
+        orderBy,
+        skip: (pageNumber - 1) * pageSize,
+        take: pageSize,
+        select: listSelect,
+      }),
+      db.email.count({ where }),
+    ]);
+    return { items, total };
+  };
+
+  return {
+    async claim(id, claimToken, now = new Date()) {
+      const { count } = await db.email.updateMany({
+        where: { id, status: 'SCHEDULED' },
+        data: {
+          status: 'PROCESSING',
+          claimToken,
+          processingStartedAt: now,
+          attemptCount: { increment: 1 },
+          ...bump,
+        },
+      });
+      return count === 1;
+    },
+
+    async markSent(id, claimToken, result) {
+      const { count } = await db.email.updateMany({
+        where: { id, status: 'PROCESSING', claimToken },
+        data: {
+          status: 'SENT',
+          sentAt: result.sentAt,
+          finalizedAt: result.sentAt,
+          messageId: result.messageId,
+          smtpResponse: result.smtpResponse ?? null,
+          previewUrl: result.previewUrl ?? null,
+          failureReason: null,
+          claimToken: null,
+          ...bump,
+        },
+      });
+      return count === 1;
+    },
+
+    async markFailed(id, claimToken, failure) {
+      const { count } = await db.email.updateMany({
+        where: { id, status: 'PROCESSING', claimToken },
+        data: {
+          status: 'FAILED',
+          failedAt: failure.failedAt,
+          finalizedAt: failure.failedAt,
+          failureCode: failure.code,
+          failureReason: failure.reason,
+          claimToken: null,
+          ...bump,
+        },
+      });
+      return count === 1;
+    },
+
+    async release(id, claimToken, reason) {
+      const { count } = await db.email.updateMany({
+        where: { id, status: 'PROCESSING', claimToken },
+        data: {
+          status: 'SCHEDULED',
+          claimToken: null,
+          processingStartedAt: null,
+          failureReason: reason,
+          ...bump,
+        },
+      });
+      return count === 1;
+    },
+
+    listScheduled(userId, options) {
+      return page(
+        {
+          userId,
+          status: { in: SCHEDULED_VIEW },
+          ...(options.senderId ? { senderId: options.senderId } : {}),
+        },
+        // The ID breaks ties, so pages never overlap or skip when times are equal.
+        [{ scheduledAt: 'asc' }, { id: 'asc' }],
+        options,
+      );
+    },
+
+    listSent(userId, options) {
+      return page(
+        {
+          userId,
+          status: options.status ?? { in: SENT_VIEW },
+          ...(options.senderId ? { senderId: options.senderId } : {}),
+        },
+        [{ finalizedAt: 'desc' }, { id: 'desc' }],
+        options,
+      );
+    },
+
+    async counts(userId) {
+      const groups = await db.email.groupBy({
+        by: ['status'],
+        where: { userId },
+        _count: { _all: true },
+      });
+      const of = (...statuses: EmailStatus[]): number =>
+        groups
+          .filter((group) => statuses.includes(group.status))
+          .reduce((sum, group) => sum + group._count._all, 0);
+
+      return { scheduled: of(...SCHEDULED_VIEW), sent: of('SENT'), failed: of('FAILED') };
+    },
+
+    findDetail(userId, id) {
+      return db.email.findFirst({ where: { id, userId }, select: detailSelect });
+    },
+  };
+}

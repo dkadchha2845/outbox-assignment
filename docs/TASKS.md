@@ -384,10 +384,10 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** unit tests for planner and resolver, including zero delay and bounds.
 - **Done when:** tests pass.
 
-### TASK 5.3 — Email model · NOT STARTED
+### TASK 5.3 — Email model · COMPLETED
 - **Purpose:** The unit of work and its transitions.
 - **Depends on:** 5.2.
-- **Files:** `backend/src/modules/emails/email.repository.ts`, `status.ts`.
+- **Files:** `backend/src/modules/emails/{email.repository,email.service}.ts`, `backend/src/http/{controllers/emails.controller,schemas/emails}.ts`, `backend/src/http/routes/api.ts`, `backend/test/integration/emails/{transitions,lists}.test.ts`.
 - **Notes:** Bulk insert in chunks (done in 5.2, in the campaign repository); conditional transition methods (`claim`, `markSent`, `markFailed`, `release`) returning whether a row changed; list, count, and detail queries scoped by user. **Added to this task:** the HTTP endpoints `GET /api/emails/scheduled`, `/sent`, `/counts`, and `/:id`. They are in `API_SPEC.md` and the dashboard needs them, but the original breakdown had no backend task for them.
 - **Acceptance:** Each transition changes a row only from the expected status with the expected token.
 - **Tests:** every legal and illegal transition; two concurrent `claim` calls yield exactly one winner.
