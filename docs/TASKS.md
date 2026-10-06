@@ -444,11 +444,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** AT-1; simulated failure between commit and enqueue, then retry with the same key enqueues the rest; startup repair enqueues orphans.
 - **Done when:** AT-1 passes.
 
-### TASK 6.3 — Worker process · NOT STARTED
+### TASK 6.3 — Worker process · COMPLETED
 - **Purpose:** Consume jobs.
 - **Depends on:** 6.2.
-- **Files:** `backend/src/worker.ts`, `backend/src/workers/email-send.worker.ts`, `backend/src/modules/mail/transport.ts`, `stream.transport.ts`.
-- **Notes:** `MailTransport` interface and the Nodemailer stream transport. Concurrency from config. Graceful shutdown.
+- **Files:** `backend/src/worker.ts`, `backend/src/workers/{email-send.worker,email-send.processor}.ts`, `backend/src/modules/mail/{transport,message,stream.transport,index}.ts`, email repository (`findForSending`), `backend/test/helpers/{worker,transport}.ts`, `backend/test/unit/mail/message.test.ts`, `backend/test/integration/worker/{worker,worker-process}.test.ts`.
+- **Notes:** `MailTransport` interface and the Nodemailer stream transport. Concurrency from config. Graceful shutdown. The processor is separate from the BullMQ wiring so its logic can be tested directly. A transport reports a failure as one of three kinds (transient, permanent, ambiguous), and that is the only vocabulary the worker needs to decide between retry, fail, and never-resend; an error the transport could not classify is treated as ambiguous. The Message-ID is derived from the email ID. `MAIL_TRANSPORT=smtp` makes the worker refuse to start until Task 7.2 builds that transport. Run with `npm run dev:worker -w backend`.
 - **Acceptance:** A due job is processed and the row becomes `SENT` with the stream transport.
 - **Tests:** integration: schedule with zero delay, run the worker, assert `SENT`.
 - **Done when:** test passes.

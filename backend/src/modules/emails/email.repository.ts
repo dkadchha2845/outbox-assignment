@@ -53,7 +53,38 @@ const detailSelect = {
   campaign: { select: { subject: true, bodyText: true, bodyHtml: true } },
 } satisfies Prisma.EmailSelect;
 
+/** Everything the worker needs to send one email, in one query. */
+const sendingSelect = {
+  id: true,
+  status: true,
+  recipient: true,
+  campaignId: true,
+  userId: true,
+  attemptCount: true,
+  claimToken: true,
+  processingStartedAt: true,
+  campaign: {
+    select: { subject: true, bodyHtml: true, bodyText: true, delayMs: true, hourlyLimit: true },
+  },
+  sender: {
+    select: {
+      id: true,
+      email: true,
+      displayName: true,
+      isActive: true,
+      smtpHost: true,
+      smtpPort: true,
+      smtpSecure: true,
+      smtpUser: true,
+      smtpPassEncrypted: true,
+      hourlyLimit: true,
+      minDelayMs: true,
+    },
+  },
+} satisfies Prisma.EmailSelect;
+
 export type EmailListRow = Prisma.EmailGetPayload<{ select: typeof listSelect }>;
+export type EmailForSending = Prisma.EmailGetPayload<{ select: typeof sendingSelect }>;
 export type EmailDetailRow = Prisma.EmailGetPayload<{ select: typeof detailSelect }>;
 
 /** What is needed to create the queue job of a stored email. */
@@ -105,6 +136,14 @@ export interface EmailRepository {
    * not happen and is safe to try again. `reason` records why.
    */
   release(id: string, claimToken: string, reason: string): Promise<boolean>;
+
+  // --- Reads for the worker --------------------------------------------------------
+
+  /**
+   * The email with its campaign and sender. Not scoped to a user: the worker
+   * acts for the system, on IDs that came from the queue.
+   */
+  findForSending(id: string): Promise<EmailForSending | null>;
 
   // --- Queue bookkeeping ----------------------------------------------------------
 
@@ -223,6 +262,10 @@ export function createEmailRepository(db: Database): EmailRepository {
         },
       });
       return count === 1;
+    },
+
+    findForSending(id) {
+      return db.email.findUnique({ where: { id }, select: sendingSelect });
     },
 
     findPendingEnqueue({ campaignId, afterId, limit }) {

@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createEmailRepository } from '../../../src/modules/emails/email.repository.js';
+import { createEmailEnqueuer } from '../../../src/queues/enqueue.js';
+import { emailJobId } from '../../../src/queues/names.js';
+import { testEnv } from '../../helpers/config.js';
+import { useTestDatabase } from '../../helpers/db.js';
+import { createEmail } from '../../helpers/factories.js';
+import { startProcess, type RunningProcess } from '../../helpers/process.js';
+import { useTestQueue, waitFor } from '../../helpers/queue.js';
+import { useTestRedis } from '../../helpers/redis.js';
+
+/**
+ * The real worker entry point, `src/worker.ts`, as its own operating-system
+ * process. The API is not involved: jobs are put on the queue directly.
+ */
+describe('worker process', () => {
+  const db = useTestDatabase();
+  useTestRedis();
+  const { queue } = useTestQueue();
+  const enqueuer = createEmailEnqueuer({ queue, emails: createEmailRepository(db) });
+  const processes: RunningProcess[] = [];
+
+  const startWorker = (env: Record<string, string> = {}): RunningProcess => {
+    const running = startProcess(
+      'src/worker.ts',
+      testEnv({ LOG_LEVEL: 'info', MAIL_TRANSPORT: 'stream', ...env }),
+    );
+    processes.push(running);
+    return running;
+  };
+
+  afterEach(() => {
+    for (const running of processes.splice(0)) {
+      if (running.child.exitCode === null) running.child.kill('SIGKILL');
+    }
+  });
+
+  it('starts, reports its settings, and waits for jobs', async () => {
+    const worker = startWorker({ WORKER_CONCURRENCY: '7' });
+
+    await worker.waitForOutput('WORKER_STARTED');
+
+    expect(worker.output()).toMatch(
+      /"event":"WORKER_STARTED","concurrency":7,"mailTransport":"stream"/,
+    );
+    expect(worker.output()).toContain('"service":"worker"');
+  });
+
+  it('sends an email that was scheduled before the worker existed', async () => {
+    // Scheduled first, with nothing running to process it.
+    const email = await createEmail(db, { scheduledAt: new Date(Date.now() - 1000) });
+    await enqueuer.enqueuePending();
+    expect(await (await queue.getJob(emailJobId(email.id)))?.getState()).toBe('waiting');
+
+    const worker = startWorker();
+    await worker.waitForOutput('EMAIL_SENT');
+
+    const row = await db.email.findUniqueOrThrow({ where: { id: email.id } });
+    expect(row).toMatchObject({ status: 'SENT', attemptCount: 1 });
+    expect(row.messageId).toBe(`<${email.id}@ethereal.email>`);
+    expect(worker.output()).toContain(`"emailId":"${email.id}"`);
+  });
+
+  it('sends a delayed email when its time comes, not before', async () => {
+    const worker = startWorker();
+    await worker.waitForOutput('WORKER_STARTED');
+    const dueAt = new Date(Date.now() + 1500);
+    const email = await createEmail(db, { scheduledAt: dueAt });
+    await enqueuer.enqueuePending();
+
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect((await db.email.findUniqueOrThrow({ where: { id: email.id } })).status).toBe(
+      'SCHEDULED',
+    );
+
+    const sent = await waitFor(
+      async () => {
+        const row = await db.email.findUniqueOrThrow({ where: { id: email.id } });
+        return row.status === 'SENT' ? row : null;
+      },
+      { timeoutMs: 6000, what: 'the delayed email to be sent' },
+    );
+    expect(sent.sentAt?.getTime()).toBeGreaterThanOrEqual(dueAt.getTime());
+  });
+
+  it.each(['SIGTERM', 'SIGINT'] as const)('exits 0 on %s', async (signal) => {
+    const worker = startWorker();
+    await worker.waitForOutput('WORKER_STARTED');
+
+    worker.child.kill(signal);
+
+    expect(await worker.exited).toBe(0);
+    expect(worker.output()).toContain('"event":"SHUTDOWN_COMPLETED"');
+    expect(worker.output()).not.toContain('SHUTDOWN_STEP_FAILED');
+  });
+
+  it('refuses to start with an invalid setting, naming it', async () => {
+    const worker = startWorker({ WORKER_CONCURRENCY: 'many' });
+
+    expect(await worker.exited).toBe(1);
+    expect(worker.output()).toContain('WORKER_CONCURRENCY:');
+    expect(worker.output()).not.toContain('WORKER_STARTED');
+  });
+
+  it('refuses to start when the database is unreachable', async () => {
+    const worker = startWorker({
+      DATABASE_URL: 'postgresql://nobody:secret-password@127.0.0.1:1/nowhere',
+    });
+
+    expect(await worker.exited).toBe(1);
+    expect(worker.output()).toContain('"event":"WORKER_START_FAILED"');
+    expect(worker.output()).not.toContain('secret-password');
+  });
+});
