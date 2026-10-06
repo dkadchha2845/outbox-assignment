@@ -30,7 +30,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 2 | Database | 5 | COMPLETED |
 | 3 | Backend foundation | 6 | COMPLETED |
 | 4 | Google auth | 6 | IN REVIEW |
-| 5 | Email domain | 6 | NOT STARTED |
+| 5 | Email domain | 6 | IN PROGRESS |
 | 6 | BullMQ | 6 | NOT STARTED |
 | 7 | SMTP | 5 | NOT STARTED |
 | 8 | Reliability | 5 | NOT STARTED |
@@ -366,11 +366,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 5 — Email domain
 
-### TASK 5.1 — Senders · NOT STARTED
+### TASK 5.1 — Senders · COMPLETED
 - **Purpose:** Explicit, multiple senders.
 - **Depends on:** 4.6.
-- **Files:** `backend/src/modules/senders/*`, `backend/src/lib/crypto.ts`, sender routes, controller, schemas.
-- **Notes:** AES-256-GCM helper (versioned format, AAD). `GET`, `POST`, `PATCH`. SMTP password encrypted. Ethereal provisioning is behind an interface, implemented in 7.1.
+- **Files:** `backend/src/modules/senders/{sender.repository,sender.service,mailbox-provisioner}.ts`, `backend/src/modules/rate-limit/effective-limits.ts`, `backend/src/lib/crypto.ts`, `backend/src/http/{controllers/senders.controller,schemas/senders,schemas/common}.ts`, `backend/test/helpers/mailboxes.ts`, tests under `test/unit/lib`, `test/unit/rate-limit`, `test/integration/senders`.
+- **Notes:** AES-256-GCM helper (versioned format, AAD). `GET`, `POST`, `PATCH`. SMTP password encrypted under a context that names the sender, so a ciphertext copied to another row does not decrypt. Ethereal provisioning is behind an interface, implemented in 7.1; until then `POST /api/senders` on a real server answers `503 NOT_CONFIGURED`. A sender's own limits may only tighten the system's and a looser value is rejected with the bound stated, never clamped. The first sender is the default; the default cannot be deactivated; at most 20 senders per user. `effective-limits.ts` holds the min/max rule shared with the scheduler and, later, the worker.
 - **Acceptance:** Senders are listed with effective limits and bounds; credentials never appear in responses.
 - **Tests:** crypto round trip, tamper detection, wrong AAD; sender CRUD; another user's sender returns `404`.
 - **Done when:** tests pass.

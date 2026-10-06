@@ -1,13 +1,18 @@
 import express, { type Express } from 'express';
 import type { Config } from '../config/index.js';
 import type { Database } from '../db/client.js';
+import { createSecretBox } from '../lib/crypto.js';
 import type { AppLogger } from '../lib/logger.js';
 import { recordAudit } from '../modules/audit/audit.service.js';
 import { createAuthService } from '../modules/auth/auth.service.js';
 import { createGoogleIdentity, type GoogleIdentity } from '../modules/auth/google-identity.js';
 import { createUserRepository } from '../modules/auth/user.repository.js';
+import type { MailboxProvisioner } from '../modules/senders/mailbox-provisioner.js';
+import { createSenderRepository } from '../modules/senders/sender.repository.js';
+import { createSenderService } from '../modules/senders/sender.service.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
+import { createSendersController } from './controllers/senders.controller.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { originCheck } from './middleware/origin-check.js';
 import { createRateLimiters } from './middleware/rate-limit.js';
@@ -32,6 +37,11 @@ export interface AppDependencies {
    * one that talks to a local stand-in for Google.
    */
   google?: GoogleIdentity | null;
+  /**
+   * Creates the mailbox behind a new sender. Null until the Ethereal
+   * implementation is wired in (Task 7.1); tests pass their own.
+   */
+  mailboxProvisioner?: MailboxProvisioner | null;
 }
 
 /**
@@ -67,6 +77,15 @@ export function createApp(deps: AppDependencies): Express {
   });
   const authController = createAuthController({ config, auth, logger });
 
+  const secrets = createSecretBox(config.encryptionKey);
+  const senderService = createSenderService({
+    config,
+    senders: createSenderRepository(deps.db),
+    secrets,
+    provisioner: deps.mailboxProvisioner ?? null,
+  });
+  const sendersController = createSendersController(senderService);
+
   app.disable('x-powered-by');
   app.set('trust proxy', config.http.trustProxy);
 
@@ -98,7 +117,7 @@ export function createApp(deps: AppDependencies): Express {
   if (config.e2eAuthBypassSecret) {
     app.use(testLoginRouter({ secret: config.e2eAuthBypassSecret, users }));
   }
-  app.use('/api', apiRouter({ users, authController }));
+  app.use('/api', apiRouter({ users, authController, sendersController }));
 
   // The 404 comes after every router, the error handler after everything.
   app.use(notFoundHandler());

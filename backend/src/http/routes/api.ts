@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import type { UserRepository } from '../../modules/auth/user.repository.js';
 import type { AuthController } from '../controllers/auth.controller.js';
+import type { SendersController } from '../controllers/senders.controller.js';
 import { requireAuth } from '../middleware/require-auth.js';
 
 export interface ApiRouterDependencies {
   users: UserRepository;
   authController: AuthController;
+  sendersController: SendersController;
 }
 
 /**
@@ -31,6 +33,10 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
 
   // --- Authenticated routes --------------------------------------------------
   router.get('/auth/me', deps.authController.me);
+
+  router.get('/senders', deps.sendersController.list);
+  router.post('/senders', deps.sendersController.create);
+  router.patch('/senders/:id', deps.sendersController.update);
 
   return router;
 }

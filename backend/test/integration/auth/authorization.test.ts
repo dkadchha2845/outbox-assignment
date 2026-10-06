@@ -1,6 +1,5 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import type { AuthController } from '../../../src/http/controllers/auth.controller.js';
 import { apiRouter } from '../../../src/http/routes/api.js';
 import type { UserRepository } from '../../../src/modules/auth/user.repository.js';
 import { useTestApp } from '../../helpers/app.js';
@@ -59,9 +58,13 @@ describe('authorization', () => {
 
   describe('the /api router', () => {
     it('has exactly one authentication guard, and only the intended routes above it', () => {
+      // Only the order of registration matters here, so every handler is a no-op.
+      const anyController = <T extends object>(): T =>
+        new Proxy({}, { get: () => () => undefined }) as T;
       const router = apiRouter({
         users: {} as UserRepository,
-        authController: { logout: () => {}, me: () => {} } as unknown as AuthController,
+        authController: anyController(),
+        sendersController: anyController(),
       });
 
       const layers = router.stack.map((layer) => {
