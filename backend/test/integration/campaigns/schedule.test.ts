@@ -689,6 +689,8 @@ describe('schedule service and time', () => {
       config,
       senders: createSenderRepository(db),
       campaigns: createCampaignRepository(db),
+      // These tests are about the clock, not the queue.
+      enqueuer: { enqueuePending: () => Promise.resolve(0) },
       logger: logs.logger,
       now: () => clock.now,
     });

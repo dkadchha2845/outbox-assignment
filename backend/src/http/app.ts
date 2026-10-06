@@ -15,6 +15,7 @@ import { createRecipientsService } from '../modules/recipients/recipients.servic
 import type { MailboxProvisioner } from '../modules/senders/mailbox-provisioner.js';
 import { createSenderRepository } from '../modules/senders/sender.repository.js';
 import { createSenderService } from '../modules/senders/sender.service.js';
+import type { EmailEnqueuer } from '../queues/enqueue.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
 import { createCampaignsController } from './controllers/campaigns.controller.js';
@@ -51,6 +52,8 @@ export interface AppDependencies {
    * implementation is wired in (Task 7.1); tests pass their own.
    */
   mailboxProvisioner?: MailboxProvisioner | null;
+  /** Creates the delayed queue jobs for stored emails. */
+  emailEnqueuer: EmailEnqueuer;
 }
 
 /**
@@ -104,6 +107,7 @@ export function createApp(deps: AppDependencies): Express {
       config,
       senders: senderRepository,
       campaigns: createCampaignRepository(deps.db),
+      enqueuer: deps.emailEnqueuer,
       logger,
     }),
   );

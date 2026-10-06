@@ -435,11 +435,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** add and fetch a job.
 - **Done when:** test passes.
 
-### TASK 6.2 — Delayed job creation · NOT STARTED
+### TASK 6.2 — Delayed job creation · COMPLETED
 - **Purpose:** The scheduling mechanism.
 - **Depends on:** 6.1, 5.6.
-- **Files:** `backend/src/queues/enqueue.ts`, schedule service.
-- **Notes:** `addBulk` in chunks of 500 after commit; set `enqueuedAt`; startup repair for rows without jobs; return `503` if Redis is down. The seed's six scheduled emails have no job by design; confirm the startup repair turns them into delayed jobs.
+- **Files:** `backend/src/queues/enqueue.ts`, schedule service, email repository (`findPendingEnqueue`, `markEnqueued`), `backend/src/server.ts`, `backend/src/lib/shutdown.ts`, `backend/test/acceptance/at-01-schedule-future-email.test.ts`, `backend/test/integration/queue/enqueue.test.ts`, lifecycle tests.
+- **Notes:** `addBulk` in chunks of 500 after commit; set `enqueuedAt`; startup repair for rows without jobs; return `503` if Redis is down. The seed's six scheduled emails have no job by design; confirm the startup repair turns them into delayed jobs. One routine, `enqueuePending`, serves all three cases (new campaign, retried request, API startup) by working from rows with `enqueued_at IS NULL`. It bounds the wait on Redis itself (5 s), since BullMQ does not. Two shutdown bugs were found and fixed here: the startup repair kept running after shutdown closed its connections and kept the process alive, and closing the queue connection with `quit` failed. The repair is now abortable between batches, shutdown waits for it first, and the process exits explicitly once shutdown completes.
 - **Acceptance (AT-1):** Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay.
 - **Tests:** AT-1; simulated failure between commit and enqueue, then retry with the same key enqueues the rest; startup repair enqueues orphans.
 - **Done when:** AT-1 passes.

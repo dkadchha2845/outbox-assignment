@@ -74,6 +74,8 @@ describe('database indexes', () => {
     const email = await createEmail(db);
 
     const plan = await db.$transaction(async (tx) => {
+      // Fresh statistics, so the plan does not depend on what earlier tests left behind.
+      await tx.$executeRawUnsafe('ANALYZE emails');
       await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
       await tx.$executeRawUnsafe('SET LOCAL enable_bitmapscan = off');
       return tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
@@ -90,6 +92,8 @@ describe('database indexes', () => {
     await createEmail(db);
 
     const plan = await db.$transaction(async (tx) => {
+      // Fresh statistics, so the plan does not depend on what earlier tests left behind.
+      await tx.$executeRawUnsafe('ANALYZE emails');
       await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
       await tx.$executeRawUnsafe('SET LOCAL enable_bitmapscan = off');
       return tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(

@@ -56,6 +56,15 @@ const detailSelect = {
 export type EmailListRow = Prisma.EmailGetPayload<{ select: typeof listSelect }>;
 export type EmailDetailRow = Prisma.EmailGetPayload<{ select: typeof detailSelect }>;
 
+/** What is needed to create the queue job of a stored email. */
+export interface PendingEmail {
+  id: string;
+  campaignId: string;
+  senderId: string;
+  userId: string;
+  scheduledAt: Date;
+}
+
 export interface PageRequest {
   page: number;
   pageSize: number;
@@ -96,6 +105,23 @@ export interface EmailRepository {
    * not happen and is safe to try again. `reason` records why.
    */
   release(id: string, claimToken: string, reason: string): Promise<boolean>;
+
+  // --- Queue bookkeeping ----------------------------------------------------------
+
+  /**
+   * Scheduled emails that have no queue job yet, oldest first. Normally there
+   * are none for longer than the moment between storing a campaign and
+   * enqueueing it; any that remain are from a request that was interrupted.
+   */
+  findPendingEnqueue(options: {
+    campaignId?: string | undefined;
+    /** Return only rows after this ID, to page through a large set. */
+    afterId?: string | undefined;
+    limit: number;
+  }): Promise<PendingEmail[]>;
+
+  /** Records that these emails now have queue jobs. */
+  markEnqueued(ids: string[], at: Date): Promise<void>;
 
   // --- Reads for the dashboard --------------------------------------------------
 
@@ -197,6 +223,30 @@ export function createEmailRepository(db: Database): EmailRepository {
         },
       });
       return count === 1;
+    },
+
+    findPendingEnqueue({ campaignId, afterId, limit }) {
+      // Served by the partial index on rows with status SCHEDULED and no
+      // enqueued_at, which is nearly always empty.
+      return db.email.findMany({
+        where: {
+          status: 'SCHEDULED',
+          enqueuedAt: null,
+          ...(campaignId ? { campaignId } : {}),
+          ...(afterId ? { id: { gt: afterId } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: limit,
+        select: { id: true, campaignId: true, senderId: true, userId: true, scheduledAt: true },
+      });
+    },
+
+    async markEnqueued(ids, at) {
+      if (ids.length === 0) return;
+      await db.email.updateMany({
+        where: { id: { in: ids }, enqueuedAt: null },
+        data: { enqueuedAt: at },
+      });
     },
 
     listScheduled(userId, options) {

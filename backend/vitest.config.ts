@@ -13,7 +13,9 @@ export default defineConfig({
       {
         test: {
           name: 'integration',
-          include: ['test/integration/**/*.test.ts'],
+          // `acceptance` holds the tests named in docs/QA_CHECKLIST.md (AT-1 to
+          // AT-10). They use the same infrastructure and rules as the rest.
+          include: ['test/integration/**/*.test.ts', 'test/acceptance/**/*.test.ts'],
           environment: 'node',
           globalSetup: ['test/helpers/global-setup.ts'],
           // These suites share one PostgreSQL database and truncate it between

@@ -7,6 +7,10 @@ import type { RedisClient } from '../../src/redis/client.js';
 import { testConfig } from './config.js';
 import { useTestDatabase } from './db.js';
 import { captureLogs, type LogCapture } from './logs.js';
+import { createEmailRepository } from '../../src/modules/emails/email.repository.js';
+import type { EmailQueue } from '../../src/queues/email-queue.js';
+import { createEmailEnqueuer } from '../../src/queues/enqueue.js';
+import { useTestQueue } from './queue.js';
 import { useTestRedis } from './redis.js';
 
 export interface TestApp {
@@ -14,6 +18,8 @@ export interface TestApp {
   config: Config;
   db: Database;
   redis: RedisClient;
+  /** The real email queue, on the test Redis database. Emptied before each test. */
+  queue: EmailQueue;
   /** What the app has logged during the current test. */
   logs: LogCapture;
 }
@@ -34,14 +40,22 @@ export function useTestApp(
 ): TestApp {
   const db = useTestDatabase();
   const redis = useTestRedis();
+  const { queue } = useTestQueue();
   const logs = captureLogs();
   const config = options.configure ? options.configure(testConfig()) : testConfig();
 
-  const app = createApp({ config, db, redis, logger: logs.logger, ...options.overrides });
+  const app = createApp({
+    config,
+    db,
+    redis,
+    logger: logs.logger,
+    emailEnqueuer: createEmailEnqueuer({ queue, emails: createEmailRepository(db) }),
+    ...options.overrides,
+  });
 
   beforeEach(() => {
     logs.clear();
   });
 
-  return { app, config, db, redis, logs };
+  return { app, config, db, redis, queue, logs };
 }

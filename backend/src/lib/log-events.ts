@@ -29,6 +29,8 @@ export type LogEvent =
   | 'DB_QUERY'
   // Email pipeline
   | 'CAMPAIGN_SCHEDULED'
+  | 'QUEUE_REPAIRED'
+  | 'QUEUE_REPAIR_FAILED'
   | 'EMAIL_JOB_STARTED'
   | 'EMAIL_CLAIM_SKIPPED'
   | 'EMAIL_RATE_LIMITED'

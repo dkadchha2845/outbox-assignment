@@ -62,6 +62,7 @@ describe('request rate limiting', () => {
       db: ctx.db,
       redis: ctx.redis,
       logger: ctx.logs.logger,
+      emailEnqueuer: { enqueuePending: () => Promise.resolve(0) },
     });
 
     const statuses: number[] = [];

@@ -2,8 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Config } from '../../config/index.js';
 import { databaseErrorKind, violatedConstraint } from '../../db/errors.js';
 import type { EmailCampaign } from '../../generated/prisma/client.js';
-import { AppError, notFound, validationError } from '../../lib/errors.js';
+import { AppError, notFound, serviceUnavailable, validationError } from '../../lib/errors.js';
 import type { AppLogger } from '../../lib/logger.js';
+import type { EmailEnqueuer } from '../../queues/enqueue.js';
 import { senderLimits } from '../rate-limit/effective-limits.js';
 import { classifyRecipients } from '../recipients/validator.js';
 import type { SenderRepository } from '../senders/sender.repository.js';
@@ -56,10 +57,11 @@ export function createScheduleService(deps: {
   config: Config;
   senders: SenderRepository;
   campaigns: CampaignRepository;
+  enqueuer: EmailEnqueuer;
   logger: AppLogger;
   now?: () => Date;
 }): ScheduleService {
-  const { config, senders, campaigns, logger } = deps;
+  const { config, senders, campaigns, enqueuer, logger } = deps;
   const now = deps.now ?? (() => new Date());
 
   const toResult = (
@@ -79,14 +81,38 @@ export function createScheduleService(deps: {
   });
 
   /**
+   * Gives a stored campaign's emails their delayed queue jobs.
+   *
+   * The campaign is already committed when this runs. If Redis cannot be
+   * reached, the request fails with 503 and the emails stay stored without
+   * jobs; retrying the request (or the next API start) enqueues them. Nothing
+   * is lost and nothing can be scheduled twice.
+   */
+  const enqueue = async (campaignId: string): Promise<void> => {
+    try {
+      await enqueuer.enqueuePending({ campaignId });
+    } catch (error) {
+      throw serviceUnavailable(
+        'QUEUE_UNAVAILABLE',
+        'Your emails are saved but could not be queued right now. ' +
+          'Retry in a moment: nothing will be scheduled twice.',
+        error,
+      );
+    }
+  };
+
+  /**
    * The answer for a request whose idempotency key has been used before: the
    * original result if it is the same request, a conflict if it is not.
+   *
+   * A retry is also the moment to finish what the original could not: if that
+   * request stored the campaign but failed to enqueue it, this does.
    */
-  const replayOf = (
+  const replayOf = async (
     existing: EmailCampaign,
     requestHash: string,
     duplicatesRemoved: number,
-  ): ScheduleResult => {
+  ): Promise<ScheduleResult> => {
     if (existing.requestHash !== requestHash) {
       throw new AppError(
         409,
@@ -94,6 +120,7 @@ export function createScheduleService(deps: {
         'This Idempotency-Key was already used for a different request.',
       );
     }
+    await enqueue(existing.id);
     return toResult(existing, duplicatesRemoved, true);
   };
 
@@ -196,6 +223,7 @@ export function createScheduleService(deps: {
       if (problems.length > 0) throw validationError(problems);
 
       // --- 6. Store -----------------------------------------------------------------
+      let stored: EmailCampaign;
       try {
         const { campaign } = await campaigns.createWithEmails(
           {
@@ -222,9 +250,7 @@ export function createScheduleService(deps: {
           emails: campaign.totalRecipients,
         });
 
-        // The emails are stored with status SCHEDULED. Creating their delayed
-        // queue jobs is the next step and is added in Task 6.2.
-        return toResult(campaign, duplicates.length, false);
+        stored = campaign;
       } catch (error) {
         // The same request arrived twice at the same moment (a double click).
         // Both passed the lookup above; the unique constraint let one insert
@@ -238,6 +264,14 @@ export function createScheduleService(deps: {
         }
         throw error;
       }
+
+      // --- 7. Enqueue ---------------------------------------------------------------
+      // After the commit, never before it: a job must not be able to run
+      // before its email row is visible, and a failed commit must not leave
+      // jobs behind for emails that do not exist.
+      await enqueue(stored.id);
+
+      return toResult(stored, duplicates.length, false);
     },
   };
 }

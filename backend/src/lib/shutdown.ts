@@ -51,6 +51,12 @@ export function registerShutdown(options: ShutdownOptions): void {
 
     clearTimeout(timer);
     options.onEvent({ type: 'completed' });
+
+    // Every resource has been released in order, so the event loop would
+    // normally empty and the process end by itself. Exiting explicitly makes
+    // that certain: a handle left open by a library must not turn a finished
+    // shutdown into a process that hangs until it is killed.
+    process.exit(process.exitCode ?? 0);
   };
 
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
