@@ -7,9 +7,9 @@ import {
   DEFAULT_SMTP_TIMEOUTS,
   previewUrlOf,
   smtpConnectionOptions,
-  SmtpFailure,
   type SmtpTimeouts,
 } from '../../../src/modules/mail/smtp.transport.js';
+import { SmtpFailure } from '../../../src/modules/mail/smtp-failure.js';
 import {
   MailSendError,
   type MailSender,
@@ -140,7 +140,11 @@ describe('SMTP transport', () => {
       ...options,
     });
 
-  /** The failure a send rejects with. */
+  /**
+   * What went wrong in the SMTP conversation of a send that failed: the cause
+   * of the error the transport throws. (What that error says to do about it
+   * is the subject of classify-error.test.ts.)
+   */
   const failureOf = async (sending: Promise<unknown>): Promise<SmtpFailure> => {
     const error = await sending.then(
       () => {
@@ -148,8 +152,10 @@ describe('SMTP transport', () => {
       },
       (reason: unknown) => reason,
     );
-    expect(error).toBeInstanceOf(SmtpFailure);
-    return error as SmtpFailure;
+    expect(error).toBeInstanceOf(MailSendError);
+    const { cause } = error as MailSendError;
+    expect(cause).toBeInstanceOf(SmtpFailure);
+    return cause as SmtpFailure;
   };
 
   const closed = async (): Promise<void> => {

@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Tasks 7.1 to 7.4 complete, Task 7.5 next.
+Last updated: 2026-10-06 · Phases 0 to 7 complete. Next: Phase 8 (Reliability), awaiting approval.
 
 ## Rules
 
@@ -32,7 +32,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 4 | Google auth | 6 | COMPLETED |
 | 5 | Email domain | 6 | COMPLETED |
 | 6 | BullMQ | 6 | COMPLETED |
-| 7 | SMTP | 5 | IN PROGRESS |
+| 7 | SMTP | 5 | COMPLETED |
 | 8 | Reliability | 5 | NOT STARTED |
 | 9 | Rate limiting | 6 | NOT STARTED |
 | 10 | Slack | 6 | NOT STARTED |
@@ -524,14 +524,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** assertions on the row after a send.
 - **Done when:** tests pass.
 
-### TASK 7.5 — Failure handling · NOT STARTED
+### TASK 7.5 — Failure handling · COMPLETED
 - **Purpose:** Classify SMTP errors correctly.
 - **Depends on:** 7.4.
-- **Files:** `backend/src/modules/mail/classify-error.ts`, worker.
-- **Notes:** Transient, permanent, ambiguous per `QUEUE_DESIGN.md` section 5.
+- **Files:** `backend/src/modules/mail/{classify-error,smtp-failure,smtp.transport}.ts`, `backend/test/unit/mail/classify-error.test.ts`, `backend/test/integration/worker/smtp-failures.test.ts`, `backend/test/integration/senders/ethereal.live.test.ts`, `docs/QUEUE_DESIGN.md` section 5.
+- **Notes:** Transient, permanent, ambiguous per `QUEUE_DESIGN.md` section 5, which is rewritten to say exactly how. `classifySmtpFailure` is a pure function of two facts: the server's reply (4xx transient, 5xx permanent, wherever it came) and, when there was no reply, the phase the transport recorded (before the message body: transient; after: ambiguous). Nodemailer's error codes are not what it decides on, because one code covers opposite cases (D-37). A rejected password (`535`) is permanent at once. The reason stored on the email is the server's reply, tidied and bounded, or a sentence written by the classifier; never a library's error text. The worker needed no change: it already acts on the three kinds (Task 6.4). Every class is also driven end to end through a real worker against the scripted SMTP server, asserting the final status, the failure code, the number of SMTP sessions, and how many times the message body reached the server. Breaking the classifier in the dangerous direction (retrying after the body was sent) failed 10 unit and 5 end-to-end tests.
 - **Acceptance:** Each class leads to the documented status and retry behavior.
 - **Tests:** table-driven unit tests over representative Nodemailer errors; integration with a local SMTP server that returns 4xx, 5xx, and drops the connection after DATA.
 - **Done when:** tests pass.
+- **Verified live (2026-10-06):** Ethereal's own `535` for a wrong password was classified as permanent, in the `login` phase, with nothing sent.
 
 **STOP.**
 

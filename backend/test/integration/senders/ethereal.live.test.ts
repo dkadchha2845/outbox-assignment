@@ -1,5 +1,9 @@
 import { createTransport } from 'nodemailer';
 import { describe, expect, it } from 'vitest';
+import { buildMessage } from '../../../src/modules/mail/message.js';
+import { SmtpFailure } from '../../../src/modules/mail/smtp-failure.js';
+import { createSmtpTransport } from '../../../src/modules/mail/smtp.transport.js';
+import { MailSendError } from '../../../src/modules/mail/transport.js';
 import { createEtherealProvisioner } from '../../../src/modules/senders/ethereal.provisioner.js';
 import { liveEtherealTestsEnabled } from '../../helpers/live.js';
 
@@ -59,5 +63,49 @@ describe.skipIf(!liveEtherealTestsEnabled())('[live] Ethereal mailbox provisioni
     } finally {
       transporter.close();
     }
+  }, 40_000);
+});
+
+/**
+ * The failure paths are tested against a local server that can be made to
+ * fail on demand. This checks, for the one failure the real service can be
+ * asked to produce, that it reports it the way the local server does.
+ */
+describe.skipIf(!liveEtherealTestsEnabled())('[live] an SMTP failure at Ethereal', () => {
+  it('a wrong password is refused at login, classified as permanent, and nothing is sent', async () => {
+    const mailbox = await createEtherealProvisioner().provision();
+    // As the worker process builds it: TLS required.
+    const transport = createSmtpTransport({ readPassword: () => `${mailbox.smtpPass}-wrong` });
+
+    const error = await transport
+      .send(
+        {
+          id: 'live-sender',
+          email: mailbox.email,
+          displayName: 'Live Check',
+          smtpHost: mailbox.smtpHost,
+          smtpPort: mailbox.smtpPort,
+          smtpSecure: mailbox.smtpSecure,
+          smtpUser: mailbox.smtpUser,
+          smtpPassEncrypted: 'not-used-by-this-test',
+        },
+        buildMessage({
+          id: '0192a1b2-c3d4-7e5f-8a6b-0c1d2e3f4a5b',
+          recipient: 'ada.lovelace@example.com',
+          campaign: { subject: 'Must not arrive', bodyHtml: '<p>x</p>', bodyText: 'x' },
+          sender: { email: mailbox.email, displayName: 'Live Check' },
+        }),
+      )
+      .catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(MailSendError);
+    expect(error).toMatchObject({ kind: 'permanent' });
+    expect((error as MailSendError).message).toMatch(/^535 /);
+    const cause = (error as MailSendError).cause;
+    expect(cause).toBeInstanceOf(SmtpFailure);
+    expect(cause).toMatchObject({ phase: 'login', code: 'EAUTH', responseCode: 535 });
+    expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(
+      mailbox.smtpPass,
+    );
   }, 40_000);
 });

@@ -3,7 +3,7 @@ import { buildConfig } from '../../../src/config/index.js';
 import { parseEnv } from '../../../src/config/env.js';
 import { createMailTransport } from '../../../src/modules/mail/index.js';
 import { buildMessage } from '../../../src/modules/mail/message.js';
-import { SmtpFailure } from '../../../src/modules/mail/smtp.transport.js';
+import { SmtpFailure } from '../../../src/modules/mail/smtp-failure.js';
 import type { MailSender } from '../../../src/modules/mail/transport.js';
 import { TEST_SMTP_CREDENTIALS, useSmtpServer } from '../../helpers/smtp-server.js';
 
@@ -67,8 +67,8 @@ describe('createMailTransport', () => {
     // for production will not log in without TLS and this server has none.
     expect(server().sessions).toHaveLength(1);
     expect(passwordsRead).toEqual(['sender-1']);
-    expect(error).toBeInstanceOf(SmtpFailure);
-    expect(error).toMatchObject({ phase: 'connect' });
+    expect((error as Error).cause).toBeInstanceOf(SmtpFailure);
+    expect((error as Error).cause).toMatchObject({ phase: 'connect' });
     expect(server().sessions[0]?.auth).toBeNull();
     expect(server().accepted).toHaveLength(0);
   });

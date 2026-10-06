@@ -258,3 +258,11 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Correction recorded on purpose:** While planning this I believed the pool also re-sent a message after a mid-send drop. Measuring it showed otherwise: the pool re-queues only when a connection closes silently before the greeting, which is harmless. The decision rests on the reporting problem alone.
 - **Trade-off:** One TCP and TLS handshake per email, and about a hundred lines of our own around a lower-level (but documented and exported) Nodemailer class. Message building is still Nodemailer's, shared by both transports through `composeMessage`.
 
+## D-37 The server's reply decides; without one, the phase decides
+
+- **Options:** Classify by Nodemailer's error code (`EAUTH`, `EENVELOPE`, `ECONNECTION`, ...); classify by the SMTP reply code alone; classify by the reply when there is one and by the phase of the conversation when there is not.
+- **Chosen:** The third. A 4xx reply is transient and a 5xx reply is permanent, wherever it came. With no reply, a failure before the message body started to leave is transient, and one after is ambiguous.
+- **Reason:** Nodemailer's codes describe what the client was doing, not what the server decided: `EAUTH` covers both a wrong password (`535`) and a temporary authentication outage (`454`), and `ECONNECTION` covers both "never connected" and "dropped after the message". The reply code is the server's own verdict and needs no interpretation. Where there is no verdict, the only thing that matters for duplicates is whether the server could have the message, which is exactly what the phase records.
+- **A rejected password is permanent at once.** The original design note listed "authentication rejected after retries" under permanent, which could be read as retrying first. A `535` is the server saying the password is wrong, and it will be wrong again in thirty seconds; retrying only delays telling the user. A temporary authentication problem arrives as a 4xx and is retried like any other.
+- **Trade-off:** A server that answers 5xx for something that is in fact temporary costs the user a failed email that a retry would have delivered. It is visible in the dashboard with the server's own words as the reason.
+

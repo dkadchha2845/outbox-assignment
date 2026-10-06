@@ -1,6 +1,6 @@
 # Queue Design
 
-Status: draft for review · Task 0.5 · 2026-10-06 · BullMQ 5 on Redis 7
+Status: sections 1 to 5 implemented (Phases 6 and 7) · 2026-10-06 · BullMQ 6 on Redis 7
 
 ## 1. Queues
 
@@ -94,15 +94,31 @@ If the send succeeds and the database write that records it fails, the write is 
 
 ## 5. SMTP error classification
 
-A pure function maps a Nodemailer error to one of three classes.
+A pure function (`classifySmtpFailure` in `backend/src/modules/mail/classify-error.ts`) decides what a failed send means. It looks at two facts and nothing else.
 
-| Class | Signals | Meaning | Action |
+**1. What the server replied, if it replied.** A reply is the server's own statement about the message, so it always wins, wherever in the conversation it came.
+
+| Reply | Class | Meaning | Action |
 | --- | --- | --- | --- |
-| Transient | Connection refused, DNS failure, connect or greeting timeout, any 4xx reply | The server did not accept the message. | Reset to `SCHEDULED`, retry with backoff. |
-| Permanent | Any 5xx reply, envelope rejected, authentication rejected after retries | The server refused the message. | `FAILED`. No retry. |
-| Ambiguous | Socket closed or timed out after the message body was transmitted and before the final reply | The server may or may not have accepted it. | `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`. No automatic retry. |
+| 4xx | Transient | "Not now." The server did not take the message. | Reset to `SCHEDULED`, retry with backoff. After the last allowed attempt: `FAILED`, `ATTEMPTS_EXHAUSTED`. |
+| 5xx | Permanent | "No." The server refused. | `FAILED`, `SMTP_PERMANENT`. No retry. |
 
-Nodemailer errors carry `code`, `responseCode`, and `command` (the SMTP phase), which is enough to tell these apart.
+This covers a rejected password (`535`, permanent; `454`, transient), a rejected sender or recipient, greylisting (`450`), and a rejection of the message itself after it was transmitted (`554` permanent, `451` transient: in both the server has said it did not keep it).
+
+**2. If there was no reply, how far the conversation had got.** The connection was never made, dropped, or went silent.
+
+| Phase when it failed | Class | Why | Action |
+| --- | --- | --- | --- |
+| `connect`, `login`, or `envelope` (up to the server's go-ahead after `DATA`) | Transient | None of the message had left, so the server cannot have it. | Retry with backoff. |
+| `body` (the message was handed to the socket) | Ambiguous | The server may have accepted it and the confirmation was lost. | `FAILED`, `AMBIGUOUS_SMTP_OUTCOME`. Never resent. |
+
+Two refinements. A failure with no reply that comes from our own input and would repeat on every attempt (no usable credentials, an address the client itself rejects, an empty message) is permanent when it happens before the body. And an error that did not come from an SMTP conversation at all is ambiguous (D-33).
+
+The bias is deliberate: only what is provably "the server does not have it" is retried.
+
+**Where the phase comes from.** Nodemailer's own transports do not provide it: a dropped connection is reported as `ECONNECTION` with `command: 'CONN'` whether it happened at `MAIL FROM` or after the whole body. So the SMTP transport drives Nodemailer's `SMTPConnection` itself, one step at a time, and records the phase. The switch to `body` is an observed event: the connection starts pulling from the message stream only after the server answers `DATA` with its go-ahead (D-36).
+
+**What is stored.** `failure_reason` holds the server's reply (one line, control characters removed, at most 300 characters) or, when there was no reply, a sentence written by the classifier that says where the conversation failed. A library's error text is never stored or shown.
 
 ## 6. Restart behavior
 
