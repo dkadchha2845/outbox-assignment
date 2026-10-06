@@ -375,11 +375,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** crypto round trip, tamper detection, wrong AAD; sender CRUD; another user's sender returns `404`.
 - **Done when:** tests pass.
 
-### TASK 5.2 — Campaign model · NOT STARTED
+### TASK 5.2 — Campaign model · COMPLETED
 - **Purpose:** Group a schedule request.
 - **Depends on:** 5.1.
-- **Files:** `backend/src/modules/campaigns/campaign.repository.ts`, `planner.ts`.
-- **Notes:** Pure planner: `(startAt, delayMs, count) → Date[]`. Effective-limit resolver (min and max rules).
+- **Files:** `backend/src/modules/campaigns/{campaign.repository,planner}.ts`, `backend/test/unit/campaigns/planner.test.ts`, `backend/test/integration/campaigns/campaign-repository.test.ts`.
+- **Notes:** Pure planner: `(startAt, delayMs, count) → Date[]`. Effective-limit resolver (min and max rules) was written in 5.1. `createWithEmails` stores the campaign, one row per recipient (in INSERT statements of 1,000 rows), and the audit entry in one transaction with a 30-second timeout; a test makes the second chunk fail and checks that nothing at all was stored. Email IDs are generated in the application because each row's job ID is derived from it.
 - **Acceptance:** Planner output matches `startAt + i × delay`.
 - **Tests:** unit tests for planner and resolver, including zero delay and bounds.
 - **Done when:** tests pass.
@@ -388,7 +388,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** The unit of work and its transitions.
 - **Depends on:** 5.2.
 - **Files:** `backend/src/modules/emails/email.repository.ts`, `status.ts`.
-- **Notes:** Bulk insert in chunks; conditional transition methods (`claim`, `markSent`, `markFailed`, `release`) returning whether a row changed; list, count, and detail queries scoped by user.
+- **Notes:** Bulk insert in chunks (done in 5.2, in the campaign repository); conditional transition methods (`claim`, `markSent`, `markFailed`, `release`) returning whether a row changed; list, count, and detail queries scoped by user. **Added to this task:** the HTTP endpoints `GET /api/emails/scheduled`, `/sent`, `/counts`, and `/:id`. They are in `API_SPEC.md` and the dashboard needs them, but the original breakdown had no backend task for them.
 - **Acceptance:** Each transition changes a row only from the expected status with the expected token.
 - **Tests:** every legal and illegal transition; two concurrent `claim` calls yield exactly one winner.
 - **Done when:** tests pass.
