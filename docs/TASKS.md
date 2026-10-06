@@ -144,7 +144,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run typecheck`.
 - **Done when:** type check script exists at root and per workspace.
 
-### TASK 1.3 — Linting and formatting · NOT STARTED
+### TASK 1.3 — Linting and formatting · COMPLETED
 - **Purpose:** Consistent code, caught mistakes.
 - **Depends on:** 1.2.
 - **Files:** `eslint.config.js`, `.prettierrc`, `.prettierignore`, root scripts.
