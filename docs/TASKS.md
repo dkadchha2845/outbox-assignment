@@ -180,7 +180,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `docker compose exec redis redis-cli CONFIG GET appendonly`, `... maxmemory-policy`; set, restart, get.
 - **Done when:** persistence across a container restart is shown.
 
-### TASK 1.7 — Elasticsearch service · NOT STARTED
+### TASK 1.7 — Elasticsearch service · COMPLETED
 - **Purpose:** Search store.
 - **Depends on:** 1.4.
 - **Files:** `docker-compose.yml`.
