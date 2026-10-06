@@ -95,7 +95,7 @@ describe('request rate limiting', () => {
 
   it('applies a stricter limit to the auth routes', async () => {
     const statuses: number[] = [];
-    for (let i = 0; i < 3; i += 1) statuses.push((await hit('/auth/google')).status);
+    for (let i = 0; i < 3; i += 1) statuses.push((await hit('/auth/unknown')).status);
 
     expect(statuses).toEqual([404, 404, 429]);
   });

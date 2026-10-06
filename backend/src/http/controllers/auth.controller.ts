@@ -1,0 +1,87 @@
+import type { Request, Response } from 'express';
+import type { Config } from '../../config/index.js';
+import type { AppLogger } from '../../lib/logger.js';
+import { LoginRefusedError, type AuthService } from '../../modules/auth/auth.service.js';
+import { regenerateSession, saveSession } from '../middleware/session.js';
+
+export interface AuthControllerDependencies {
+  config: Config;
+  auth: AuthService;
+  logger: AppLogger;
+}
+
+/** A query parameter as a single string, or undefined if absent or repeated. */
+function queryString(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/**
+ * The two endpoints of the Google login flow. Both are reached by the browser
+ * navigating, not by the dashboard's JavaScript, so they answer with redirects:
+ * to Google, to the dashboard, or back to the login page with an error code.
+ *
+ * The redirect targets are fixed. No part of them comes from the request, so
+ * these endpoints cannot be used to bounce a user to another site.
+ */
+export function createAuthController(deps: AuthControllerDependencies) {
+  const { config, auth, logger } = deps;
+  const loginPage = (error: string): string =>
+    `${config.http.frontendOrigin}/login?error=${encodeURIComponent(error)}`;
+
+  const refuse = (res: Response, error: unknown): void => {
+    if (error instanceof LoginRefusedError) {
+      logger.warn({ event: 'LOGIN_REFUSED', refusal: error.refusal, detail: error.detail });
+      res.redirect(loginPage(error.refusal));
+      return;
+    }
+    // Anything else is ours: a dependency down, or a bug. The user gets a
+    // generic code; the cause goes to the log.
+    logger.error({ event: 'UNEXPECTED_ERROR', err: error, path: res.req.path });
+    res.redirect(loginPage('server_error'));
+  };
+
+  return {
+    /** GET /auth/google */
+    beginGoogleLogin: async (req: Request, res: Response): Promise<void> => {
+      try {
+        const { url, pending } = await auth.begin();
+        req.session.pendingLogin = pending;
+        // The redirect must not go out before the state is safely stored.
+        await saveSession(req);
+        res.redirect(url);
+      } catch (error) {
+        refuse(res, error);
+      }
+    },
+
+    /** GET /auth/google/callback */
+    completeGoogleLogin: async (req: Request, res: Response): Promise<void> => {
+      const pending = req.session.pendingLogin;
+      // Single use: whatever happens next, this attempt cannot be replayed.
+      delete req.session.pendingLogin;
+
+      try {
+        const { user, outcome } = await auth.complete({
+          code: queryString(req.query.code),
+          state: queryString(req.query.state),
+          providerError: queryString(req.query.error),
+          pending,
+          ip: req.ip ?? null,
+        });
+
+        // A new session ID for the authenticated session: whatever ID this
+        // browser had before logging in is now worthless to anyone who knew it.
+        await regenerateSession(req);
+        req.session.userId = user.id;
+        await saveSession(req);
+
+        logger.info({ event: 'LOGIN_SUCCEEDED', userId: user.id, outcome });
+        res.redirect(`${config.http.frontendOrigin}/`);
+      } catch (error) {
+        refuse(res, error);
+      }
+    },
+  };
+}
+
+export type AuthController = ReturnType<typeof createAuthController>;

@@ -2,13 +2,19 @@ import express, { type Express } from 'express';
 import type { Config } from '../config/index.js';
 import type { Database } from '../db/client.js';
 import type { AppLogger } from '../lib/logger.js';
+import { createAuthService } from '../modules/auth/auth.service.js';
+import { createGoogleIdentity, type GoogleIdentity } from '../modules/auth/google-identity.js';
+import { createUserRepository } from '../modules/auth/user.repository.js';
 import type { RedisClient } from '../redis/client.js';
+import { createAuthController } from './controllers/auth.controller.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { originCheck } from './middleware/origin-check.js';
 import { createRateLimiters } from './middleware/rate-limit.js';
 import { requestId } from './middleware/request-id.js';
 import { pathOf, requestLogger } from './middleware/request-logger.js';
 import { corsPolicy, noStore, securityHeaders } from './middleware/security.js';
+import { sessionMiddleware } from './middleware/session.js';
+import { authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 
 /** Everything the HTTP layer needs from the outside. Tests pass their own. */
@@ -17,6 +23,12 @@ export interface AppDependencies {
   db: Database;
   redis: RedisClient;
   logger: AppLogger;
+  /**
+   * The Google login client. Left out in normal use, where it is built from the
+   * configuration (and is null if no credentials are configured). Tests pass
+   * one that talks to a local stand-in for Google.
+   */
+  google?: GoogleIdentity | null;
 }
 
 /**
@@ -37,6 +49,17 @@ export function createApp(deps: AppDependencies): Express {
     },
   });
 
+  // Composition: repositories, then the services that use them, then controllers.
+  const google =
+    deps.google !== undefined
+      ? deps.google
+      : config.google
+        ? createGoogleIdentity(config.google)
+        : null;
+  const users = createUserRepository(deps.db);
+  const auth = createAuthService({ google, users });
+  const authController = createAuthController({ config, auth, logger });
+
   app.disable('x-powered-by');
   app.set('trust proxy', config.http.trustProxy);
 
@@ -53,12 +76,18 @@ export function createApp(deps: AppDependencies): Express {
   app.use(corsPolicy(config));
   app.use(noStore());
 
+  // Reads the session cookie. Costs nothing for a request without one, and a
+  // cookie with a bad signature is discarded without touching Redis.
+  app.use(sessionMiddleware(config, deps.redis));
+
   // Cheap rejections before any expensive work: limits, then the origin of
   // writes, and only then is a request body read and parsed.
   app.use(limiters.general);
   app.use('/auth', limiters.auth);
   app.use(originCheck(config));
   app.use(express.json({ limit: config.http.jsonBodyLimit }));
+
+  app.use(authRouter(authController));
 
   // The 404 comes after every router, the error handler after everything.
   app.use(notFoundHandler());

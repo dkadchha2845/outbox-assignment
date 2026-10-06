@@ -324,11 +324,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** repository integration tests for first and repeat login.
 - **Done when:** tests pass.
 
-### TASK 4.3 — Authenticated session · NOT STARTED
+### TASK 4.3 — Authenticated session · IN REVIEW
 - **Purpose:** Stay logged in, securely.
 - **Depends on:** 4.2.
-- **Files:** `backend/src/http/middleware/session.ts`.
-- **Notes:** `express-session` with a Redis store; cookie flags per `AUTH.md`; session ID regenerated at login.
+- **Files:** `backend/src/http/middleware/session.ts`, `backend/src/modules/auth/auth.service.ts`, `backend/src/http/controllers/auth.controller.ts`, `backend/src/http/routes/auth.ts`, `backend/src/http/app.ts`, `backend/test/helpers/{google,session}.ts`, `backend/test/integration/auth/google-login.test.ts`.
+- **Notes:** `express-session` with a Redis store; cookie flags per `AUTH.md`; session ID regenerated at login. The store is our own on ioredis (`connect-redis` 10 supports only the `redis` client); a Redis failure surfaces as 503. The routes `GET /auth/google` and `GET /auth/google/callback` were built here. The state check runs before anything else in the callback and the pending login is deleted on every attempt, so a callback cannot be replayed or retried. Refusals redirect to `/login?error=<code>` with a fixed target; nothing from the request is reflected. **Open item: the live Google login has not been done.** It needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` and the user signing in; until then this task stays IN REVIEW.
 - **Acceptance:** After the callback, the session cookie is set with the right flags and the session is in Redis.
 - **Tests:** cookie attributes; session ID changes at login; **live Google login by hand, recorded in the QA log**.
 - **Done when:** a real Google account has logged in and the result is recorded.

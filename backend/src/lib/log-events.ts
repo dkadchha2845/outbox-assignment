@@ -19,6 +19,10 @@ export type LogEvent =
   // HTTP
   | 'HTTP_REQUEST'
   | 'UNEXPECTED_ERROR'
+  // Authentication
+  | 'LOGIN_SUCCEEDED'
+  | 'LOGIN_REFUSED'
+  | 'LOGOUT'
   // Infrastructure
   | 'REDIS_ERROR'
   | 'RATE_LIMIT_STORE_ERROR'
