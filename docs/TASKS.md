@@ -162,7 +162,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `docker compose ps`.
 - **Done when:** all services report healthy.
 
-### TASK 1.5 — PostgreSQL service · NOT STARTED
+### TASK 1.5 — PostgreSQL service · COMPLETED
 - **Purpose:** Durable relational store.
 - **Depends on:** 1.4.
 - **Files:** `docker-compose.yml`, `docker/postgres/init.sql`.
