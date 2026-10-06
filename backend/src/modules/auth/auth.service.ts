@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import type { AuditEntry } from '../audit/audit.service.js';
 import { GoogleLoginError, type GoogleIdentity } from './google-identity.js';
 import {
   AccountConflictError,
@@ -53,6 +54,8 @@ export interface AuthService {
   begin(): Promise<{ url: string; pending: PendingLogin }>;
   /** Finishes a login. Throws LoginRefusedError if anything does not check out. */
   complete(input: CallbackInput): Promise<{ user: AuthUser; outcome: LoginOutcome }>;
+  /** Writes the audit record of a logout. */
+  recordLogout(userId: string, context: { ip: string | null }): Promise<void>;
 }
 
 const PENDING_LOGIN_TTL_MS = 10 * 60 * 1000;
@@ -67,6 +70,7 @@ export function createAuthService(deps: {
   /** Null when Google credentials are not configured. */
   google: GoogleIdentity | null;
   users: UserRepository;
+  audit: (entry: AuditEntry) => Promise<void>;
   now?: () => number;
 }): AuthService {
   const now = deps.now ?? Date.now;
@@ -128,6 +132,10 @@ export function createAuthService(deps: {
         }
         throw error;
       }
+    },
+
+    recordLogout(userId, { ip }) {
+      return deps.audit({ userId, action: 'LOGOUT', entityType: 'user', entityId: userId, ip });
     },
   };
 }

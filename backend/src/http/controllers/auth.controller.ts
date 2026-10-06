@@ -4,7 +4,7 @@ import type { AppLogger } from '../../lib/logger.js';
 import { LoginRefusedError, type AuthService } from '../../modules/auth/auth.service.js';
 import { sendSuccess } from '../envelope.js';
 import { currentUser } from '../middleware/require-auth.js';
-import { regenerateSession, saveSession } from '../middleware/session.js';
+import { destroySession, regenerateSession, saveSession } from '../middleware/session.js';
 
 export interface AuthControllerDependencies {
   config: Config;
@@ -84,6 +84,34 @@ export function createAuthController(deps: AuthControllerDependencies) {
       } catch (error) {
         refuse(res, error);
       }
+    },
+
+    /**
+     * POST /api/auth/logout
+     *
+     * Deletes the session on the server, so the cookie stops working everywhere
+     * at once, including any copy of it. Safe to call without a session.
+     */
+    logout: async (req: Request, res: Response): Promise<void> => {
+      const userId = req.session.userId;
+
+      await destroySession(req);
+      res.clearCookie(config.session.cookieName, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: config.session.cookieSecure,
+      });
+
+      if (userId) {
+        logger.info({ event: 'LOGOUT', userId });
+        // The user is logged out whether or not the record can be written.
+        await auth.recordLogout(userId, { ip: req.ip ?? null }).catch((error: unknown) => {
+          logger.error({ event: 'UNEXPECTED_ERROR', err: error, path: req.path });
+        });
+      }
+
+      res.status(204).end();
     },
 
     /** GET /api/auth/me */

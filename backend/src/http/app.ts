@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import type { Config } from '../config/index.js';
 import type { Database } from '../db/client.js';
 import type { AppLogger } from '../lib/logger.js';
+import { recordAudit } from '../modules/audit/audit.service.js';
 import { createAuthService } from '../modules/auth/auth.service.js';
 import { createGoogleIdentity, type GoogleIdentity } from '../modules/auth/google-identity.js';
 import { createUserRepository } from '../modules/auth/user.repository.js';
@@ -58,7 +59,11 @@ export function createApp(deps: AppDependencies): Express {
         ? createGoogleIdentity(config.google)
         : null;
   const users = createUserRepository(deps.db);
-  const auth = createAuthService({ google, users });
+  const auth = createAuthService({
+    google,
+    users,
+    audit: (entry) => recordAudit(deps.db, entry),
+  });
   const authController = createAuthController({ config, auth, logger });
 
   app.disable('x-powered-by');

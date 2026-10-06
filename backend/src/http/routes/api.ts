@@ -24,7 +24,8 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   const router = Router();
 
   // --- Public routes ---------------------------------------------------------
-  // (none yet)
+  // Logging out with no session is a no-op, not an error, so it needs no guard.
+  router.post('/auth/logout', deps.authController.logout);
 
   router.use(requireAuth(deps.users));
 

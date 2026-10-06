@@ -342,11 +342,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** both cases.
 - **Done when:** tests pass.
 
-### TASK 4.5 — Logout · NOT STARTED
+### TASK 4.5 — Logout · COMPLETED
 - **Purpose:** End the session for real.
 - **Depends on:** 4.3.
-- **Files:** auth controller and routes.
-- **Notes:** POST only, so the Origin check applies. Destroy the session in Redis before clearing the cookie.
+- **Files:** auth controller, auth service, `backend/src/http/routes/api.ts`, `backend/test/integration/auth/logout.test.ts`.
+- **Notes:** POST only, so the Origin check applies. Destroy the session in Redis before clearing the cookie. Public and idempotent: 204 with or without a session. Ends only the calling session; the same user's other devices stay signed in. The audit record is best effort: the user is logged out even if it cannot be written.
 - **Acceptance:** `204`; cookie cleared; the Redis entry is gone; the old cookie no longer authenticates.
 - **Tests:** logout then `/me` with the old cookie returns `401`.
 - **Done when:** tests pass.
