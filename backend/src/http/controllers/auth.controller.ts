@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
 import type { Config } from '../../config/index.js';
 import type { AppLogger } from '../../lib/logger.js';
-import { LoginRefusedError, type AuthService } from '../../modules/auth/auth.service.js';
+import {
+  LoginRefusedError,
+  PENDING_LOGIN_TTL_MS,
+  type AuthService,
+} from '../../modules/auth/auth.service.js';
 import { sendSuccess } from '../envelope.js';
 import { currentUser } from '../middleware/require-auth.js';
 import { destroySession, regenerateSession, saveSession } from '../middleware/session.js';
@@ -50,6 +54,11 @@ export function createAuthController(deps: AuthControllerDependencies) {
       try {
         const { url, pending } = await auth.begin();
         req.session.pendingLogin = pending;
+        // A session that exists only to carry a login attempt lives only as
+        // long as the attempt can: ten minutes, not the seven days of a
+        // signed-in session. An abandoned attempt cleans itself up. Logging in
+        // replaces this session with a new one that has the full lifetime.
+        if (!req.session.userId) req.session.cookie.maxAge = PENDING_LOGIN_TTL_MS;
         // The redirect must not go out before the state is safely stored.
         await saveSession(req);
         res.redirect(url);

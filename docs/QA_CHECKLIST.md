@@ -24,10 +24,10 @@ A box is ticked only with evidence: the command that was run and its output, or 
 ## 2. Submission checklist
 
 ### Authentication
-- [ ] Google OAuth login works (live)
-- [ ] Logout works
+- [x] Google OAuth login works (live) — 2026-10-06, see the live verification log
+- [x] Logout works — live 2026-10-06, plus 11 automated tests
 - [ ] Name, email, and avatar displayed
-- [ ] Unauthenticated API calls return `401`
+- [x] Unauthenticated API calls return `401` — automated sweep of every documented endpoint
 - [ ] A user cannot read another user's emails, senders, or Slack status
 
 ### Compose and scheduling
@@ -95,7 +95,9 @@ A box is ticked only with evidence: the command that was run and its output, or 
 
 | Date | What | Result | Notes |
 | --- | --- | --- | --- |
-| | Google OAuth round trip | **Not done** | Built and tested against a local stand-in (Phase 4). Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`; then start the API, open `http://localhost:4000/auth/google`, sign in, and open `http://localhost:4000/api/auth/me`. |
+| 2026-10-06 | Google OAuth round trip | **Passed** | Real Google account, real consent screen ("Sign in to continue to REACHINBOX"). `LOGIN_SUCCEEDED` logged with outcome `created`; `GET /api/auth/me` returned the name, email, and avatar; PostgreSQL has the user, the Google account link, and a `LOGIN` audit entry, and no token anywhere; Redis has one session holding only `userId`, with the pre-login session gone (rotated). |
+| 2026-10-06 | Logout, called from the dashboard's origin | **Passed** | From a page on `http://localhost:5173`: `/me` 200, `POST /api/auth/logout` 204, `/me` 401, logout again 204. Session removed from Redis; `LOGOUT` audited. This also exercised CORS with credentials across origins. |
+| 2026-10-06 | Write from a non-dashboard origin | **Refused, as designed** | The same logout call from a page on `http://localhost:4000` (the API's own origin) returned 403 `ORIGIN_NOT_ALLOWED` and left the session intact. |
 | | Ethereal send and preview | | |
 | | Slack OAuth connect | | |
 | | Slack test message | | |

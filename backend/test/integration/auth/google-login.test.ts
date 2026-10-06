@@ -68,6 +68,41 @@ describe('Google login', () => {
     });
   });
 
+  describe('session lifetime', () => {
+    const TEN_MINUTES = 10 * 60 * 1000;
+    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+
+    it('keeps a session that only started a login for ten minutes, not seven days', async () => {
+      const { response } = await begin();
+
+      const ttl = await redis.pttl(SESSION_KEY_PREFIX + (sessionIdOf(response) ?? ''));
+
+      expect(ttl).toBeGreaterThan(TEN_MINUTES - 5000);
+      expect(ttl).toBeLessThanOrEqual(TEN_MINUTES);
+    });
+
+    it('gives the session the full lifetime once the login completes', async () => {
+      const agent = request.agent(app);
+      const { callback } = await loginWithGoogle(agent, stub());
+
+      const ttl = await redis.pttl(SESSION_KEY_PREFIX + (sessionIdOf(callback) ?? ''));
+
+      expect(ttl).toBeGreaterThan(SEVEN_DAYS - 5000);
+      expect(ttl).toBeLessThanOrEqual(SEVEN_DAYS);
+    });
+
+    it('does not shorten the session of a signed-in user who starts the login again', async () => {
+      const agent = request.agent(app);
+      const { callback } = await loginWithGoogle(agent, stub());
+      const key = SESSION_KEY_PREFIX + (sessionIdOf(callback) ?? '');
+
+      await agent.get('/auth/google');
+
+      expect(await redis.pttl(key)).toBeGreaterThan(SEVEN_DAYS - 5000);
+      expect((await agent.get('/api/auth/me')).status).toBe(200);
+    });
+  });
+
   describe('a successful login', () => {
     it('creates the user, starts a session, and sends the browser to the dashboard', async () => {
       const agent = request.agent(app);

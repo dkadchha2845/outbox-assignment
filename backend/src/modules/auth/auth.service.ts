@@ -58,7 +58,8 @@ export interface AuthService {
   recordLogout(userId: string, context: { ip: string | null }): Promise<void>;
 }
 
-const PENDING_LOGIN_TTL_MS = 10 * 60 * 1000;
+/** How long a started login may take to finish. */
+export const PENDING_LOGIN_TTL_MS = 10 * 60 * 1000;
 
 export function createAuthService(deps: {
   /** Null when Google credentials are not configured. */

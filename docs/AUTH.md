@@ -69,11 +69,11 @@ When a login is refused, the browser is sent to `FRONTEND_URL/login?error=<code>
 
 Logout destroys the Redis entry and clears the cookie, so a copied cookie stops working immediately. It ends only the session that asked; the same user's other devices stay signed in. `POST /api/auth/logout` is public and idempotent: it returns `204` with or without a session.
 
-No session is created for an anonymous request, and a cookie with a bad signature is discarded without touching Redis. If Redis is unreachable, a request that carries a session cookie gets `503`, not `500`.
+No session is created for an anonymous request, and a cookie with a bad signature is discarded without touching Redis. A session that exists only because a login was started lives for ten minutes, the same as the attempt; completing the login replaces it with a session that has the full seven days. If Redis is unreachable, a request that carries a session cookie gets `503`, not `500`.
 
 ## 4. CSRF
 
-The session cookie is `SameSite=Lax`, so it is not sent on cross-site POST requests. In addition, a middleware rejects any non-GET request whose `Origin` header is not `FRONTEND_URL` (`403 ORIGIN_NOT_ALLOWED`). No state-changing endpoint uses GET, with the necessary exception of the OAuth entry points, which are protected by their own state parameter.
+The session cookie is `SameSite=Lax`, so it is not sent on cross-site POST requests. Note that the allowlist has exactly one entry: a write from a page served by the API's own origin (`http://localhost:4000`) is refused too, which is why a quick test from the browser console on an API URL gets `403`. Call from the dashboard's origin, or from a tool that sends no `Origin` header. In addition, a middleware rejects any non-GET request whose `Origin` header is not `FRONTEND_URL` (`403 ORIGIN_NOT_ALLOWED`). No state-changing endpoint uses GET, with the necessary exception of the OAuth entry points, which are protected by their own state parameter.
 
 ## 5. Authorization
 
