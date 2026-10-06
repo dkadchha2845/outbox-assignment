@@ -27,7 +27,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | --- | --- | --- | --- |
 | 0 | Planning | 7 | COMPLETED |
 | 1 | Foundation | 7 | COMPLETED |
-| 2 | Database | 5 | NOT STARTED |
+| 2 | Database | 5 | IN PROGRESS |
 | 3 | Backend foundation | 6 | NOT STARTED |
 | 4 | Google auth | 6 | NOT STARTED |
 | 5 | Email domain | 6 | NOT STARTED |
@@ -195,11 +195,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 2 — Database
 
-### TASK 2.1 — Prisma setup · NOT STARTED
+### TASK 2.1 — Prisma setup · COMPLETED
 - **Purpose:** Typed data access.
 - **Depends on:** 1.5.
-- **Files:** `backend/prisma/schema.prisma`, `backend/src/db/client.ts`, `backend/.env.example` (database section).
-- **Notes:** Single Prisma client instance; query logging at debug level only.
+- **Files:** `backend/prisma/schema.prisma`, `backend/prisma.config.ts`, `backend/src/db/client.ts`, `backend/vitest.config.ts`, `backend/test/helpers/env.ts`, `.env.example` (database section).
+- **Notes:** Prisma 7.10.0 with the `pg` driver adapter; the connection URL lives in `prisma.config.ts`, which loads the root `.env`. `createDatabase(options)` is a factory, one client per process; query logging is wired in with the logger in Task 3.6. Tests may only use a database whose name ends in `_test`.
 - **Acceptance:** `prisma validate` passes; a script connects and runs `SELECT 1`.
 - **Tests:** `npx prisma validate`; connection smoke test.
 - **Done when:** the client connects to the development database.

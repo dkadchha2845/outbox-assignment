@@ -9,3 +9,6 @@ backend/prisma/migrations/
 
 # Documentation is formatted by hand so that table diffs stay small
 *.md
+
+# Generated Prisma client
+backend/src/generated/

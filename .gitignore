@@ -32,3 +32,6 @@ npm-debug.log*
 
 # Local assistant settings
 .claude/settings.local.json
+
+# Prisma client, generated from backend/prisma/schema.prisma by `prisma generate`
+backend/src/generated/

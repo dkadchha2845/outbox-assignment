@@ -1,0 +1,13 @@
+// Data model for the email scheduler. The design and the reasoning behind each
+// constraint and index are in docs/DATABASE.md.
+//
+// The connection URL is not here: Prisma 7 reads it from prisma.config.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
