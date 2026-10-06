@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 3 complete. Next: Phase 4 (Google auth), awaiting approval.
+Last updated: 2026-10-06 · Phases 0 to 3 complete. Phase 4 (Google auth) is built and tested but IN REVIEW: Task 4.3's live Google login needs the user's credentials. Next: Phase 5 (Email domain), awaiting approval.
 
 ## Rules
 
@@ -29,7 +29,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 1 | Foundation | 7 | COMPLETED |
 | 2 | Database | 5 | COMPLETED |
 | 3 | Backend foundation | 6 | COMPLETED |
-| 4 | Google auth | 6 | IN PROGRESS |
+| 4 | Google auth | 6 | IN REVIEW |
 | 5 | Email domain | 6 | NOT STARTED |
 | 6 | BullMQ | 6 | NOT STARTED |
 | 7 | SMTP | 5 | NOT STARTED |
@@ -351,11 +351,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** logout then `/me` with the old cookie returns `401`.
 - **Done when:** tests pass.
 
-### TASK 4.6 — Authorization middleware · NOT STARTED
+### TASK 4.6 — Authorization middleware · COMPLETED
 - **Purpose:** Protect every API route and establish tenant scoping.
 - **Depends on:** 4.4.
-- **Files:** `backend/src/http/middleware/require-auth.ts`, `backend/test/helpers/auth.ts`.
-- **Notes:** `req.user` typed. Test helper creates sessions for two users. Adds the test-only login route (`NODE_ENV=test` and secret required). Change the rate limiter's `clientKey` to count authenticated requests per user instead of per IP address.
+- **Files:** `backend/src/http/routes/test-login.ts`, `backend/src/lib/secure-compare.ts`, `backend/src/http/middleware/rate-limit.ts`, `backend/test/helpers/auth.ts`, `backend/test/integration/auth/authorization.test.ts`. (`require-auth.ts` was written in 4.4.)
+- **Notes:** `req.user` typed. Test helper creates sessions for two users. Adds the test-only login route (`NODE_ENV=test` and secret required). Change the rate limiter's `clientKey` to count authenticated requests per user instead of per IP address. Done: signed-in users are counted by ID, anonymous clients and all `/auth` routes by address. The sweep covers every `/api` endpoint in `API_SPEC.md`, including those not built yet, and a separate test inspects the router's layer order so a route registered above the guard by mistake fails the build. `loginAs()` and `twoUsers()` are the helpers for per-user isolation tests in later phases.
 - **Acceptance:** All `/api/*` routes except those marked public return `401` without a session.
 - **Tests:** route table sweep asserting `401`; test-login route absent outside test mode.
 - **Done when:** the sweep test passes.

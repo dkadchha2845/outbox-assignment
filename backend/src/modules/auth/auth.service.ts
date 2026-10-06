@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { constantTimeEqual } from '../../lib/secure-compare.js';
 import type { AuditEntry } from '../audit/audit.service.js';
 import { GoogleLoginError, type GoogleIdentity } from './google-identity.js';
 import {
@@ -59,12 +59,6 @@ export interface AuthService {
 }
 
 const PENDING_LOGIN_TTL_MS = 10 * 60 * 1000;
-
-/** Compares two strings in time independent of where they first differ. */
-function constantTimeEqual(a: string, b: string): boolean {
-  const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
-  return timingSafeEqual(digest(a), digest(b));
-}
 
 export function createAuthService(deps: {
   /** Null when Google credentials are not configured. */

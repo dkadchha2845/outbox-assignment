@@ -94,20 +94,35 @@ export interface RateLimiterDependencies {
   onStoreError: (error: unknown) => void;
 }
 
-/** Who a request is counted against. Becomes the user ID once sessions exist (Task 4.6). */
+/**
+ * Who a request is counted against: the signed-in user if there is one,
+ * otherwise the client's address. Counting by user means two people behind the
+ * same office network do not share a budget, and one user cannot get a bigger
+ * budget by changing networks.
+ */
 function clientKey(req: Request): string {
-  return ipKeyGenerator(req.ip ?? 'unknown');
+  const userId = (req as Request & { session?: { userId?: string } }).session?.userId;
+  return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip ?? 'unknown')}`;
+}
+
+/** Always the client's address. For routes hit before anyone is signed in. */
+function addressKey(req: Request): string {
+  return `ip:${ipKeyGenerator(req.ip ?? 'unknown')}`;
 }
 
 export function createRateLimiters(deps: RateLimiterDependencies): RateLimiters {
   const { windowMs, general, auth, schedule } = deps.config.apiRateLimit;
 
-  const limiter = (name: string, limit: number): RequestHandler =>
+  const limiter = (
+    name: string,
+    limit: number,
+    keyGenerator: (req: Request) => string = clientKey,
+  ): RequestHandler =>
     rateLimit({
       windowMs,
       limit,
       store: new RedisRateLimitStore(deps.redis, `http-rl:${name}:`),
-      keyGenerator: clientKey,
+      keyGenerator,
       // RateLimit-* headers (IETF draft), not the legacy X-RateLimit-* ones.
       standardHeaders: 'draft-8',
       legacyHeaders: false,
@@ -126,7 +141,8 @@ export function createRateLimiters(deps: RateLimiterDependencies): RateLimiters 
 
   return {
     general: limiter('general', general),
-    auth: limiter('auth', auth),
+    // Per address even when signed in: these are the routes worth brute-forcing.
+    auth: limiter('auth', auth, addressKey),
     schedule: limiter('schedule', schedule),
   };
 }

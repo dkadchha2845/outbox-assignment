@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../../src/http/app.js';
 import { useTestApp } from '../../helpers/app.js';
+import { loginAs } from '../../helpers/auth.js';
 import { errorOf } from '../../helpers/http.js';
 import { unreachableRedis } from '../../helpers/redis.js';
 
@@ -127,5 +128,46 @@ describe('request rate limiting when Redis is down', () => {
     expect(ctx.logs.byEvent('UNEXPECTED_ERROR')).toEqual([]);
     // Eight requests against a dead Redis must not each wait for a timeout.
     expect(Date.now() - started).toBeLessThan(4000);
+  });
+});
+
+describe('request rate limiting by user', () => {
+  const ctx = useTestApp({
+    configure: (config) => ({ ...config, apiRateLimit: tightLimits }),
+  });
+
+  it('gives each signed-in user their own budget, even from the same address', async () => {
+    const alice = await loginAs(ctx.app, { email: 'alice@example.com' });
+    const bob = await loginAs(ctx.app, { email: 'bob@example.com' });
+
+    const aliceStatuses: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      aliceStatuses.push((await alice.agent.get('/api/auth/me')).status);
+    }
+
+    expect(aliceStatuses).toEqual([200, 200, 200, 200, 200, 429]);
+    // Alice is out of budget; Bob, on the same address, is not.
+    expect((await bob.agent.get('/api/auth/me')).status).toBe(200);
+  });
+
+  it('counts a signed-in user by ID and an anonymous client by address', async () => {
+    const { agent, user } = await loginAs(ctx.app);
+    await agent.get('/api/auth/me');
+    await request(ctx.app).get('/any/thing');
+
+    const keys = await ctx.redis.keys('http-rl:general:*');
+
+    expect(keys).toContain(`http-rl:general:user:${user.id}`);
+    expect(keys.some((key) => key.startsWith('http-rl:general:ip:'))).toBe(true);
+  });
+
+  it('keeps counting login attempts by address, whoever is signed in', async () => {
+    const { agent } = await loginAs(ctx.app);
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i += 1) statuses.push((await agent.get('/auth/unknown')).status);
+
+    // The login itself was the first of two allowed hits on /auth from this address.
+    expect(statuses).toEqual([404, 429, 429]);
   });
 });

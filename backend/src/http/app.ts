@@ -17,6 +17,7 @@ import { corsPolicy, noStore, securityHeaders } from './middleware/security.js';
 import { sessionMiddleware } from './middleware/session.js';
 import { apiRouter } from './routes/api.js';
 import { authRouter } from './routes/auth.js';
+import { testLoginRouter } from './routes/test-login.js';
 import { healthRouter } from './routes/health.js';
 
 /** Everything the HTTP layer needs from the outside. Tests pass their own. */
@@ -94,6 +95,9 @@ export function createApp(deps: AppDependencies): Express {
   app.use(express.json({ limit: config.http.jsonBodyLimit }));
 
   app.use(authRouter(authController));
+  if (config.e2eAuthBypassSecret) {
+    app.use(testLoginRouter({ secret: config.e2eAuthBypassSecret, users }));
+  }
   app.use('/api', apiRouter({ users, authController }));
 
   // The 404 comes after every router, the error handler after everything.

@@ -95,7 +95,7 @@ A box is ticked only with evidence: the command that was run and its output, or 
 
 | Date | What | Result | Notes |
 | --- | --- | --- | --- |
-| | Google OAuth round trip | | |
+| | Google OAuth round trip | **Not done** | Built and tested against a local stand-in (Phase 4). Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`; then start the API, open `http://localhost:4000/auth/google`, sign in, and open `http://localhost:4000/api/auth/me`. |
 | | Ethereal send and preview | | |
 | | Slack OAuth connect | | |
 | | Slack test message | | |

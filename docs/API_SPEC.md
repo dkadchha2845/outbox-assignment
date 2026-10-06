@@ -2,7 +2,7 @@
 
 Status: draft for review · Task 0.6 · 2026-10-06
 
-Base URL in development: `http://localhost:4000`. All `/api/*` routes need a session cookie unless marked public.
+Base URL in development: `http://localhost:4000`. All `/api/*` routes need a session cookie unless marked public. Access is denied by default: without a session, any path under `/api`, whether or not it exists, returns `401`.
 
 ## 1. Conventions
 
@@ -82,7 +82,7 @@ Starts Google login. Stores state, nonce, and the PKCE verifier in a pre-login s
 
 ### `GET /auth/google/callback` (public)
 
-Query: `code`, `state`. Validates state, exchanges the code, verifies the ID token, upserts the user, starts the session, and redirects to `FRONTEND_URL`. On failure redirects to `FRONTEND_URL/login?error=<code>`.
+Query: `code`, `state`. Validates state, exchanges the code, verifies the ID token, upserts the user, starts the session, and redirects to `FRONTEND_URL`. On failure redirects to `FRONTEND_URL/login?error=<code>`; the codes are listed in [AUTH.md](AUTH.md#2-login-flow).
 
 ### `GET /api/auth/me`
 
@@ -100,9 +100,9 @@ Query: `code`, `state`. Validates state, exchanges the code, verifies the ID tok
 
 `401 UNAUTHENTICATED` without a session.
 
-### `POST /api/auth/logout`
+### `POST /api/auth/logout` (public)
 
-Destroys the session and clears the cookie. `204`.
+Destroys the session and clears the cookie. `204`. Idempotent: also `204` when there is no session.
 
 ## 4. Senders
 

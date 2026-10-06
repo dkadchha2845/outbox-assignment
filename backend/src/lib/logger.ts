@@ -92,7 +92,13 @@ export function createLogger(options: LoggerOptionsInput): AppLogger {
       ...settings,
       transport: {
         target: 'pino-pretty',
-        options: { colorize: true, translateTime: 'HH:MM:ss.l' },
+        options: {
+          colorize: true,
+          translateTime: 'HH:MM:ss.l',
+          // Lead each line with the event name, which is what a developer scans for.
+          messageFormat: '{event} {msg}',
+          ignore: 'pid,hostname,service,event',
+        },
       },
     });
   }

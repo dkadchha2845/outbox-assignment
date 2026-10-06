@@ -135,6 +135,10 @@ The worker command is added in Phase 6.
 - Database errors: classify with `databaseErrorKind()` and `violatedConstraint()` from `src/db/errors.ts`; do not match on message text.
 - Redis: `createRedis`/`connectRedis` in `src/redis/client.ts` are for request/response work and fail fast. BullMQ gets its own connections (Phase 6).
 - Tests: `useTestApp()` gives the real app on the test database and test Redis, both emptied before each test, plus `logs` to assert on what was logged. `startProcess()` runs an entry point as a real child process. Read response envelopes with `dataOf()` and `errorOf()`.
+- New API routes go in `src/http/routes/api.ts` **below** `router.use(requireAuth(...))`. A public route goes above it and must be added to `PUBLIC_API_ROUTES` in `test/integration/auth/authorization.test.ts`, and to `DOCUMENTED_API_ENDPOINTS` there if it is protected.
+- In a handler, get the signed-in user with `currentUser(req)`. Pass `user.id` to every repository call that touches user-owned data.
+- Tests sign in with `loginAs(app)` or `twoUsers(app)` (the test-only login route). Use `useGoogleStub()` only when the test is about the Google flow itself.
+- Constant-time comparison for any secret: `constantTimeEqual` in `src/lib/secure-compare.ts`.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

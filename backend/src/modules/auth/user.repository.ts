@@ -35,6 +35,8 @@ export class AccountConflictError extends Error {
 
 export interface UserRepository {
   findById(id: string): Promise<AuthUser | null>;
+  /** The user with this email, created if absent. Used by the test-only login. */
+  findOrCreateByEmail(email: string, name: string): Promise<AuthUser>;
   /** Records a successful Google login and returns the user it belongs to. */
   recordGoogleLogin(
     profile: GoogleProfile,
@@ -118,6 +120,15 @@ export function createUserRepository(db: Database): UserRepository {
     async findById(id) {
       const user = await db.user.findUnique({ where: { id } });
       return user ? toAuthUser(user) : null;
+    },
+
+    async findOrCreateByEmail(email, name) {
+      const user = await db.user.upsert({
+        where: { email },
+        update: { lastLoginAt: new Date() },
+        create: { email, name },
+      });
+      return toAuthUser(user);
     },
 
     async recordGoogleLogin(profile, context) {

@@ -178,3 +178,17 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** The session cookie is `SameSite=Lax` (Task 4.3), and every non-GET request whose `Origin` header is present and is not the dashboard's is refused with 403. A cross-site request with no `Origin` is refused through `Sec-Fetch-Site`.
 - **Reason:** Browsers attach `Origin` to every cross-origin write and page scripts cannot forge it, so the check is as strong as a token without any client-side state or an extra round trip. Two independent layers mean a browser quirk in one does not open the hole.
 - **Trade-off:** A write with no `Origin` at all is allowed, which is what lets curl and Postman work. Such a request does not come from a browser page and carries no ambient cookie, so it cannot be a forgery, but the reasoning depends on no state-changing endpoint ever being reachable by GET. That rule is in `CLAUDE.md`.
+
+## D-26 Session store on ioredis, and authentication on the router
+
+- **Options:** `connect-redis`; a session store of our own. A guard applied to each protected route; a guard on the `/api` router.
+- **Chosen:** `RedisSessionStore`, about 50 lines implementing `express-session`'s store interface on ioredis. One `requireAuth` guard installed on the `/api` router, with the few public routes registered above it.
+- **Reason:** `connect-redis` 10 supports only the `redis` client, and adding a second Redis client next to the one BullMQ requires would mean two connection configurations for one server. Owning the store also lets a Redis failure surface as `503` instead of `500`. A router-level guard denies by default: forgetting to protect a new route is impossible, and a test fails if a route is registered above the guard without being on the list of intended public routes.
+- **Trade-off:** We own and test the store. With deny-by-default, an anonymous caller gets `401` for a mistyped path instead of `404`, which is intended: it reveals nothing about which routes exist.
+
+## D-27 Linking a Google account to an existing user by email
+
+- **Options:** Never link (always create a new user); always link on a matching verified email; link only when the existing user has no Google account.
+- **Chosen:** The third.
+- **Reason:** Linking is needed so that data created before a first login (the development seed) becomes the user's. Always linking is unsafe: a company can reassign an address to a new person, who would then inherit the previous owner's account. Google's guidance is to treat the account ID, not the email, as the identity.
+- **Trade-off:** A person whose address was genuinely moved to a new Google account cannot log in and sees `account_conflict`. Resolving that would need an account-recovery flow, which is out of scope.

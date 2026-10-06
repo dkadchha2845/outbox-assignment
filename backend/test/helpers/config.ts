@@ -5,6 +5,8 @@ import { testDatabaseUrl, testRedisUrl } from './env.js';
 /** Fixed values used only by tests. They protect nothing. */
 const TEST_SESSION_SECRET = 'test-session-secret-0123456789-abcdefghij';
 const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+/** Unlocks the test-only login route, which exists only under NODE_ENV=test. */
+export const TEST_LOGIN_SECRET = 'test-login-secret-0123456789-abcdefghij';
 
 /**
  * Environment variables for a backend under test: the test database, the test
@@ -18,6 +20,7 @@ export function testEnv(overrides: Record<string, string> = {}): Record<string, 
     REDIS_URL: testRedisUrl(),
     SESSION_SECRET: TEST_SESSION_SECRET,
     ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    E2E_AUTH_BYPASS_SECRET: TEST_LOGIN_SECRET,
     ...overrides,
   };
 }
