@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Planning phase complete, awaiting approval.
+Last updated: 2026-10-06 · Phases 0 and 1 complete. Next: Phase 2 (Database), awaiting approval.
 
 ## Rules
 
@@ -26,7 +26,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | Phase | Name | Tasks | Status |
 | --- | --- | --- | --- |
 | 0 | Planning | 7 | COMPLETED |
-| 1 | Foundation | 7 | IN PROGRESS |
+| 1 | Foundation | 7 | COMPLETED |
 | 2 | Database | 5 | NOT STARTED |
 | 3 | Backend foundation | 6 | NOT STARTED |
 | 4 | Google auth | 6 | NOT STARTED |
@@ -138,8 +138,8 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 ### TASK 1.2 — Configure TypeScript · COMPLETED
 - **Purpose:** Strict typing in both workspaces.
 - **Depends on:** 1.1.
-- **Files:** `tsconfig.base.json`, `backend/tsconfig.json`, `frontend/tsconfig.json`.
-- **Notes:** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`. Backend runs with `tsx` in development and compiles with `tsc` for production.
+- **Files:** `tsconfig.base.json`, `backend/tsconfig.json`, `backend/tsconfig.build.json`, `frontend/tsconfig.json`.
+- **Notes:** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`. Backend runs with `tsx` in development and compiles with `tsc` for production. TypeScript pinned to 6.0.3 (see D-22).
 - **Acceptance:** `npm run typecheck` passes in both workspaces with a trivial source file.
 - **Tests:** `npm run typecheck`.
 - **Done when:** type check script exists at root and per workspace.
@@ -147,7 +147,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 ### TASK 1.3 — Linting and formatting · COMPLETED
 - **Purpose:** Consistent code, caught mistakes.
 - **Depends on:** 1.2.
-- **Files:** `eslint.config.js`, `.prettierrc`, `.prettierignore`, root scripts.
+- **Files:** `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, root scripts.
 - **Notes:** ESLint flat config with `typescript-eslint` type-aware rules; `no-floating-promises` on; Prettier for formatting only.
 - **Acceptance:** `npm run lint` and `npm run format:check` pass; an intentionally unawaited promise is flagged.
 - **Tests:** both commands.
@@ -165,7 +165,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 ### TASK 1.5 — PostgreSQL service · COMPLETED
 - **Purpose:** Durable relational store.
 - **Depends on:** 1.4.
-- **Files:** `docker-compose.yml`, `docker/postgres/init.sql`.
+- **Files:** `docker-compose.yml`, `docker/postgres/init/01-create-test-database.sql`.
 - **Notes:** PostgreSQL 16; init script creates `reachinbox` and `reachinbox_test`.
 - **Acceptance:** Both databases exist; data survives `docker compose down` and `up`.
 - **Tests:** `docker compose exec postgres psql -c '\l'`; create a table, restart, confirm it is there.
@@ -184,7 +184,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Search store.
 - **Depends on:** 1.4.
 - **Files:** `docker-compose.yml`.
-- **Notes:** Elasticsearch 8, single node, security disabled for local use, 1 GB heap; confirm the pinned tag runs on arm64.
+- **Notes:** Elasticsearch 8.19.23, single node, security disabled for local use, 1 GB heap; confirmed running on arm64.
 - **Acceptance:** `GET /_cluster/health` returns green or yellow.
 - **Tests:** `curl localhost:9200/_cluster/health`.
 - **Done when:** all three infrastructure services start successfully together.

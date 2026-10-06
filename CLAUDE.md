@@ -101,4 +101,23 @@ Conventional commits scoped by area: `feat(queue): ...`, `test(rate-limit): ...`
 
 ## Commands
 
-None yet. This section is filled in as tasks land (install, dev, worker, test, lint, migrate).
+Run from the repository root.
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Install both workspaces. |
+| `npm run typecheck` | Type-check backend and frontend. |
+| `npm run lint` | ESLint with type-aware rules; warnings fail. |
+| `npm run format` / `npm run format:check` | Prettier write / check. |
+| `docker compose up -d --wait` | Start PostgreSQL, Redis, Elasticsearch and wait until healthy. |
+| `docker compose ps` | Show service health. |
+| `docker compose down` | Stop; data stays in volumes. `-v` also deletes the data. |
+
+Dev, worker, test, and migrate commands are added as those tasks land.
+
+## Local environment notes
+
+- Docker runs through Colima (`colima start`). Starting it also starts another project's containers (`aegis-*`), which hold host ports 5432 and 6379. Leave them alone.
+- Because of that, the git-ignored root `.env` on this machine sets `POSTGRES_PORT=5433` and `REDIS_PORT=6380`. The committed defaults are the standard ports. Connection strings on this machine must use 5433 and 6380.
+- Elasticsearch is on the default 9200.
+- TypeScript is pinned to 6.0.3; do not bump it to 7 until `typescript-eslint` supports it.
