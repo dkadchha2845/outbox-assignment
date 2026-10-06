@@ -12,6 +12,7 @@ import { createScheduleService } from '../modules/campaigns/schedule.service.js'
 import { createEmailRepository } from '../modules/emails/email.repository.js';
 import { createEmailService } from '../modules/emails/email.service.js';
 import { createRecipientsService } from '../modules/recipients/recipients.service.js';
+import { createEtherealProvisioner } from '../modules/senders/ethereal.provisioner.js';
 import type { MailboxProvisioner } from '../modules/senders/mailbox-provisioner.js';
 import { createSenderRepository } from '../modules/senders/sender.repository.js';
 import { createSenderService } from '../modules/senders/sender.service.js';
@@ -48,8 +49,9 @@ export interface AppDependencies {
    */
   google?: GoogleIdentity | null;
   /**
-   * Creates the mailbox behind a new sender. Null until the Ethereal
-   * implementation is wired in (Task 7.1); tests pass their own.
+   * Creates the mailbox behind a new sender. Left out in normal use, where it
+   * creates Ethereal accounts. Tests pass their own, or null for "switched
+   * off", so that no test reaches the network unless it means to.
    */
   mailboxProvisioner?: MailboxProvisioner | null;
   /** Creates the delayed queue jobs for stored emails. */
@@ -82,12 +84,6 @@ export function createApp(deps: AppDependencies): Express {
         ? createGoogleIdentity(config.google)
         : null;
   const users = createUserRepository(deps.db);
-  const auth = createAuthService({
-    google,
-    users,
-    audit: (entry) => recordAudit(deps.db, entry),
-  });
-  const authController = createAuthController({ config, auth, logger });
 
   const secrets = createSecretBox(config.encryptionKey);
   const senderRepository = createSenderRepository(deps.db);
@@ -95,8 +91,17 @@ export function createApp(deps: AppDependencies): Express {
     config,
     senders: senderRepository,
     secrets,
-    provisioner: deps.mailboxProvisioner ?? null,
+    provisioner:
+      deps.mailboxProvisioner !== undefined ? deps.mailboxProvisioner : createEtherealProvisioner(),
   });
+  const auth = createAuthService({
+    google,
+    users,
+    senders: senderService,
+    audit: (entry) => recordAudit(deps.db, entry),
+    logger,
+  });
+  const authController = createAuthController({ config, auth, logger });
   const sendersController = createSendersController(senderService);
 
   const emailRepository = createEmailRepository(deps.db);

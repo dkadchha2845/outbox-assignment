@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 3 complete. Phases 0 to 6 complete. Next: Phase 7 (SMTP), awaiting approval.
+Last updated: 2026-10-06 · Phases 0 to 6 complete. Phase 7 (SMTP) in progress: Task 7.1 complete, Task 7.2 next.
 
 ## Rules
 
@@ -32,7 +32,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 4 | Google auth | 6 | COMPLETED |
 | 5 | Email domain | 6 | COMPLETED |
 | 6 | BullMQ | 6 | COMPLETED |
-| 7 | SMTP | 5 | NOT STARTED |
+| 7 | SMTP | 5 | IN PROGRESS |
 | 8 | Reliability | 5 | NOT STARTED |
 | 9 | Rate limiting | 6 | NOT STARTED |
 | 10 | Slack | 6 | NOT STARTED |
@@ -486,14 +486,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 7 — SMTP
 
-### TASK 7.1 — Ethereal configuration · NOT STARTED
+### TASK 7.1 — Ethereal configuration · COMPLETED
 - **Purpose:** Real mailboxes for senders.
 - **Depends on:** 5.1.
-- **Files:** `backend/src/modules/senders/ethereal.provisioner.ts`.
-- **Notes:** `createTestAccount()` for new senders; default sender from environment credentials when present; provisioned on first login. Also update `prisma/seed.ts` so its two senders get real Ethereal mailboxes; until then they carry the marker `unprovisioned` in place of a password.
+- **Files:** `backend/src/modules/senders/{ethereal.provisioner,sender.service}.ts`, `backend/src/modules/auth/auth.service.ts`, `backend/src/http/app.ts`, `backend/prisma/seed.ts`, `backend/test/unit/senders/ethereal-provisioner.test.ts`, `backend/test/integration/senders/{default-sender,ethereal.live,senders}.test.ts`, `backend/test/integration/db/seed.test.ts`, `backend/test/helpers/live.ts`.
+- **Notes:** A new sender gets an Ethereal mailbox of its own; a user's first sender uses `ETHEREAL_USER`/`ETHEREAL_PASS` when set. Nodemailer's `createTestAccount()` is not used: it remembers one account per process and would give every sender the same mailbox, so the provisioner calls the same endpoint itself, with a time limit (D-34). A user with no sender is given one at login, on every login until it succeeds; a failure is logged and never blocks the login (D-35). A provider failure on `POST /api/senders` is `502 MAILBOX_PROVIDER_ERROR`. The seed gives its two senders real mailboxes, and upgrades senders it created earlier with the `unprovisioned` marker. Live tests are named `*.live.test.ts`, are skipped by `npm test`, and run with `npm run test:live -w backend`. Two tests that passed on the first run turned out not to test what they said (found by breaking the code on purpose) and were rewritten.
 - **Acceptance:** Creating a sender yields working SMTP credentials stored encrypted.
 - **Tests:** live test (flagged, needs network): provision and `verify()`.
 - **Done when:** a sender is provisioned against Ethereal.
+- **Verified live (2026-10-06):** `npm run test:live -w backend` created Ethereal accounts and logged in to `smtp.ethereal.email:587` with them (a wrong password was refused). `npm run db:seed -w backend` gave the two seeded senders mailboxes, and the passwords read back from the database were accepted by Ethereal.
 
 ### TASK 7.2 — SMTP service · NOT STARTED
 - **Purpose:** The production transport.

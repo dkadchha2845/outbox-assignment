@@ -8,6 +8,7 @@ import {
 } from '../../../src/modules/senders/sender.service.js';
 import { useTestApp } from '../../helpers/app.js';
 import { loginAs, twoUsers } from '../../helpers/auth.js';
+import { testConfig } from '../../helpers/config.js';
 import { createCampaign, createSender } from '../../helpers/factories.js';
 import { dataOf, errorOf } from '../../helpers/http.js';
 import { testProvisioner } from '../../helpers/mailboxes.js';
@@ -151,15 +152,32 @@ describe('senders', () => {
       expect(await db.sender.count()).toBe(MAX_SENDERS_PER_USER);
     });
 
-    it('creates nothing, and leaks nothing, when the mailbox provider is unreachable', async () => {
+    it('answers 502, creates nothing, and leaks nothing, when the mailbox provider fails', async () => {
       const { agent } = await loginAs(app);
       provisioner.failNext();
 
       const response = await agent.post('/api/senders').send({ displayName: 'A' });
 
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(502);
+      expect(errorOf(response)).toMatchObject({
+        code: 'MAILBOX_PROVIDER_ERROR',
+        message: 'A mailbox could not be created right now. Please try again.',
+      });
       expect(response.text).not.toMatch(/ETIMEDOUT|nodemailer/);
       expect(await db.sender.count()).toBe(0);
+      // The operator, unlike the client, is told what happened.
+      expect(logs.raw()).toContain('ETIMEDOUT');
+    });
+
+    it('works again once the provider does', async () => {
+      const { agent } = await loginAs(app);
+      provisioner.failNext();
+      await agent.post('/api/senders').send({ displayName: 'A' });
+
+      const retry = await agent.post('/api/senders').send({ displayName: 'A' });
+
+      expect(retry.status).toBe(201);
+      expect(dataOf<SenderView>(retry).isDefault).toBe(true);
     });
   });
 
@@ -378,5 +396,88 @@ describe('senders when mailbox provisioning is not configured', () => {
     expect(dataOf<SenderView[]>(await agent.get('/api/senders'))).toMatchObject([
       { displayName: 'Seeded' },
     ]);
+  });
+});
+
+describe('senders when an Ethereal account is configured in the environment', () => {
+  const provisioner = testProvisioner();
+  const { app, db, config, logs } = useTestApp({
+    configure: () =>
+      testConfig({
+        ETHEREAL_USER: 'Own.Account@ethereal.email',
+        ETHEREAL_PASS: 'own-account-pass',
+      }),
+    overrides: { mailboxProvisioner: provisioner },
+  });
+
+  it("backs a user's first sender with that account, without calling the provider", async () => {
+    const { agent } = await loginAs(app);
+    const issuedBefore = provisioner.issued.length;
+
+    const created = dataOf<SenderView>(
+      await agent.post('/api/senders').send({ displayName: 'Mine' }),
+    );
+
+    expect(provisioner.issued).toHaveLength(issuedBefore);
+    expect(created).toMatchObject({ email: 'own.account@ethereal.email', isDefault: true });
+    const row = await db.sender.findUniqueOrThrow({ where: { id: created.id } });
+    expect(row).toMatchObject({
+      smtpHost: 'smtp.ethereal.email',
+      smtpPort: 587,
+      smtpSecure: false,
+      smtpUser: 'Own.Account@ethereal.email',
+    });
+    expect(
+      createSecretBox(config.encryptionKey).decrypt(
+        row.smtpPassEncrypted,
+        smtpPasswordContext(row.id),
+      ),
+    ).toBe('own-account-pass');
+    expect(logs.raw()).not.toContain('own-account-pass');
+  });
+
+  it('provisions a new mailbox for every sender after the first', async () => {
+    const { agent } = await loginAs(app);
+    await agent.post('/api/senders').send({ displayName: 'First' });
+    const issuedBefore = provisioner.issued.length;
+
+    const second = dataOf<SenderView>(
+      await agent.post('/api/senders').send({ displayName: 'Second' }),
+    );
+
+    expect(provisioner.issued).toHaveLength(issuedBefore + 1);
+    expect(second.email).toBe(provisioner.issued.at(-1)?.email.toLowerCase());
+    expect(second.isDefault).toBe(false);
+  });
+
+  it('gives each user their own first sender on that account', async () => {
+    const { alice, bob } = await twoUsers(app);
+
+    const a = await alice.agent.post('/api/senders').send({ displayName: 'Alice' });
+    const b = await bob.agent.post('/api/senders').send({ displayName: 'Bob' });
+
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(dataOf<SenderView>(a).id).not.toBe(dataOf<SenderView>(b).id);
+  });
+});
+
+describe('senders with an Ethereal account configured and provisioning switched off', () => {
+  const { app } = useTestApp({
+    configure: () =>
+      testConfig({
+        ETHEREAL_USER: 'own.account@ethereal.email',
+        ETHEREAL_PASS: 'own-account-pass',
+      }),
+  });
+
+  it('creates the first sender, and says why it cannot create a second', async () => {
+    const { agent } = await loginAs(app);
+
+    const first = await agent.post('/api/senders').send({ displayName: 'First' });
+    const second = await agent.post('/api/senders').send({ displayName: 'Second' });
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(503);
+    expect(errorOf(second).code).toBe('NOT_CONFIGURED');
   });
 });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { MAX_DISPLAY_NAME_LENGTH } from '../../modules/senders/sender.service.js';
 
-const displayName = z.string().trim().min(1).max(100);
+const displayName = z.string().trim().min(1).max(MAX_DISPLAY_NAME_LENGTH);
 // Upper bounds here only keep the numbers sane. The real bounds depend on the
 // system configuration and are checked in the service, which names them.
 const hourlyLimit = z.number().int().min(1).max(1_000_000);

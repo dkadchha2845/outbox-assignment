@@ -40,7 +40,7 @@ Browser                     API                                Google
 - A first login is attached to an existing user with the same verified email only if that user has no Google account yet (this is how seeded data becomes yours). If that user already has a different Google account, the login is refused: email addresses get reassigned, so a matching email is not proof of being the same person.
 - The email stored for a user is not changed by later logins; the Google account ID is the identity.
 - The library's error messages contain the raw ID token, so they are never logged or shown. A refusal carries a short reason code and nothing else.
-- On first login a default sender is provisioned for the user (Task 7.1; see [DATABASE.md](DATABASE.md)).
+- A user who has no sender is given a default one as part of logging in: an Ethereal mailbox of their own, named after them (or the account in `ETHEREAL_USER`, when set). The check runs on every login, so if Ethereal was unreachable the first time, the next login creates it. A failure to create the mailbox is logged (`SENDER_PROVISION_FAILED`) and never blocks the login; the user can also add a sender from the dashboard. See D-35.
 
 When a login is refused, the browser is sent to `FRONTEND_URL/login?error=<code>`. The target is fixed and nothing from the request is reflected into it.
 

@@ -249,5 +249,5 @@ Every transition is one conditional `UPDATE` that names the expected current sta
 ## 6. Migrations and seed
 
 - `prisma migrate dev` in development, `prisma migrate deploy` elsewhere. Migrations are committed.
-- `prisma/seed.ts` creates a demo user, two senders, and a small mix of scheduled, sent, and failed emails, for UI work without Google login. It refuses to run when `NODE_ENV=production`.
+- `prisma/seed.ts` creates a demo user, two senders, and a small mix of scheduled, sent, and failed emails, for UI work without Google login. It refuses to run when `NODE_ENV=production`. Each sender gets a real Ethereal mailbox with its password encrypted under `ENCRYPTION_KEY`. Without network access (or without the key) the senders are created with the marker `unprovisioned` in place of a password; running the seed again gives them mailboxes.
 - Tests use a separate database, `reachinbox_test`, migrated at suite start and truncated between tests.

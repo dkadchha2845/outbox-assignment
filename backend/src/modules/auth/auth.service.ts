@@ -1,5 +1,7 @@
+import type { AppLogger } from '../../lib/logger.js';
 import { constantTimeEqual } from '../../lib/secure-compare.js';
 import type { AuditEntry } from '../audit/audit.service.js';
+import type { SenderService } from '../senders/sender.service.js';
 import { GoogleLoginError, type GoogleIdentity } from './google-identity.js';
 import {
   AccountConflictError,
@@ -65,10 +67,30 @@ export function createAuthService(deps: {
   /** Null when Google credentials are not configured. */
   google: GoogleIdentity | null;
   users: UserRepository;
+  /** Gives a user their first sender, so they can schedule email straight after logging in. */
+  senders: Pick<SenderService, 'ensureDefault'>;
   audit: (entry: AuditEntry) => Promise<void>;
+  logger: AppLogger;
   now?: () => number;
 }): AuthService {
   const now = deps.now ?? Date.now;
+
+  /**
+   * Runs on every login, not only the first, so a user whose mailbox could not
+   * be created last time gets it this time. It never fails the login: someone
+   * who cannot get a mailbox right now can still log in, see their data, and
+   * add a sender later.
+   */
+  const ensureDefaultSender = async (user: AuthUser, ip: string | null): Promise<void> => {
+    try {
+      const sender = await deps.senders.ensureDefault(user, { ip });
+      if (sender) {
+        deps.logger.info({ event: 'SENDER_PROVISIONED', userId: user.id, senderId: sender.id });
+      }
+    } catch (error) {
+      deps.logger.error({ event: 'SENDER_PROVISION_FAILED', userId: user.id, err: error });
+    }
+  };
 
   return {
     async begin() {
@@ -108,13 +130,14 @@ export function createAuthService(deps: {
       }
       if (!code) throw new LoginRefusedError('oauth_failed', 'code_missing');
 
+      let login: { user: AuthUser; outcome: LoginOutcome };
       try {
         const profile = await deps.google.exchangeCode({
           code,
           codeVerifier: pending.codeVerifier,
           expectedNonce: pending.nonce,
         });
-        return await deps.users.recordGoogleLogin(profile, { ip });
+        login = await deps.users.recordGoogleLogin(profile, { ip });
       } catch (error) {
         if (error instanceof GoogleLoginError) {
           throw new LoginRefusedError(
@@ -127,6 +150,9 @@ export function createAuthService(deps: {
         }
         throw error;
       }
+
+      await ensureDefaultSender(login.user, ip);
+      return login;
     },
 
     recordLogout(userId, { ip }) {

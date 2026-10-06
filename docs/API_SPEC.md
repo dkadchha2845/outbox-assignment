@@ -53,7 +53,7 @@ Error:
 
 ### Error codes
 
-`BAD_REQUEST`, `VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_FILE`, `INVALID_RECIPIENTS`, `TOO_MANY_RECIPIENTS`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `OAUTH_STATE_MISMATCH`, `OAUTH_FAILED`, `NOT_CONFIGURED`, `UNSUPPORTED_MEDIA_TYPE`, `SLACK_NOT_CONNECTED`, `SLACK_ERROR`, `SEARCH_UNAVAILABLE`, `QUEUE_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
+`BAD_REQUEST`, `VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_FILE`, `INVALID_RECIPIENTS`, `TOO_MANY_RECIPIENTS`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `OAUTH_STATE_MISMATCH`, `OAUTH_FAILED`, `NOT_CONFIGURED`, `MAILBOX_PROVIDER_ERROR`, `UNSUPPORTED_MEDIA_TYPE`, `SLACK_NOT_CONNECTED`, `SLACK_ERROR`, `SEARCH_UNAVAILABLE`, `QUEUE_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
 ### Pagination
 
@@ -129,7 +129,9 @@ Destroys the session and clears the cookie. `204`. Idempotent: also `204` when t
 
 ### `POST /api/senders`
 
-Creates a sender backed by a newly provisioned Ethereal account.
+Creates a sender backed by an Ethereal mailbox of its own, created on the spot. The exception is a user's first sender when the server has `ETHEREAL_USER` and `ETHEREAL_PASS` set: it uses that account.
+
+A user normally has a first sender already: one is created for them when they log in (see [AUTH.md](AUTH.md)).
 
 ```json
 { "displayName": "Oliver (Sales)", "hourlyLimit": 100, "minDelayMs": 3000 }
@@ -137,7 +139,7 @@ Creates a sender backed by a newly provisioned Ethereal account.
 
 `hourlyLimit` and `minDelayMs` are optional and may only be stricter than the system's: a larger limit or a shorter delay is rejected with `422` and the bound stated. Unknown fields are rejected. `201` with the sender. The user's first sender becomes their default.
 
-Errors: `409 CONFLICT` at 20 senders; `503 NOT_CONFIGURED` when mailbox provisioning is not configured on the server.
+Errors: `409 CONFLICT` at 20 senders; `502 MAILBOX_PROVIDER_ERROR` when Ethereal could not create a mailbox (nothing is stored; try again); `503 NOT_CONFIGURED` when mailbox provisioning is switched off on the server.
 
 ### `PATCH /api/senders/:id`
 

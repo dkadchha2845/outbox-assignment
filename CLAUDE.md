@@ -115,10 +115,11 @@ Run from the repository root.
 | `docker compose down` | Stop; data stays in volumes. `-v` also deletes the data. |
 | `npm test` | All tests. Integration tests need the Compose services running. |
 | `npm run test:unit -w backend` / `npm run test:integration -w backend` | One test project. |
+| `npm run test:live -w backend` | The tests that talk to the real Ethereal service (`*.live.test.ts`). They need the network and create throwaway mailboxes; a plain `npm test` skips them. |
 | `npm run db:generate -w backend` | Regenerate the Prisma client (also runs on `npm install`). |
 | `npm run db:deploy -w backend` | Apply migrations to `DATABASE_URL`. |
 | `npm run db:diff -w backend` | Exit non-zero if the database and `schema.prisma` differ. Run after any migration. |
-| `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. |
+| `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 
 | `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
 | `npm run dev:worker -w backend` | Start a worker with reload. Until Task 7.2 it needs `MAIL_TRANSPORT=stream`; with `smtp` it refuses to start. |

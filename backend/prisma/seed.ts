@@ -10,17 +10,24 @@
  * Set SEED_USER_EMAIL to your own Google address to see this data after logging
  * in with Google; the default is a demo address nobody can log in as.
  *
- * Limits of this seed, on purpose:
- *   - The senders carry no usable SMTP password. Real Ethereal mailboxes are
- *     provisioned for them in Task 7.1.
- *   - The scheduled emails are 30 days out and have no queue job yet. Rows like
- *     that are exactly what the API's startup repair (Task 6.2) picks up, so
- *     once the queue exists they become real delayed jobs.
+ * Senders: each of the two gets a real Ethereal mailbox, created over the
+ * network, with its password stored encrypted under ENCRYPTION_KEY. If Ethereal
+ * cannot be reached (or ENCRYPTION_KEY is not set) the sender is still created,
+ * marked as having no mailbox; running the seed again later gives it one. An
+ * email sent from a sender without a mailbox fails with a clear reason.
+ *
+ * The scheduled emails are 30 days out and have no queue job. Rows like that
+ * are what the API's startup repair picks up, so starting the API turns them
+ * into real delayed jobs.
  */
 import { pathToFileURL } from 'node:url';
 import { createDatabase, type Database } from '../src/db/client.js';
-import type { Prisma } from '../src/generated/prisma/client.js';
+import type { Prisma, Sender } from '../src/generated/prisma/client.js';
+import { createSecretBox, type SecretBox } from '../src/lib/crypto.js';
 import { newId } from '../src/lib/ids.js';
+import { createEtherealProvisioner } from '../src/modules/senders/ethereal.provisioner.js';
+import type { MailboxProvisioner } from '../src/modules/senders/mailbox-provisioner.js';
+import { smtpPasswordContext } from '../src/modules/senders/sender.service.js';
 import { emailJobId } from '../src/queues/names.js';
 
 const MINUTE = 60_000;
@@ -32,13 +39,85 @@ export const UNPROVISIONED_SMTP_SECRET = 'unprovisioned';
 export interface SeedOptions {
   userEmail: string;
   now?: Date;
+  /** What is needed to give the senders real mailboxes. Without it they get none. */
+  mailboxes?: { provisioner: MailboxProvisioner; secrets: SecretBox };
 }
 
 export interface SeedSummary {
   userId: string;
   senders: number;
+  /** Senders that still have no mailbox after this run. */
+  sendersWithoutMailbox: number;
   campaigns: number;
   emailsCreated: number;
+}
+
+const SEED_SENDERS = [
+  { displayName: 'Demo User (Sales)', placeholder: 'demo.sales@ethereal.email', isDefault: true },
+  {
+    displayName: 'Demo User (Support)',
+    placeholder: 'demo.support@ethereal.email',
+    isDefault: false,
+  },
+] as const;
+
+/**
+ * Finds or creates one seed sender, and gives it a mailbox if it has none and
+ * one can be created. The display name identifies it across runs, because its
+ * address is only known once Ethereal has assigned one.
+ */
+async function seedSender(
+  db: Database,
+  userId: string,
+  spec: (typeof SEED_SENDERS)[number],
+  mailboxes: SeedOptions['mailboxes'],
+): Promise<Sender> {
+  const existing = await db.sender.findFirst({ where: { userId, displayName: spec.displayName } });
+  if (existing && existing.smtpPassEncrypted !== UNPROVISIONED_SMTP_SECRET) return existing;
+
+  // A sender is useful to the dashboard without a mailbox, so failing to get
+  // one (no network) does not fail the seed.
+  const mailbox = mailboxes ? await mailboxes.provisioner.provision().catch(() => null) : null;
+
+  if (!mailbox || !mailboxes) {
+    return (
+      existing ??
+      db.sender.create({
+        data: {
+          userId,
+          email: spec.placeholder,
+          displayName: spec.displayName,
+          isDefault: spec.isDefault,
+          smtpHost: 'smtp.ethereal.email',
+          smtpPort: 587,
+          smtpUser: spec.placeholder,
+          smtpPassEncrypted: UNPROVISIONED_SMTP_SECRET,
+        },
+      })
+    );
+  }
+
+  // The ID is fixed before the write: the password is encrypted under it.
+  const id = existing?.id ?? newId();
+  const connection = {
+    email: mailbox.email.trim().toLowerCase(),
+    smtpHost: mailbox.smtpHost,
+    smtpPort: mailbox.smtpPort,
+    smtpSecure: mailbox.smtpSecure,
+    smtpUser: mailbox.smtpUser,
+    smtpPassEncrypted: mailboxes.secrets.encrypt(mailbox.smtpPass, smtpPasswordContext(id)),
+  };
+  return existing
+    ? db.sender.update({ where: { id }, data: connection })
+    : db.sender.create({
+        data: {
+          id,
+          userId,
+          displayName: spec.displayName,
+          isDefault: spec.isDefault,
+          ...connection,
+        },
+      });
 }
 
 const SCHEDULED_RECIPIENTS = [
@@ -69,30 +148,12 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
     create: { email: userEmail, name: 'Demo User' },
   });
 
-  const [sales, support] = await Promise.all(
-    [
-      { email: 'demo.sales@ethereal.email', displayName: 'Demo User (Sales)', isDefault: true },
-      {
-        email: 'demo.support@ethereal.email',
-        displayName: 'Demo User (Support)',
-        isDefault: false,
-      },
-    ].map((sender) =>
-      db.sender.upsert({
-        where: { userId_email: { userId: user.id, email: sender.email } },
-        update: {},
-        create: {
-          ...sender,
-          userId: user.id,
-          smtpHost: 'smtp.ethereal.email',
-          smtpPort: 587,
-          smtpUser: sender.email,
-          smtpPassEncrypted: UNPROVISIONED_SMTP_SECRET,
-        },
-      }),
-    ),
-  );
-  if (!sales || !support) throw new Error('Seed senders were not created.');
+  // One at a time: the default sender must exist before the other one.
+  const sales = await seedSender(db, user.id, SEED_SENDERS[0], options.mailboxes);
+  const support = await seedSender(db, user.id, SEED_SENDERS[1], options.mailboxes);
+  const sendersWithoutMailbox = [sales, support].filter(
+    (sender) => sender.smtpPassEncrypted === UNPROVISIONED_SMTP_SECRET,
+  ).length;
 
   const upcoming = await db.emailCampaign.upsert({
     where: { userId_idempotencyKey: { userId: user.id, idempotencyKey: 'seed-upcoming' } },
@@ -197,7 +258,13 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
   // constraint and is skipped.
   const { count } = await db.email.createMany({ data: rows, skipDuplicates: true });
 
-  return { userId: user.id, senders: 2, campaigns: 2, emailsCreated: count };
+  return {
+    userId: user.id,
+    senders: 2,
+    sendersWithoutMailbox,
+    campaigns: 2,
+    emailsCreated: count,
+  };
 }
 
 async function main(): Promise<void> {
@@ -212,11 +279,31 @@ async function main(): Promise<void> {
   const db = createDatabase({ url, poolSize: 2 });
   try {
     const userEmail = process.env.SEED_USER_EMAIL ?? 'demo.user@example.com';
-    const summary = await seedDatabase(db, { userEmail });
+    const encryptionKey = Buffer.from(process.env.ENCRYPTION_KEY ?? '', 'base64');
+    const summary = await seedDatabase(db, {
+      userEmail,
+      ...(encryptionKey.length === 32
+        ? {
+            mailboxes: {
+              provisioner: createEtherealProvisioner(),
+              secrets: createSecretBox(encryptionKey),
+            },
+          }
+        : {}),
+    });
     console.log(
       `Seeded ${userEmail}: ${summary.senders} senders, ${summary.campaigns} campaigns, ` +
         `${summary.emailsCreated} new emails.`,
     );
+    if (summary.sendersWithoutMailbox > 0) {
+      console.warn(
+        `${summary.sendersWithoutMailbox} sender(s) have no Ethereal mailbox: ` +
+          (encryptionKey.length === 32
+            ? 'Ethereal could not be reached.'
+            : 'ENCRYPTION_KEY is not set.') +
+          ' Run the seed again to give them one.',
+      );
+    }
   } finally {
     await db.$disconnect();
   }

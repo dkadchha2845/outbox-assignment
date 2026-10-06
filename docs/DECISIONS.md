@@ -234,3 +234,18 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** Ambiguous: mark the email failed with `AMBIGUOUS_SMTP_OUTCOME` and do not retry.
 - **Reason:** Retrying is only safe when the server is known not to have accepted the message. An error we cannot explain gives no such knowledge, and the hard requirement is no duplicates.
 - **Trade-off:** A bug in the transport fails emails that were never sent. They are visible in the Sent view with a reason, and the error is logged with its cause.
+
+## D-34 Ethereal accounts are created by calling the account endpoint ourselves
+
+- **Options:** Nodemailer's `createTestAccount()`; the same HTTP request made directly.
+- **Chosen:** `createEtherealProvisioner` posts to `https://api.nodemailer.com/user`, the endpoint `createTestAccount()` uses, with a ten-second limit, and validates the answer.
+- **Reason:** Found by reading Nodemailer 10.0.15: `createTestAccount()` keeps the first account it creates in a module variable and returns it on every later call. Every sender in a process would share one mailbox, which contradicts D-17, and a user's second sender would collide with their first on the unique `(userId, email)`. The cache can only be turned off through an environment variable read when the library is imported. The library call also has no timeout, and this request sits in the login path.
+- **Trade-off:** We depend on the shape of an endpoint the library documents only through its own code. The answer is validated field by field, a live test (`npm run test:live -w backend`) creates a real account and logs in with it, and D-17's intent (one mailbox per sender) is what the test asserts.
+
+## D-35 The default sender is ensured at every login, and never blocks it
+
+- **Options:** Create the first sender only on a user's first login; create it lazily when the user first opens the compose page; ensure it on every login. And for each: wait for it, or do it in the background.
+- **Chosen:** After every successful login, if the user has no sender, create one and wait for it (bounded by the provisioner's ten-second limit). A failure is logged and the login completes.
+- **Reason:** "First login only" leaves a user without a sender forever if Ethereal was down at that moment. Checking on every login costs one count query and repairs itself. Waiting means the dashboard's first request already sees the sender, and nothing is left running in the background that shutdown would have to track. Two logins at once are settled by the one-default-per-user index: the loser's insert is refused and treated as "already done".
+- **Trade-off:** A user's very first login takes one HTTPS round trip longer. When two first logins overlap, one Ethereal account is created and never used.
+

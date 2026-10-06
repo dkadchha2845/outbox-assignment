@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit --passWithNoTests",
     "test:integration": "vitest run --project integration",
+    "test:live": "LIVE_ETHEREAL_TESTS=1 vitest run --project integration .live.test",
     "db:diff": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:seed": "prisma db seed",
     "dev": "tsx watch src/server.ts",

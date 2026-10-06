@@ -132,6 +132,14 @@ describe('parseEnv', () => {
       );
     });
 
+    it('rejects an Ethereal username that is not an address, without repeating it', () => {
+      const problems = problemsOf({ ...minimal, ETHEREAL_USER: 'maud', ETHEREAL_PASS: 'pw' });
+
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/^ETHEREAL_USER: /);
+      expect(problems[0]).not.toContain('maud');
+    });
+
     it('accepts a complete group', () => {
       expect(
         problemsOf({
@@ -232,6 +240,7 @@ describe('.env.example', () => {
     'TEST_DATABASE_URL',
     'TEST_REDIS_URL',
     'SEED_USER_EMAIL',
+    'LIVE_ETHEREAL_TESTS',
   ]);
 
   const schemaVariables = Object.keys(envVariables.shape);

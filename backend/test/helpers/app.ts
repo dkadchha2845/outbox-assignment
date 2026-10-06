@@ -49,6 +49,8 @@ export function useTestApp(
     db,
     redis,
     logger: logs.logger,
+    // Off unless a test supplies one: no test creates a real mailbox by accident.
+    mailboxProvisioner: null,
     emailEnqueuer: createEmailEnqueuer({ queue, emails: createEmailRepository(db) }),
     ...options.overrides,
   });

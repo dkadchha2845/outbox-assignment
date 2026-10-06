@@ -23,6 +23,9 @@ export type LogEvent =
   | 'LOGIN_SUCCEEDED'
   | 'LOGIN_REFUSED'
   | 'LOGOUT'
+  // Senders
+  | 'SENDER_PROVISIONED'
+  | 'SENDER_PROVISION_FAILED'
   // Infrastructure
   | 'REDIS_ERROR'
   | 'RATE_LIMIT_STORE_ERROR'
