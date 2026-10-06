@@ -66,7 +66,7 @@ describe('CORS', () => {
 });
 
 describe('origin check on writes', () => {
-  const { app, unexpectedErrors } = useTestApp();
+  const { app, logs } = useTestApp();
 
   it.each(['post', 'patch', 'delete'] as const)(
     'refuses a %s whose Origin is another site',
@@ -75,7 +75,7 @@ describe('origin check on writes', () => {
 
       expect(response.status).toBe(403);
       expect(errorOf(response).code).toBe('ORIGIN_NOT_ALLOWED');
-      expect(unexpectedErrors).toEqual([]);
+      expect(logs.byEvent('UNEXPECTED_ERROR')).toEqual([]);
     },
   );
 

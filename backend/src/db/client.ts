@@ -8,6 +8,12 @@ export interface DatabaseOptions {
   url: string;
   /** Maximum connections in this process's pool. */
   poolSize?: number;
+  /**
+   * Called once per SQL statement, for debugging and performance work. It
+   * receives the statement text with placeholders, never the parameter values,
+   * which can be recipients' addresses or message bodies.
+   */
+  onQuery?: (query: { sql: string; durationMs: number }) => void;
 }
 
 const DEFAULT_POOL_SIZE = 10;
@@ -24,5 +30,13 @@ export function createDatabase(options: DatabaseOptions): Database {
     connectionString: options.url,
     max: options.poolSize ?? DEFAULT_POOL_SIZE,
   });
-  return new PrismaClient({ adapter });
+
+  const { onQuery } = options;
+  if (!onQuery) return new PrismaClient({ adapter });
+
+  const client = new PrismaClient({ adapter, log: [{ emit: 'event', level: 'query' }] });
+  client.$on('query', (event) => {
+    onQuery({ sql: event.query, durationMs: event.duration });
+  });
+  return client;
 }

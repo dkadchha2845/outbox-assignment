@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import type { AppLogger } from './logger.js';
 
 export interface ShutdownStep {
   name: string;
@@ -69,4 +70,26 @@ export function closeHttpServer(server: Server): Promise<void> {
     });
     server.closeIdleConnections();
   });
+}
+
+/** Writes shutdown progress to the log. */
+export function shutdownLogger(logger: AppLogger): ShutdownOptions['onEvent'] {
+  return (event) => {
+    switch (event.type) {
+      case 'started':
+        logger.info({ event: 'SHUTDOWN_STARTED', signal: event.signal });
+        break;
+      case 'step-failed':
+        logger.error({ event: 'SHUTDOWN_STEP_FAILED', step: event.step, err: event.error });
+        break;
+      case 'completed':
+        logger.info({ event: 'SHUTDOWN_COMPLETED' });
+        logger.flush();
+        break;
+      case 'timed-out':
+        logger.error({ event: 'SHUTDOWN_TIMED_OUT' });
+        logger.flush();
+        break;
+    }
+  };
 }

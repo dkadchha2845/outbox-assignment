@@ -2,43 +2,37 @@ import { EnvValidationError } from './config/env.js';
 import { describeConfig, loadConfig, type Config } from './config/index.js';
 import { createDatabase } from './db/client.js';
 import { createApp } from './http/app.js';
-import { closeHttpServer, registerShutdown } from './lib/shutdown.js';
+import { createLogger, type AppLogger } from './lib/logger.js';
+import { closeHttpServer, registerShutdown, shutdownLogger } from './lib/shutdown.js';
 import { connectRedis } from './redis/client.js';
 
-// Logging is deliberately minimal here; the structured logger replaces it in Task 3.6.
-const log = (line: string): void => {
-  process.stdout.write(`${line}\n`);
-};
-const logError = (label: string, error: unknown): void => {
-  process.stderr.write(
-    `${label}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-  );
-};
-
-async function main(): Promise<void> {
-  const config = loadConfigOrExit();
-
+async function main(config: Config, logger: AppLogger): Promise<void> {
   // Connect to what the API cannot work without before accepting traffic. A
   // process that would answer every request with an error should not start.
-  const db = createDatabase(config.database);
+  const db = createDatabase({
+    ...config.database,
+    ...(logger.isLevelEnabled('debug')
+      ? {
+          onQuery: (query) => {
+            logger.debug({ event: 'DB_QUERY', ...query });
+          },
+        }
+      : {}),
+  });
   await db.$queryRaw`SELECT 1`;
+
   const redis = await connectRedis({
     url: config.redis.url,
     name: 'api',
-    onError: (error) => logError('redis', error),
+    onError: (error) => {
+      logger.error({ event: 'REDIS_ERROR', err: error });
+    },
   });
 
-  const app = createApp({
-    config,
-    db,
-    redis,
-    reportUnexpectedError: (error) => logError('unexpected error', error),
-    reportInfrastructureError: (error) => logError('infrastructure error', error),
-  });
+  const app = createApp({ config, db, redis, logger });
 
   const server = app.listen(config.http.port, () => {
-    log(`API listening on port ${config.http.port}`);
-    log(JSON.stringify(describeConfig(config)));
+    logger.info({ event: 'API_STARTED', ...describeConfig(config) }, 'API listening');
   });
 
   registerShutdown({
@@ -54,14 +48,15 @@ async function main(): Promise<void> {
         },
       },
     ],
-    onEvent: (event) => log(`shutdown: ${event.type}`),
+    onEvent: shutdownLogger(logger),
   });
 }
 
 /**
  * A process that cannot read its configuration must not start. The message
  * names each offending variable; it has no stack trace because the cause is
- * the environment, not the code.
+ * the environment, not the code. This runs before a logger exists, so it
+ * writes plain text to stderr.
  */
 function loadConfigOrExit(): Config {
   try {
@@ -75,10 +70,15 @@ function loadConfigOrExit(): Config {
   }
 }
 
-main().catch((error: unknown) => {
+const config = loadConfigOrExit();
+const logger = createLogger({ service: 'api', level: config.log.level, pretty: config.log.pretty });
+
+main(config, logger).catch((error: unknown) => {
   // Reaching here means a required dependency was unavailable at startup.
-  process.stderr.write(
-    `API failed to start: ${error instanceof Error ? error.message : String(error)}\n`,
+  logger.fatal(
+    { event: 'API_START_FAILED', err: error },
+    error instanceof Error ? error.message : 'API failed to start',
   );
+  logger.flush();
   process.exit(1);
 });

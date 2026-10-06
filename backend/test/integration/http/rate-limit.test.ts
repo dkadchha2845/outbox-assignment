@@ -32,7 +32,7 @@ describe('request rate limiting', () => {
     const retryAfter = Number(response.headers['retry-after']);
     expect(retryAfter).toBeGreaterThan(0);
     expect(retryAfter).toBeLessThanOrEqual(60);
-    expect(ctx.unexpectedErrors).toEqual([]);
+    expect(ctx.logs.byEvent('UNEXPECTED_ERROR')).toEqual([]);
   });
 
   it('tells the client its remaining budget on every response', async () => {
@@ -60,8 +60,7 @@ describe('request rate limiting', () => {
       config: ctx.config,
       db: ctx.db,
       redis: ctx.redis,
-      reportUnexpectedError: () => {},
-      reportInfrastructureError: () => {},
+      logger: ctx.logs.logger,
     });
 
     const statuses: number[] = [];
@@ -110,13 +109,9 @@ describe('request rate limiting', () => {
 });
 
 describe('request rate limiting when Redis is down', () => {
-  const infrastructureErrors: unknown[] = [];
   const ctx = useTestApp({
     configure: (config) => ({ ...config, apiRateLimit: tightLimits }),
-    overrides: {
-      redis: unreachableRedis(),
-      reportInfrastructureError: (error) => infrastructureErrors.push(error),
-    },
+    overrides: { redis: unreachableRedis() },
   });
 
   it('lets requests through instead of failing or hanging, and reports the outage', async () => {
@@ -127,8 +122,9 @@ describe('request rate limiting when Redis is down', () => {
     }
 
     expect(statuses).toEqual(Array(8).fill(404));
-    expect(infrastructureErrors.length).toBeGreaterThan(0);
-    expect(ctx.unexpectedErrors).toEqual([]);
+    expect(ctx.logs.byEvent('RATE_LIMIT_STORE_ERROR').length).toBeGreaterThan(0);
+    expect(ctx.logs.byEvent('RATE_LIMIT_STORE_ERROR')[0]?.level).toBe('warn');
+    expect(ctx.logs.byEvent('UNEXPECTED_ERROR')).toEqual([]);
     // Eight requests against a dead Redis must not each wait for a timeout.
     expect(Date.now() - started).toBeLessThan(4000);
   });

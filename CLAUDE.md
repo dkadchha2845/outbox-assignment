@@ -120,7 +120,22 @@ Run from the repository root.
 | `npm run db:diff -w backend` | Exit non-zero if the database and `schema.prisma` differ. Run after any migration. |
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. |
 
-Dev and worker commands are added as those tasks land.
+| `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
+| `npm run build -w backend` then `npm run start -w backend` | Compile and run the API as in production. |
+
+The worker command is added in Phase 6.
+
+## Backend conventions (established in Phase 3)
+
+- Configuration: only `src/config/env.ts` reads `process.env` (lint-enforced). Add a variable to the Zod schema there, to `Config` in `src/config/index.ts`, and to `.env.example`; a test fails if the example and the schema differ.
+- Errors: throw an `AppError` (helpers in `src/lib/errors.ts`) for anything the client should be told. Anything else becomes a generic 500 and is logged. Never forward a library's error message to a client.
+- Validation: wrap handlers in `validated({ body, query, params }, handler)` from `src/http/middleware/validate.ts`.
+- Responses: `sendSuccess(res, data, { status, meta })`.
+- Logging: `logger.info({ event: 'EMAIL_SENT', emailId, ... })`. The `event` must be in `src/lib/log-events.ts`; add new events there. Never pass secrets, request bodies, or query strings to the logger.
+- Database errors: classify with `databaseErrorKind()` and `violatedConstraint()` from `src/db/errors.ts`; do not match on message text.
+- Redis: `createRedis`/`connectRedis` in `src/redis/client.ts` are for request/response work and fail fast. BullMQ gets its own connections (Phase 6).
+- Tests: `useTestApp()` gives the real app on the test database and test Redis, both emptied before each test, plus `logs` to assert on what was logged. `startProcess()` runs an entry point as a real child process. Read response envelopes with `dataOf()` and `errorOf()`.
+- When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow
 

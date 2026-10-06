@@ -251,7 +251,7 @@ describe('error handling', () => {
 });
 
 describe('the application wiring', () => {
-  const { app, unexpectedErrors } = useTestApp();
+  const { app, logs } = useTestApp();
 
   it('routes unknown paths and malformed JSON through the same handler', async () => {
     const missing = await request(app).get('/api/nope');
@@ -264,7 +264,7 @@ describe('the application wiring', () => {
     expect(missing.body).toMatchObject({ success: false, error: { code: 'NOT_FOUND' } });
     expect(malformed.status).toBe(400);
     expect(malformed.body).toMatchObject({ success: false, error: { code: 'BAD_REQUEST' } });
-    expect(unexpectedErrors).toEqual([]);
+    expect(logs.byEvent('UNEXPECTED_ERROR')).toEqual([]);
   });
 
   it('accepts a body up to the configured limit and rejects one beyond it', async () => {

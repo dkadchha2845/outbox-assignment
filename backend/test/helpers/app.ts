@@ -6,6 +6,7 @@ import { createApp, type AppDependencies } from '../../src/http/app.js';
 import type { RedisClient } from '../../src/redis/client.js';
 import { testConfig } from './config.js';
 import { useTestDatabase } from './db.js';
+import { captureLogs, type LogCapture } from './logs.js';
 import { useTestRedis } from './redis.js';
 
 export interface TestApp {
@@ -13,15 +14,14 @@ export interface TestApp {
   config: Config;
   db: Database;
   redis: RedisClient;
-  /** Errors the app reported as unexpected during the current test. */
-  unexpectedErrors: unknown[];
-  /** Infrastructure failures the app reported during the current test. */
-  infrastructureErrors: unknown[];
+  /** What the app has logged during the current test. */
+  logs: LogCapture;
 }
 
 /**
  * The real application against the test database and the test Redis database.
- * Both are emptied before each test. Call once at the top of a `describe`.
+ * Both are emptied, and the captured log cleared, before each test. Call once
+ * at the top of a `describe`.
  *
  * `configure` may adjust the configuration; `overrides` may replace a
  * dependency, for example with an unreachable Redis client.
@@ -34,27 +34,14 @@ export function useTestApp(
 ): TestApp {
   const db = useTestDatabase();
   const redis = useTestRedis();
-  const unexpectedErrors: unknown[] = [];
-  const infrastructureErrors: unknown[] = [];
+  const logs = captureLogs();
   const config = options.configure ? options.configure(testConfig()) : testConfig();
 
-  const app = createApp({
-    config,
-    db,
-    redis,
-    reportUnexpectedError: (error) => {
-      unexpectedErrors.push(error);
-    },
-    reportInfrastructureError: (error) => {
-      infrastructureErrors.push(error);
-    },
-    ...options.overrides,
-  });
+  const app = createApp({ config, db, redis, logger: logs.logger, ...options.overrides });
 
   beforeEach(() => {
-    unexpectedErrors.length = 0;
-    infrastructureErrors.length = 0;
+    logs.clear();
   });
 
-  return { app, config, db, redis, unexpectedErrors, infrastructureErrors };
+  return { app, config, db, redis, logs };
 }

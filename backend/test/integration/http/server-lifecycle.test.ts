@@ -15,8 +15,8 @@ describe('API process lifecycle', () => {
 
   it('starts, serves /health, and exits 0 on SIGTERM', async () => {
     const port = await freePort();
-    running = startProcess('src/server.ts', testEnv({ PORT: String(port) }));
-    await running.waitForOutput('listening');
+    running = startProcess('src/server.ts', testEnv({ PORT: String(port), LOG_LEVEL: 'info' }));
+    await running.waitForOutput('API_STARTED');
 
     const response = await fetch(`http://127.0.0.1:${port}/health`);
     expect(response.status).toBe(200);
@@ -26,12 +26,14 @@ describe('API process lifecycle', () => {
 
     expect(await running.exited).toBe(0);
     await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+    expect(running.output()).toContain('"event":"SHUTDOWN_STARTED"');
+    expect(running.output()).toContain('"event":"SHUTDOWN_COMPLETED"');
   });
 
   it('exits 0 on SIGINT as well', async () => {
     const port = await freePort();
-    running = startProcess('src/server.ts', testEnv({ PORT: String(port) }));
-    await running.waitForOutput('listening');
+    running = startProcess('src/server.ts', testEnv({ PORT: String(port), LOG_LEVEL: 'info' }));
+    await running.waitForOutput('API_STARTED');
 
     running.child.kill('SIGINT');
 
@@ -40,8 +42,8 @@ describe('API process lifecycle', () => {
 
   it('is not held open by an idle keep-alive connection', async () => {
     const port = await freePort();
-    running = startProcess('src/server.ts', testEnv({ PORT: String(port) }));
-    await running.waitForOutput('listening');
+    running = startProcess('src/server.ts', testEnv({ PORT: String(port), LOG_LEVEL: 'info' }));
+    await running.waitForOutput('API_STARTED');
 
     // fetch keeps the connection alive after the response has been read.
     const first = await fetch(`http://127.0.0.1:${port}/health`);
@@ -67,7 +69,7 @@ describe('API process startup with bad configuration', () => {
     expect(output).toContain('SESSION_SECRET: must be at least 32 characters');
     expect(output).toContain('WORKER_CONCURRENCY:');
     expect(output).not.toContain('much-too-short');
-    expect(output).not.toContain('listening');
+    expect(output).not.toContain('API_STARTED');
     // The cause is the environment, so there is no stack trace to read through.
     expect(output).not.toMatch(/\n\s+at /);
   });
@@ -78,14 +80,13 @@ describe('API process startup without its dependencies', () => {
     const port = await freePort();
     const running = startProcess(
       'src/server.ts',
-      testEnv({ PORT: String(port), REDIS_URL: 'redis://127.0.0.1:1/1' }),
+      testEnv({ PORT: String(port), LOG_LEVEL: 'info', REDIS_URL: 'redis://127.0.0.1:1/1' }),
     );
 
     expect(await running.exited).toBe(1);
-    expect(running.output()).toContain(
-      'API failed to start: Could not connect to Redis at 127.0.0.1:1',
-    );
-    expect(running.output()).not.toContain('listening');
+    expect(running.output()).toContain('"event":"API_START_FAILED"');
+    expect(running.output()).toContain('Could not connect to Redis at 127.0.0.1:1');
+    expect(running.output()).not.toContain('API_STARTED');
   });
 
   it('refuses to start when PostgreSQL is unreachable', async () => {
@@ -94,13 +95,14 @@ describe('API process startup without its dependencies', () => {
       'src/server.ts',
       testEnv({
         PORT: String(port),
+        LOG_LEVEL: 'info',
         DATABASE_URL: 'postgresql://nobody:secret-password@127.0.0.1:1/nowhere',
       }),
     );
 
     expect(await running.exited).toBe(1);
-    expect(running.output()).toContain('API failed to start');
+    expect(running.output()).toContain('"event":"API_START_FAILED"');
     expect(running.output()).not.toContain('secret-password');
-    expect(running.output()).not.toContain('listening');
+    expect(running.output()).not.toContain('API_STARTED');
   });
 });
