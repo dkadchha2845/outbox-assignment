@@ -171,7 +171,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `docker compose exec postgres psql -c '\l'`; create a table, restart, confirm it is there.
 - **Done when:** persistence across a container restart is shown.
 
-### TASK 1.6 — Redis service · NOT STARTED
+### TASK 1.6 — Redis service · COMPLETED
 - **Purpose:** Durable queue and limiter store.
 - **Depends on:** 1.4.
 - **Files:** `docker-compose.yml`, `docker/redis/redis.conf`.
