@@ -153,7 +153,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** both commands.
 - **Done when:** scripts exist and pass.
 
-### TASK 1.4 — Docker Compose · NOT STARTED
+### TASK 1.4 — Docker Compose · COMPLETED
 - **Purpose:** One command for local infrastructure.
 - **Depends on:** 1.1; Docker daemon running (blocker 1 in the audit).
 - **Files:** `docker-compose.yml`.
