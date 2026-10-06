@@ -17,19 +17,35 @@
     "test:unit": "vitest run --project unit --passWithNoTests",
     "test:integration": "vitest run --project integration",
     "db:diff": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js"
   },
   "devDependencies": {
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
     "@types/node": "24.19.1",
     "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "pino-pretty": "13.2.0",
     "prisma": "7.10.0",
+    "supertest": "7.3.1",
     "tsx": "4.23.15",
     "vitest": "5.0.3"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
+    "cors": "2.8.6",
+    "express": "5.2.1",
+    "express-rate-limit": "8.7.1",
+    "helmet": "8.3.0",
+    "ioredis": "6.0.0",
     "pg": "8.23.1",
-    "uuid": "14.0.2"
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "rate-limit-redis": "6.0.1",
+    "uuid": "14.0.2",
+    "zod": "4.6.5"
   }
 }

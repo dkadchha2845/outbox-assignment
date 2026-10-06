@@ -28,7 +28,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 0 | Planning | 7 | COMPLETED |
 | 1 | Foundation | 7 | COMPLETED |
 | 2 | Database | 5 | COMPLETED |
-| 3 | Backend foundation | 6 | NOT STARTED |
+| 3 | Backend foundation | 6 | IN PROGRESS |
 | 4 | Google auth | 6 | NOT STARTED |
 | 5 | Email domain | 6 | NOT STARTED |
 | 6 | BullMQ | 6 | NOT STARTED |
@@ -246,11 +246,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 3 — Backend foundation
 
-### TASK 3.1 — Express application · NOT STARTED
+### TASK 3.1 — Express application · COMPLETED
 - **Purpose:** HTTP skeleton that tests can import.
 - **Depends on:** 1.3.
-- **Files:** `backend/src/http/app.ts`, `backend/src/server.ts`, `backend/src/http/routes/health.ts`.
-- **Notes:** `createApp(deps)` factory with no `listen`; graceful shutdown on `SIGTERM` and `SIGINT`.
+- **Files:** `backend/src/http/{app,envelope}.ts`, `backend/src/http/routes/health.ts`, `backend/src/server.ts`, `backend/src/lib/shutdown.ts`, `backend/test/helpers/process.ts`, `backend/test/integration/http/{health,server-lifecycle}.test.ts`.
+- **Notes:** `createApp(deps)` factory with no `listen`; graceful shutdown on `SIGTERM` and `SIGINT`. `registerShutdown` and `closeHttpServer` are shared with the worker later. `test/helpers/process.ts` starts an entry point as a real child process; the restart and multi-worker acceptance tests reuse it.
 - **Acceptance:** `GET /health` returns `200` in the success envelope.
 - **Tests:** Supertest on `/health`; unknown route returns `404` in the error envelope.
 - **Done when:** server starts and stops cleanly.
