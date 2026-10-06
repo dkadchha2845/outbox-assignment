@@ -112,8 +112,23 @@ Run from the repository root.
 | `docker compose up -d --wait` | Start PostgreSQL, Redis, Elasticsearch and wait until healthy. |
 | `docker compose ps` | Show service health. |
 | `docker compose down` | Stop; data stays in volumes. `-v` also deletes the data. |
+| `npm test` | All tests. Integration tests need the Compose services running. |
+| `npm run test:unit -w backend` / `npm run test:integration -w backend` | One test project. |
+| `npm run db:generate -w backend` | Regenerate the Prisma client (also runs on `npm install`). |
+| `npm run db:deploy -w backend` | Apply migrations to `DATABASE_URL`. |
+| `npm run db:diff -w backend` | Exit non-zero if the database and `schema.prisma` differ. Run after any migration. |
+| `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. |
 
-Dev, worker, test, and migrate commands are added as those tasks land.
+Dev and worker commands are added as those tasks land.
+
+## Database workflow
+
+- `prisma migrate dev` refuses to run without a terminal. To add a migration: change `schema.prisma`, run `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` in `backend/` to get the SQL, save it as `prisma/migrations/<UTC timestamp>_<name>/migration.sql` (append any hand-written CHECK constraints), then `npm run db:deploy -w backend` and `npm run db:diff -w backend`.
+- Never edit a migration that has been committed. Add a new one.
+- Partial indexes go in `schema.prisma` (`where: raw("...")`). Write predicates the way PostgreSQL stores them: use `a OR b`, not `IN (...)`, or Prisma reports drift forever.
+- CHECK constraints are raw SQL in migrations and are catalogued in `docs/DATABASE.md` section 3a. Each needs a test in `backend/test/integration/db/constraints.test.ts`.
+- Tests use `TEST_DATABASE_URL`, whose database name must end in `_test`. The suite applies migrations to it before running and truncates all tables before each test.
+- Email IDs are generated in the application (`newId()`), because `bullJobId` must equal `emailJobId(id)` and a CHECK constraint enforces it.
 
 ## Local environment notes
 

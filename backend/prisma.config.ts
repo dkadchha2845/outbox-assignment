@@ -15,6 +15,7 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    seed: 'tsx prisma/seed.ts',
   },
   // `prisma generate` needs no database, so a missing URL is only an error for
   // the commands that connect (migrate, db seed), and Prisma reports it there.

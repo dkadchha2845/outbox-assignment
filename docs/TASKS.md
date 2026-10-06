@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 and 1 complete. Next: Phase 2 (Database), awaiting approval.
+Last updated: 2026-10-06 · Phases 0 to 2 complete. Next: Phase 3 (Backend foundation), awaiting approval.
 
 ## Rules
 
@@ -27,7 +27,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | --- | --- | --- | --- |
 | 0 | Planning | 7 | COMPLETED |
 | 1 | Foundation | 7 | COMPLETED |
-| 2 | Database | 5 | IN PROGRESS |
+| 2 | Database | 5 | COMPLETED |
 | 3 | Backend foundation | 6 | NOT STARTED |
 | 4 | Google auth | 6 | NOT STARTED |
 | 5 | Email domain | 6 | NOT STARTED |
@@ -231,7 +231,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** integration tests: duplicate `(campaignId, recipient)` rejected; `SENT` without `sentAt` rejected; uppercase recipient rejected; non-positive limit rejected; second default sender rejected; `pg_indexes` lists every index.
 - **Done when:** constraint tests pass.
 
-### TASK 2.5 — Seed and test helpers · NOT STARTED
+### TASK 2.5 — Seed and test helpers · COMPLETED
 - **Purpose:** Data for UI work and a clean slate for tests.
 - **Depends on:** 2.4.
 - **Files:** `backend/prisma/seed.ts`, `backend/test/integration/db/{seed,factories}.test.ts`. (The helpers `db.ts` and `factories.ts` were written in 2.4.)
@@ -319,7 +319,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Store who logged in.
 - **Depends on:** 4.1, 2.5.
 - **Files:** `backend/src/modules/auth/user.repository.ts`, `backend/src/modules/audit/audit.service.ts`.
-- **Notes:** Upsert `User` and `OAuthAccount` by Google `sub` in one transaction with an audit entry.
+- **Notes:** Upsert `User` and `OAuthAccount` by Google `sub` in one transaction with an audit entry. If no account exists for the subject but a user with the same verified email does (the seeded user, when `SEED_USER_EMAIL` is your Google address), link the new account to that user instead of failing on the unique email.
 - **Acceptance:** First login creates one user; second login updates profile fields and `lastLoginAt` without a second row.
 - **Tests:** repository integration tests for first and repeat login.
 - **Done when:** tests pass.
@@ -439,7 +439,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** The scheduling mechanism.
 - **Depends on:** 6.1, 5.6.
 - **Files:** `backend/src/queues/enqueue.ts`, schedule service.
-- **Notes:** `addBulk` in chunks of 500 after commit; set `enqueuedAt`; startup repair for rows without jobs; return `503` if Redis is down.
+- **Notes:** `addBulk` in chunks of 500 after commit; set `enqueuedAt`; startup repair for rows without jobs; return `503` if Redis is down. The seed's six scheduled emails have no job by design; confirm the startup repair turns them into delayed jobs.
 - **Acceptance (AT-1):** Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay.
 - **Tests:** AT-1; simulated failure between commit and enqueue, then retry with the same key enqueues the rest; startup repair enqueues orphans.
 - **Done when:** AT-1 passes.
@@ -490,7 +490,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Real mailboxes for senders.
 - **Depends on:** 5.1.
 - **Files:** `backend/src/modules/senders/ethereal.provisioner.ts`.
-- **Notes:** `createTestAccount()` for new senders; default sender from environment credentials when present; provisioned on first login.
+- **Notes:** `createTestAccount()` for new senders; default sender from environment credentials when present; provisioned on first login. Also update `prisma/seed.ts` so its two senders get real Ethereal mailboxes; until then they carry the marker `unprovisioned` in place of a password.
 - **Acceptance:** Creating a sender yields working SMTP credentials stored encrypted.
 - **Tests:** live test (flagged, needs network): provision and `verify()`.
 - **Done when:** a sender is provisioned against Ethereal.
@@ -1313,7 +1313,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Files:** `docs/SECURITY_REVIEW.md`; fixes only as separately approved tasks.
 - **Notes:** Authentication, authorization on every endpoint, OAuth, secrets (including git history), CORS, headers, validation, uploads, SQL injection, XSS, CSRF, SSRF, `npm audit`, logging, admin exposure.
 - **Acceptance:** A findings table with severity and a recommendation for each.
-- **Tests:** `npm audit`; secret scan over history; two-user sweep of all endpoints.
+- **Tests:** `npm audit`; secret scan over history; two-user sweep of all endpoints. Known going in (found in Task 2.1): `npm audit` reports 4 high-severity advisories in `mysql2`, pulled in only by the Prisma CLI's development tooling. This project does not use MySQL and the package is a dev dependency; assess and record.
 - **Done when:** the report is delivered. Fixes wait for approval.
 
 **STOP.**

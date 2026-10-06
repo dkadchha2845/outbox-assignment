@@ -157,3 +157,10 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** TypeScript pinned to 6.0.3. Backend is an ES module package compiled by `tsc` with `module: NodeNext`; relative imports carry the `.js` extension.
 - **Reason:** `typescript-eslint` 8 supports TypeScript below 6.1, and type-aware linting (unawaited promises in queue code) is worth more here than the newest compiler. `NodeNext` type-checks imports the way Node resolves them, so what compiles also runs, with no bundler in the backend.
 - **Trade-off:** Writing `.js` in import paths of `.ts` files looks odd to readers who have not met it. Upgrading to TypeScript 7 waits on the linter.
+
+## D-23 Prisma 7.10 with the pg adapter, snake_case tables, and partial indexes in the schema
+
+- **Options:** Prisma 8 release candidate or 7.10 stable. Prisma's default quoted camelCase identifiers or snake_case. Partial indexes as raw SQL or through Prisma's `partialIndexes` preview feature.
+- **Chosen:** Prisma 7.10.0 with `@prisma/adapter-pg`. Tables and columns mapped to snake_case. Partial indexes declared in `schema.prisma` with the preview feature; CHECK constraints as raw SQL in the migration.
+- **Reason:** A release candidate has no place in a submission. snake_case is what PostgreSQL tooling and hand-written SQL expect, and it avoids quoting every identifier. Partial indexes written as raw SQL are invisible to Prisma, which then generates a `DROP INDEX` for them in the next migration; declaring them in the schema removes that trap, and `npm run db:diff` confirms there is no drift.
+- **Trade-off:** `partialIndexes` is a preview feature and its syntax could change. The cost of that is rewriting three lines. One quirk already met: a predicate written with `IN (...)` is stored by PostgreSQL as `= ANY (ARRAY[...])`, which Prisma reads back as different, so the Sent-view index uses `OR` instead.
