@@ -54,3 +54,40 @@ export async function connectRedis(options: RedisOptions): Promise<RedisClient> 
     throw new Error(`Could not connect to Redis at ${new URL(options.url).host}`, { cause: error });
   }
 }
+
+export type QueueConnectionRole = 'producer' | 'worker';
+
+/**
+ * A Redis connection for BullMQ.
+ *
+ * The two roles need different behavior when Redis is unreachable:
+ *
+ *   producer  The API adding jobs. A command sent while disconnected is
+ *             rejected at once instead of being queued in memory. Note that
+ *             this alone does not make `queue.add()` fail fast: BullMQ first
+ *             waits for the connection to be ready, without a limit. Callers
+ *             that must not hang put their own time limit around adding jobs
+ *             (see queues/enqueue.ts).
+ *
+ *   worker    The process consuming jobs. It must never give up: it blocks
+ *             waiting for work, and when Redis comes back it should simply
+ *             resume. BullMQ requires `maxRetriesPerRequest: null` for this.
+ *
+ * Either way the connection reconnects forever with a short backoff.
+ */
+export function createQueueConnection(
+  options: RedisOptions & { role: QueueConnectionRole },
+): RedisClient {
+  const client = new Redis(options.url, {
+    connectionName: options.name,
+    connectTimeout: CONNECT_TIMEOUT_MS,
+    retryStrategy: (attempt) => Math.min(attempt * 200, 2000),
+    ...(options.role === 'worker'
+      ? { maxRetriesPerRequest: null }
+      : { maxRetriesPerRequest: 1, enableOfflineQueue: false }),
+  });
+
+  client.on('error', options.onError);
+
+  return client;
+}

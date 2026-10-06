@@ -31,7 +31,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 3 | Backend foundation | 6 | COMPLETED |
 | 4 | Google auth | 6 | COMPLETED |
 | 5 | Email domain | 6 | COMPLETED |
-| 6 | BullMQ | 6 | NOT STARTED |
+| 6 | BullMQ | 6 | IN PROGRESS |
 | 7 | SMTP | 5 | NOT STARTED |
 | 8 | Reliability | 5 | NOT STARTED |
 | 9 | Rate limiting | 6 | NOT STARTED |
@@ -426,11 +426,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 6 — BullMQ
 
-### TASK 6.1 — Queue setup · NOT STARTED
+### TASK 6.1 — Queue setup · COMPLETED
 - **Purpose:** Queue definitions and connections.
 - **Depends on:** 3.5.
-- **Files:** `backend/src/queues/{index,email-send,names}.ts`, `backend/src/redis/client.ts`.
-- **Notes:** Separate ioredis connections for queue and worker (`maxRetriesPerRequest: null` on the worker). Typed job data.
+- **Files:** `backend/src/queues/{email-queue,names}.ts`, `backend/src/redis/client.ts`, `backend/test/helpers/queue.ts`, `backend/test/integration/queue/email-queue.test.ts`.
+- **Notes:** Separate ioredis connections for queue and worker (`maxRetriesPerRequest: null` on the worker). Typed job data: identifiers only. Default job options (attempts from config, exponential backoff from 30 s, retention) are set on the queue. Finding: with Redis unreachable, BullMQ's `add` waits for the connection without a limit regardless of connection settings, so the enqueue code in 6.2 puts its own time limit around adding jobs.
 - **Acceptance:** A job can be added and read back.
 - **Tests:** add and fetch a job.
 - **Done when:** test passes.
