@@ -1,0 +1,152 @@
+# Decision Log
+
+Each entry: the options, the choice, the reason, and what it costs. New decisions are appended as tasks surface them. Status is `Proposed` until the planning phase is approved.
+
+---
+
+## D-01 PostgreSQL with Prisma
+
+- **Options:** PostgreSQL or MySQL; Prisma, Drizzle, Knex, or raw SQL.
+- **Chosen:** PostgreSQL 16 with Prisma.
+- **Reason:** Partial indexes and CHECK constraints (both used here), `timestamptz`, and typed queries with committed migrations.
+- **Trade-off:** Prisma cannot express partial indexes or CHECK constraints in its schema, so those live as raw SQL in migrations. Conditional status updates use `updateMany` and its row count.
+
+## D-02 npm workspaces monorepo
+
+- **Options:** npm workspaces, pnpm workspaces, two separate repositories.
+- **Chosen:** One repository, npm workspaces, `backend/` and `frontend/`.
+- **Reason:** npm is already installed; a reviewer needs one clone and one install.
+- **Trade-off:** No shared package for types. The API contract is duplicated as TypeScript types in the frontend and kept honest by `API_SPEC.md` and end-to-end tests. Recipient parsing is server-only, which removes the one piece of logic that would otherwise need sharing.
+
+## D-03 The API and the worker are separate processes
+
+- **Options:** One process running Express and the BullMQ worker; two processes.
+- **Chosen:** Two entry points, `server.ts` and `worker.ts`.
+- **Reason:** They scale and fail independently, and the restart and multi-worker acceptance tests need to kill and start them separately.
+- **Trade-off:** Two commands to run locally. A root script starts both.
+
+## D-04 Job payloads carry IDs only
+
+- **Options:** Put subject, body, and recipient in the job; put only identifiers.
+- **Chosen:** Identifiers only. The worker reads the row at send time.
+- **Reason:** One source of truth, no personal data or large bodies in Redis, nothing sensitive on Bull Board.
+- **Trade-off:** One indexed read per job.
+
+## D-05 Database write first, then enqueue
+
+- **Options:** Enqueue then commit; commit then enqueue; an outbox table drained by a poller.
+- **Chosen:** Commit, then `addBulk`, then mark `enqueuedAt`. Repair by idempotent client retry and a one-shot startup query.
+- **Reason:** The only possible inconsistency is a row without a job, which is detectable and safe to repair because job IDs are deterministic. An outbox poller would be the textbook answer but is a polling loop, which the brief's constraints are best read as excluding.
+- **Trade-off:** If the API crashes mid-request and neither the client retries nor the API restarts, those rows wait. Both repairs are tested.
+
+## D-06 At-most-once when the SMTP outcome is unknown
+
+- **Options:** Retry (at-least-once); do not retry (at-most-once).
+- **Chosen:** Do not retry. Mark `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`.
+- **Reason:** The brief's hard constraint is no duplicates. A duplicate cold email cannot be recalled; a flagged failure can be reviewed.
+- **Trade-off:** An email that was in fact not delivered stays unsent until a person acts. The README states this plainly and does not claim exactly-once delivery.
+
+## D-07 Custom Redis slot reservation instead of BullMQ's limiter
+
+- **Options:** BullMQ `limiter`; check-and-retry per job; atomic slot reservation in Lua.
+- **Chosen:** Slot reservation in one Lua script. See [RATE_LIMITING.md](RATE_LIMITING.md).
+- **Reason:** BullMQ's limiter is per queue, not per sender. Check-and-retry degrades quadratically under a backlog and loses order. Reservation gives each job its send time in one atomic call.
+- **Trade-off:** About sixty lines of Lua to own and test. It gets the most thorough tests in the project.
+
+## D-08 Fixed windows
+
+- **Options:** Fixed window; sliding log; token bucket.
+- **Chosen:** Fixed windows aligned to the clock, length configurable.
+- **Reason:** Matches the brief's wording, makes "next available hour" well defined, and is simple to verify by counting.
+- **Trade-off:** Up to twice the limit can be sent in a short span across a boundary. The minimum gap bounds how short that span can be.
+
+## D-09 Compose limits belong to the campaign; counters belong to the sender
+
+- **Options:** Compose fields overwrite the sender's settings; separate per-campaign counters; per-sender counters with a per-email effective limit.
+- **Chosen:** Per-sender counters. Effective limit is the minimum of system, sender, and campaign values; effective gap is the maximum.
+- **Reason:** The provider's limit is on the mailbox, so the counter must be too. The value typed in the UI is enforced at run time, which makes the rate limit demonstrable from the dashboard.
+- **Trade-off:** A campaign's limit means "send only while this sender has sent fewer than N this hour", which includes other campaigns' sends. This is documented.
+
+## D-10 Alert when the limit is reached, not when it is first exceeded
+
+- **Options:** Alert on the send that fills the window; alert on the first email deferred.
+- **Chosen:** Alert on the send that fills the window.
+- **Reason:** It is the literal reading of "the moment a sender's hourly limit is reached", and it fires once in every saturated hour, including hours filled entirely by a backlog.
+- **Trade-off:** An alert can fire when exactly `limit` emails were sent and nothing was deferred. The message then reports zero deferred.
+
+## D-11 Slack incoming webhook through OAuth
+
+- **Options:** `incoming-webhook` scope; `chat:write` with our own channel picker; a pasted webhook URL.
+- **Chosen:** OAuth v2 with `incoming-webhook`.
+- **Reason:** Real OAuth, least privilege, channel choice handled by Slack, works for private channels.
+- **Trade-off:** One channel per connection, and message delivery reports less detail than `chat.postMessage`.
+
+## D-12 Secrets encrypted in the application with AES-256-GCM
+
+- **Options:** Plaintext; application-level encryption; a managed key service.
+- **Chosen:** AES-256-GCM with a key from the environment, versioned ciphertext format.
+- **Reason:** Protects Slack credentials and SMTP passwords in dumps and backups using only Node's standard library.
+- **Trade-off:** The running application holds the key. A key service is the production answer and is out of scope.
+
+## D-13 Server-side sessions in Redis
+
+- **Options:** Server-side session; stateless JWT cookie.
+- **Chosen:** `express-session` with a Redis store.
+- **Reason:** Logout revokes immediately; Redis is already required.
+- **Trade-off:** One Redis read per authenticated request.
+
+## D-14 Recipient files are parsed on the server
+
+- **Options:** Parse in the browser and send addresses; parse on the server and return a preview.
+- **Chosen:** A stateless server endpoint parses the upload; the schedule request sends the address list, which is validated again.
+- **Reason:** One implementation of parsing and validation, and the backend is the authority on counts.
+- **Trade-off:** One extra request per upload.
+
+## D-15 Lists from PostgreSQL, search from Elasticsearch
+
+- **Options:** Serve everything from Elasticsearch; serve lists from PostgreSQL and only search from Elasticsearch.
+- **Chosen:** The second.
+- **Reason:** Lists show status, which must be current and must work when search is down.
+- **Trade-off:** Two read paths in the frontend, selected by whether a query is present.
+
+## D-16 Asynchronous indexing with external versions
+
+- **Options:** Index inline in the request and worker; index through a queue.
+- **Chosen:** A `search-index` queue; jobs carry IDs; writes use the row's `version` as the external version.
+- **Reason:** Elasticsearch outages cannot affect scheduling or sending; out-of-order jobs cannot regress a document.
+- **Trade-off:** Search lags status by roughly a second.
+
+## D-17 A real Ethereal account per sender
+
+- **Options:** One Ethereal account from the environment for all senders; an Ethereal account per sender.
+- **Chosen:** Each sender has its own SMTP credentials. A default sender can be seeded from `ETHEREAL_USER` and `ETHEREAL_PASS`; further senders are provisioned through Nodemailer's `createTestAccount()`.
+- **Reason:** "Multiple senders" then means separate mailboxes with separate limits, not labels on one mailbox.
+- **Trade-off:** Creating a sender needs network access to Ethereal.
+
+## D-18 A non-network mail transport for tests and the load demo
+
+- **Options:** Send every test email to Ethereal; a hand-written fake; Nodemailer's own stream transport.
+- **Chosen:** A `MailTransport` interface with two implementations: SMTP (production path) and Nodemailer's stream transport, selected by `MAIL_TRANSPORT`. The stream transport is refused when `NODE_ENV=production`.
+- **Reason:** The brief says thousands of Ethereal sends are not required. The stream transport is a real Nodemailer transport, so message construction is exercised, and the 1,000-email test stays fast and deterministic. A smaller set of tests sends through Ethereal for real.
+- **Trade-off:** The load test does not measure SMTP latency.
+
+## D-19 Configurable window length
+
+- **Options:** Hard-code one hour; make it configurable.
+- **Chosen:** `RATE_LIMIT_WINDOW_MS`, default one hour.
+- **Reason:** Rollover can be tested in seconds and shown in a five-minute demo.
+- **Trade-off:** A misconfiguration could set a non-hourly window in production. The value is logged at startup.
+
+## D-20 Follow the Figma where it differs from the brief's wording
+
+- **Options:** Build a table with a top header as the text describes; build the mail-style layout the Figma shows.
+- **Chosen:** The Figma, with every required data point present. See the table in [PRD.md](PRD.md#8-ui-inventory-from-figma).
+- **Reason:** The brief says the layout should closely follow the Figma.
+- **Trade-off:** None for the data. Three Figma elements outside the brief are open questions (OQ-1 to OQ-3).
+
+## D-21 Tiptap for the message body
+
+- **Options:** Plain textarea; Tiptap; Lexical; Quill.
+- **Chosen:** Tiptap with a small set of extensions matching the Figma toolbar.
+- **Reason:** Headless, so it takes the Figma's styling; produces clean HTML.
+- **Trade-off:** The largest frontend dependency. Loaded only on the compose route. The server sanitizes its output and does not trust it.

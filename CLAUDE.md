@@ -1,0 +1,104 @@
+# CLAUDE.md
+
+Persistent engineering instructions for this repository. Read this first in every session.
+
+## Project objective
+
+A production-grade email job scheduler and dashboard for the ReachInbox (Outbox Labs) hiring assignment: schedule outbound emails through an API, send them through BullMQ delayed jobs and Ethereal SMTP, survive restarts, never send the same email twice, respect per-sender throttling across many workers, and show it all in a Figma-faithful React dashboard.
+
+This is a hiring submission. Reviewers read the code. Priority order: correctness, reliability, architecture, security, testing, maintainability, UX, performance, documentation.
+
+## Mandatory technologies
+
+- Backend: TypeScript, Express.js, BullMQ, Redis, PostgreSQL (Prisma), Elasticsearch, Nodemailer with Ethereal, Google OAuth, Slack OAuth.
+- Frontend: React, TypeScript, Tailwind CSS.
+- Infrastructure: Docker Compose (PostgreSQL, Redis, Elasticsearch).
+
+## Hard constraints
+
+Never use any of these:
+
+- `node-cron`, `cron`, `agenda`, OS cron, or BullMQ cron patterns
+- polling loops, `setInterval`, or chained `setTimeout` as a scheduling mechanism
+- database polling to find due emails
+- in-memory-only rate limiting or in-memory "last sent" state
+- placeholder or fake implementations of Google auth, Slack OAuth, BullMQ, Redis, Elasticsearch, Ethereal SMTP, persistence, rate limiting, queue processing, or idempotency
+
+Scheduling is BullMQ delayed jobs. Rate limiting is an atomic Redis Lua script. PostgreSQL is the source of truth for email state.
+
+Never commit `.env`, credentials, OAuth secrets, Slack tokens, or SMTP passwords. Never log them.
+
+## Workflow: gated tasks
+
+Work one task at a time from [docs/TASKS.md](docs/TASKS.md).
+
+1. Wait for an explicit instruction: `GO PHASE N`, `GO TASK X.Y`, `APPROVE TASK X.Y`, `FIX TASK X.Y`, or `REVIEW TASK X.Y`. Silence is not approval. The user approves by phase (agreed 2026-10-06): `GO PHASE N` covers every task in that phase, done in order, each with its own report and tracker update, then a hard stop at the end of the phase.
+2. Before coding, print the `TASK X.Y — STARTING` block: goal, dependencies, expected files, acceptance criteria, approach, risks.
+3. Implement only that task. Do not start a later task because it looks easy.
+4. Run the tests the task requires. Show the real command and its real output.
+5. Print the `TASK COMPLETED` report: purpose, implemented, files changed, database changes, API changes, tests run, results, manual verification, known limitations, security and performance considerations, diff summary, status.
+6. Update the task's status in `docs/TASKS.md`. Only one task may be `IN PROGRESS`.
+7. Stop and wait.
+
+`REVIEW` means review only, no edits. `FIX` means touch only that task's scope.
+
+Stop and ask when: the architecture is ambiguous, a credential is missing, a change is destructive, a schema change is needed after implementation, acceptance criteria cannot be met, a test fails, requirements conflict, or a hard constraint would have to be broken.
+
+## No fake success
+
+Do not report that something works unless it was exercised:
+
+- Google OAuth: only after a real browser login round trip.
+- Slack: only after a real message landed in a real channel. A stubbed HTTP test proves the request shape, not the integration, and must be reported as such.
+- Restart persistence: only after a process was really killed and restarted.
+- Distributed rate limiting: only after a multi-process test.
+
+If a step was skipped or a test fails, say so with the output.
+
+## Engineering rules
+
+- Layering: routes → controllers → services → repositories. No business logic in route handlers. No Prisma calls outside repositories.
+- Every repository method that touches user data takes a `userId` and filters by it.
+- Validate every request body, query, and param with Zod. The backend is authoritative; never trust client-side counts or validation.
+- Errors go through the central error middleware and use the `{ success, error: { code, message } }` envelope. No stack traces in responses.
+- Structured logs with pino. Include `emailId`, `campaignId`, `senderId`, `jobId` where relevant.
+- Prefer boring and testable over clever. No dependency without a reason recorded in `docs/DECISIONS.md`.
+- Frontend: small components, API calls in `services/`, server state in TanStack Query, no file above roughly 250 lines.
+- Record every significant architectural choice in [docs/DECISIONS.md](docs/DECISIONS.md) with options, choice, reason, and trade-off.
+
+## Originality
+
+Independent implementation. Do not search for or copy other submissions of this assignment. Official documentation for the libraries is the only external reference.
+
+## Git
+
+Conventional commits scoped by area: `feat(queue): ...`, `test(rate-limit): ...`, `docs(readme): ...`. One logical change per commit. No history rewriting unless asked.
+
+## Figma
+
+- Link: https://www.figma.com/design/kOTwGlESjijCYnMgtHfvfU/Outbox-Labs-Assignment?node-id=59-4050
+- The file is view-only and the Figma MCP server refuses it. Do not request edit access (the file says so).
+- It opens in the built-in browser. Keyboard shortcuts do not reach the canvas there; use the zoom menu (top right) and drag with the hand tool to pan. At 100% zoom one frame is about 1440 px wide.
+- Frame inventory and agreed deviations: [docs/PRD.md](docs/PRD.md#8-ui-inventory-from-figma).
+
+## Document map
+
+| Topic | File |
+| --- | --- |
+| Requirements | [docs/PRD.md](docs/PRD.md) |
+| System design | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Task tracker | [docs/TASKS.md](docs/TASKS.md) |
+| REST contract | [docs/API_SPEC.md](docs/API_SPEC.md) |
+| Schema | [docs/DATABASE.md](docs/DATABASE.md) |
+| Queues and workers | [docs/QUEUE_DESIGN.md](docs/QUEUE_DESIGN.md) |
+| Throttling algorithm | [docs/RATE_LIMITING.md](docs/RATE_LIMITING.md) |
+| Google login and sessions | [docs/AUTH.md](docs/AUTH.md) |
+| Search | [docs/ELASTICSEARCH.md](docs/ELASTICSEARCH.md) |
+| Slack | [docs/SLACK.md](docs/SLACK.md) |
+| Acceptance checklist | [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md) |
+| Decision log | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Demo | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
+
+## Commands
+
+None yet. This section is filled in as tasks land (install, dev, worker, test, lint, migrate).

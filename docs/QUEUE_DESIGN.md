@@ -1,0 +1,168 @@
+# Queue Design
+
+Status: draft for review · Task 0.5 · 2026-10-06 · BullMQ 5 on Redis 7
+
+## 1. Queues
+
+| Queue | Job | Producer | Purpose |
+| --- | --- | --- | --- |
+| `email-send` | `send-email` | API | One job per email, delayed until its scheduled time. |
+| `notifications` | `rate-limit-alert` | `email-send` worker | One job per sender per window when the hourly limit is reached. |
+| `search-index` | `index-campaign`, `index-emails` | API and `email-send` worker | Bulk upserts into Elasticsearch. |
+
+Three queues give failure isolation: a Slack outage or an Elasticsearch outage fills its own queue with retries and cannot fail, slow, or block an email job.
+
+## 2. The `send-email` job
+
+```ts
+// jobId: `email-${emailId}`   (BullMQ custom IDs may not contain ':')
+interface SendEmailJob {
+  emailId: string;
+  campaignId: string;
+  senderId: string;
+  userId: string;
+  scheduledAt: string; // ISO, for visibility in Bull Board
+}
+```
+
+The job carries identifiers, not content. The worker reads subject, body, and recipient from PostgreSQL at send time. This keeps one source of truth, keeps personal data and large bodies out of Redis, and means the Bull Board shows nothing sensitive.
+
+Options:
+
+| Option | Value | Reason |
+| --- | --- | --- |
+| `jobId` | `email-{emailId}` | Deterministic. Adding a job whose ID already exists is ignored, so a retried enqueue cannot create a second job. |
+| `delay` | `max(0, scheduledAt − now)` | BullMQ delayed job. This is the scheduling mechanism. |
+| `attempts` | `EMAIL_JOB_ATTEMPTS` (default 4) | Bounded retries for transient SMTP errors. |
+| `backoff` | exponential, base 30 s | Gives a struggling SMTP server room. |
+| `removeOnComplete` | `{ age: 24 h, count: 10000 }` | Keeps recent history visible in Bull Board without unbounded growth. |
+| `removeOnFail` | `{ age: 7 d }` | Keeps failures for inspection. |
+
+Job-ID de-duplication only lasts while the job is still in Redis. After a completed job is removed, the same ID could be added again. The durable guard is the database: the worker's claim only succeeds from `SCHEDULED`, so a job for an already-sent email does nothing.
+
+## 3. Enqueueing
+
+`queue.addBulk` in chunks of 500, after the database transaction commits. Order of operations and the repair for a crash between commit and enqueue are described in [ARCHITECTURE.md](ARCHITECTURE.md#4-scheduling-flow).
+
+Why database first: if jobs were added first and the commit then failed, workers would find jobs for emails that do not exist; and a job with zero delay could run before its row is visible. With database first, the worst case is a row without a job, which is detectable (`enqueuedAt IS NULL`) and repairable without risk, because re-adding is idempotent.
+
+## 4. Processing steps
+
+```
+1  load email + campaign + sender
+     missing, or status is SENT / FAILED / CANCELLED  → return (no-op)
+     status is PROCESSING                             → go to "recovering a claimed email" (§7)
+2  limiter.acquire(sender, email, effective limit, effective gap)
+     WAIT(until) → job.moveToDelayed(until, token); throw DelayedError
+     GO(startIn) → wait startIn ms (bounded, under 1 s) and continue
+3  claim: UPDATE Email SET status='PROCESSING', claimToken=$t, attemptCount=attemptCount+1,
+                           processingStartedAt=now(), version=version+1
+          WHERE id=$id AND status='SCHEDULED'
+     0 rows → return (no-op, log EMAIL_CLAIM_SKIPPED)
+4  transport.send({ from, to, subject, html, text, messageId: <{emailId}@{domain}> })
+5a success   → UPDATE ... SET status='SENT', sentAt, finalizedAt, messageId, smtpResponse, previewUrl
+               WHERE id=$id AND status='PROCESSING' AND claimToken=$t
+5b transient → UPDATE ... SET status='SCHEDULED', claimToken=NULL, failureReason
+               WHERE ... AND claimToken=$t;  throw (BullMQ retries with backoff)
+               on the last attempt: mark FAILED instead and throw UnrecoverableError
+5c permanent → UPDATE ... SET status='FAILED', failedAt, finalizedAt, failureCode, failureReason; throw UnrecoverableError
+5d ambiguous → UPDATE ... SET status='FAILED', failureCode='AMBIGUOUS_SMTP_OUTCOME'; throw UnrecoverableError
+6  enqueue search-index job for this email
+7  if the limiter reported "limit reached" → enqueue the rate-limit-alert job
+```
+
+The rate limiter runs before the claim. If it ran after, a job told to wait would have to undo its claim. The cost of this order is that a slot is occasionally spent on an email that turns out to be already handled, which errs toward sending less, never more.
+
+The claim is placed immediately before the SMTP call so that the window in which a crash leaves a row in `PROCESSING` is as short as possible.
+
+`moveToDelayed` followed by `DelayedError` is BullMQ's supported way to put an active job back into the delayed set. It is expected not to count as a failed attempt; Task 6.4 includes a test that asserts this against the installed version.
+
+## 5. SMTP error classification
+
+A pure function maps a Nodemailer error to one of three classes.
+
+| Class | Signals | Meaning | Action |
+| --- | --- | --- | --- |
+| Transient | Connection refused, DNS failure, connect or greeting timeout, any 4xx reply | The server did not accept the message. | Reset to `SCHEDULED`, retry with backoff. |
+| Permanent | Any 5xx reply, envelope rejected, authentication rejected after retries | The server refused the message. | `FAILED`. No retry. |
+| Ambiguous | Socket closed or timed out after the message body was transmitted and before the final reply | The server may or may not have accepted it. | `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`. No automatic retry. |
+
+Nodemailer errors carry `code`, `responseCode`, and `command` (the SMTP phase), which is enough to tell these apart.
+
+## 6. Restart behavior
+
+- Delayed jobs are a sorted set in Redis keyed by due time. Stopping the API or the workers does not touch it. Redis runs with AOF (`appendonly yes`, `appendfsync everysec`) and `maxmemory-policy noeviction`, on a Docker volume, so the set also survives a Redis restart.
+- When a worker starts, it does nothing special. BullMQ promotes jobs whose time has come and the worker takes them. There is no "load schedule" step and nothing is rebuilt.
+- Jobs that came due while every worker was down are promoted immediately on restart. They then pass through the rate limiter like any other job, so a backlog is released at the configured pace instead of in a burst.
+- An email planned for 12:00, scheduled at 09:00, with the backend down from 10:00 to 11:00, sends at 12:00.
+
+## 7. Crashes and stalled jobs
+
+BullMQ gives each active job a lock that the worker renews. If the worker dies, the lock expires and the job is moved back to waiting (a "stalled" job). Settings: `lockDuration` 30 s, `maxStalledCount` 1.
+
+What the next attempt finds, and what it does:
+
+| Crash point | Row status found | Action | Duplicate risk |
+| --- | --- | --- | --- |
+| Before the limiter call | `SCHEDULED` | Normal processing. | None |
+| After the limiter call, before the claim | `SCHEDULED` | Normal processing. The limiter returns the same reservation for the same email, so no extra slot is used. | None |
+| After the claim, during or after SMTP | `PROCESSING` | See below. | This is the ambiguous window. |
+| After the `SENT` update | `SENT` | No-op. | None |
+
+Recovering a claimed email (row found in `PROCESSING`):
+
+- If `processingStartedAt` is younger than the lock duration, another live worker may still own it (for example after a long event-loop pause made BullMQ think it stalled). The job is delayed briefly and re-checked. It does not send.
+- Otherwise the previous attempt is dead and nobody knows whether SMTP accepted the message. The row is marked `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`. It is not resent.
+
+Graceful shutdown: on `SIGTERM` or `SIGINT` the worker stops taking jobs, waits for active jobs to finish (bounded by a timeout), then closes Redis and PostgreSQL. A clean stop therefore leaves nothing in `PROCESSING`.
+
+## 8. The SMTP exactly-once gap
+
+Two systems are involved, the SMTP server and our database, and there is no transaction spanning them. If the process dies after the server accepts the message and before the row is updated, the application cannot know which happened. Every design must choose a side:
+
+- Retry in that case: at-least-once. The recipient may get the same email twice.
+- Do not retry: at-most-once. The email may not have been sent.
+
+This system chooses **at-most-once on ambiguity**, because for cold outreach a duplicate is worse than a gap: it harms sender reputation and cannot be undone, whereas a flagged failure is visible in the dashboard and can be rescheduled by a person who can check the mailbox.
+
+What the system guarantees:
+
+- **Application-level idempotency**: the application will not initiate a second SMTP transaction for an email it has already claimed. This holds across duplicate API requests, duplicate jobs, concurrent workers, retries, stalls, and restarts.
+
+What it does not guarantee:
+
+- **Exactly-once delivery by the provider.** That would need the provider to de-duplicate, or a way to query it for a message. Ethereal offers neither.
+
+What narrows the gap: the claim is taken immediately before the SMTP call; clean shutdowns drain active jobs; every send uses a deterministic `Message-ID` (`<{emailId}@domain>`), so if an operator does resend, a receiving system that de-duplicates on Message-ID can drop the copy.
+
+## 9. Idempotency layers
+
+| Layer | Mechanism | Stops |
+| --- | --- | --- |
+| API | `Idempotency-Key` header, unique `(userId, idempotencyKey)`, request hash | A double-clicked or retried schedule request creating a second campaign. |
+| Database | Unique `(campaignId, recipient)`, unique `bullJobId` | The same recipient twice in a campaign. |
+| Queue | Deterministic `jobId` | A second job for the same email. |
+| Worker | Conditional `UPDATE ... WHERE status = 'SCHEDULED'` | Two workers, or two attempts, both sending. |
+| Limiter | Reservation keyed by email | A retried attempt consuming a second slot. |
+
+## 10. Concurrency
+
+`WORKER_CONCURRENCY` sets how many jobs one worker process handles at once. Correctness does not depend on its value or on the number of processes, because the two decisions that matter, "may this sender send now" and "who owns this email", are each a single atomic operation in a shared store (a Lua script in Redis, a conditional update in PostgreSQL).
+
+A job waiting for a rate-limit slot is in the delayed set, not held by a worker, so it does not occupy concurrency. Concurrency is spent only on jobs that are actually sending.
+
+## 11. Bull Board
+
+`@bull-board/express` mounted at `/admin/queues`, showing all three queues with waiting, delayed, active, completed, and failed counts. It sits behind HTTP Basic authentication using `BULL_BOARD_USER` and `BULL_BOARD_PASSWORD`, compared in constant time. In production it is read-only and is not mounted at all if the credentials are unset.
+
+## 12. Operational scripts
+
+| Script | Purpose |
+| --- | --- |
+| `queue:reconcile` | Manual, idempotent: re-adds jobs for `SCHEDULED` emails. For recovery after Redis data loss. Never runs automatically. |
+| `search:reindex` | Rebuilds the Elasticsearch index from PostgreSQL. |
+| `demo:load` | Schedules N emails with the stream transport and reports spacing, per-window counts, and duplicates. |
+
+## 13. What this design does not use
+
+No cron library, no BullMQ cron patterns or repeatable jobs, no `setInterval`, no database polling for due emails, and no in-process timers holding the schedule.

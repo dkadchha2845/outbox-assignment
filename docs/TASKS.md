@@ -1,0 +1,1386 @@
+# Task Tracker
+
+Last updated: 2026-10-06 · Planning phase complete, awaiting approval.
+
+## Rules
+
+- Statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IN REVIEW`, `COMPLETED`.
+- At most one task is `IN PROGRESS`.
+- A task starts only on an explicit instruction (`GO TASK X.Y`) and ends with a report and a stop.
+- Each phase ends with a hard stop even if every task in it was approved.
+
+## Definition of done (applies to every task)
+
+A task is `COMPLETED` only when all of these hold, in addition to its own "Done when" line:
+
+1. Its acceptance criteria are met and demonstrated with real output.
+2. The tests it lists exist and pass; the full existing suite still passes.
+3. `npm run lint` and `npm run typecheck` pass (from Task 1.3 onward).
+4. No secret, credential, or `.env` file is staged.
+5. Affected documents are updated (`API_SPEC.md`, `DATABASE.md`, `DECISIONS.md`, README sections).
+6. The completion report has been given and this file updated.
+7. The work is committed with a conventional commit message (from Task 1.1 onward).
+
+## Progress
+
+| Phase | Name | Tasks | Status |
+| --- | --- | --- | --- |
+| 0 | Planning | 7 | COMPLETED |
+| 1 | Foundation | 7 | IN PROGRESS |
+| 2 | Database | 5 | NOT STARTED |
+| 3 | Backend foundation | 6 | NOT STARTED |
+| 4 | Google auth | 6 | NOT STARTED |
+| 5 | Email domain | 6 | NOT STARTED |
+| 6 | BullMQ | 6 | NOT STARTED |
+| 7 | SMTP | 5 | NOT STARTED |
+| 8 | Reliability | 5 | NOT STARTED |
+| 9 | Rate limiting | 6 | NOT STARTED |
+| 10 | Slack | 6 | NOT STARTED |
+| 11 | Elasticsearch | 6 | NOT STARTED |
+| 12 | Bull Board | 3 | NOT STARTED |
+| 13 | Frontend foundation | 6 | NOT STARTED |
+| 14 | Auth UI | 5 | NOT STARTED |
+| 15 | Dashboard UI | 6 | NOT STARTED |
+| 16 | Compose UI | 6 | NOT STARTED |
+| 17 | Search UI | 4 | NOT STARTED |
+| 18 | Slack UI | 4 | NOT STARTED |
+| 19 | UX polish | 3 | NOT STARTED |
+| 20 | Testing | 9 | NOT STARTED |
+| 21 | Load and reliability validation | 7 | NOT STARTED |
+| 22 | Security review | 1 | NOT STARTED |
+| 23 | Performance review | 1 | NOT STARTED |
+| 24 | Final review and submission | 4 | NOT STARTED |
+
+Tests are written inside the task that introduces the behavior. Phase 20 fills gaps, adds the acceptance and end-to-end suites, and measures coverage; it is not where testing begins.
+
+---
+
+## Phase 0 — Planning
+
+### TASK 0.1 — Repository audit · COMPLETED
+- **Purpose:** Know what exists before creating anything.
+- **Depends on:** nothing.
+- **Files:** `docs/REPOSITORY_AUDIT.md`.
+- **Notes:** Repository is empty; toolchain and blockers recorded.
+- **Acceptance:** Audit lists structure, tooling, and prerequisites.
+- **Tests:** none (documentation).
+- **Done when:** approved.
+
+### TASK 0.2 — PRD · COMPLETED
+- **Purpose:** Fix scope, acceptance criteria, and what is out of scope.
+- **Depends on:** 0.1.
+- **Files:** `docs/PRD.md`.
+- **Notes:** Includes the Figma frame inventory and four open questions.
+- **Acceptance:** Functional and non-functional requirements, stories, acceptance criteria, edge cases, failure modes, out-of-scope list.
+- **Tests:** none.
+- **Done when:** approved and open questions answered.
+
+### TASK 0.3 — Architecture · COMPLETED
+- **Purpose:** Agree the system shape before code.
+- **Depends on:** 0.2.
+- **Files:** `docs/ARCHITECTURE.md`, `docs/AUTH.md`, `docs/ELASTICSEARCH.md`, `docs/SLACK.md`, `docs/DECISIONS.md`.
+- **Notes:** Covers both processes, where each kind of state lives, and the failure-isolation matrix; auth, search, and Slack each get their own document.
+- **Acceptance:** Processes, state ownership, flows, failure isolation, structure, security.
+- **Tests:** none.
+- **Done when:** approved.
+
+### TASK 0.4 — Database design · COMPLETED
+- **Purpose:** Agree schema, constraints, and indexes.
+- **Depends on:** 0.3.
+- **Files:** `docs/DATABASE.md`.
+- **Notes:** Subject and body live on the campaign; partial indexes and CHECK constraints are raw SQL in migrations.
+- **Acceptance:** Tables, constraints, indexes tied to queries, status machine.
+- **Tests:** none.
+- **Done when:** approved.
+
+### TASK 0.5 — Queue and rate-limit design · COMPLETED
+- **Purpose:** Agree the reliability-critical algorithms.
+- **Depends on:** 0.3.
+- **Files:** `docs/QUEUE_DESIGN.md`, `docs/RATE_LIMITING.md`.
+- **Notes:** The limiter is a single Lua script that reserves a slot per email; at-most-once on an ambiguous SMTP outcome.
+- **Acceptance:** Job shape, processing steps, crash matrix, limiter algorithm with worked examples and stated limits.
+- **Tests:** none.
+- **Done when:** approved.
+
+### TASK 0.6 — API specification · COMPLETED
+- **Purpose:** Fix the contract between frontend and backend.
+- **Depends on:** 0.4.
+- **Files:** `docs/API_SPEC.md`.
+- **Notes:** One envelope for all responses; statuses lowercase in the API; search is the only endpoint that depends on Elasticsearch.
+- **Acceptance:** Every endpoint with request, response, and errors.
+- **Tests:** none.
+- **Done when:** approved.
+
+### TASK 0.7 — Task tracker and supporting documents · COMPLETED
+- **Purpose:** Make the work executable one gated step at a time.
+- **Depends on:** 0.2 to 0.6.
+- **Files:** `docs/TASKS.md`, `docs/QA_CHECKLIST.md`, `docs/DEMO_SCRIPT.md`, `CLAUDE.md`.
+- **Notes:** Task order follows the brief with two small swaps: constraints before seed data (2.4, 2.5) and design tokens before routing (13.3, 13.4).
+- **Acceptance:** Every task has all ten fields.
+- **Tests:** none.
+- **Done when:** approved.
+
+**STOP. Awaiting approval.**
+
+---
+
+## Phase 1 — Foundation
+
+### TASK 1.1 — Initialize the monorepo · IN PROGRESS
+- **Purpose:** A clean, versioned workspace.
+- **Depends on:** Phase 0 approved.
+- **Files:** `package.json`, `.gitignore`, `.editorconfig`, `.nvmrc`, `backend/package.json`, `frontend/package.json`, `README.md` (stub).
+- **Notes:** `git init`; npm workspaces; `.gitignore` covers `.env*` (except `.env.example`), `node_modules`, build output, coverage. First commit contains the planning documents.
+- **Acceptance:** `npm install` succeeds at the root; `git status` is clean after the first commit.
+- **Tests:** `npm install`; `git check-ignore .env`.
+- **Done when:** repository initialized and the planning documents committed.
+
+### TASK 1.2 — Configure TypeScript · NOT STARTED
+- **Purpose:** Strict typing in both workspaces.
+- **Depends on:** 1.1.
+- **Files:** `tsconfig.base.json`, `backend/tsconfig.json`, `frontend/tsconfig.json`.
+- **Notes:** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`. Backend runs with `tsx` in development and compiles with `tsc` for production.
+- **Acceptance:** `npm run typecheck` passes in both workspaces with a trivial source file.
+- **Tests:** `npm run typecheck`.
+- **Done when:** type check script exists at root and per workspace.
+
+### TASK 1.3 — Linting and formatting · NOT STARTED
+- **Purpose:** Consistent code, caught mistakes.
+- **Depends on:** 1.2.
+- **Files:** `eslint.config.js`, `.prettierrc`, `.prettierignore`, root scripts.
+- **Notes:** ESLint flat config with `typescript-eslint` type-aware rules; `no-floating-promises` on; Prettier for formatting only.
+- **Acceptance:** `npm run lint` and `npm run format:check` pass; an intentionally unawaited promise is flagged.
+- **Tests:** both commands.
+- **Done when:** scripts exist and pass.
+
+### TASK 1.4 — Docker Compose · NOT STARTED
+- **Purpose:** One command for local infrastructure.
+- **Depends on:** 1.1; Docker daemon running (blocker 1 in the audit).
+- **Files:** `docker-compose.yml`.
+- **Notes:** Three services with named volumes and health checks, bound to `127.0.0.1`.
+- **Acceptance:** `docker compose up -d` starts all three; `docker compose ps` shows them healthy.
+- **Tests:** `docker compose ps`.
+- **Done when:** all services report healthy.
+
+### TASK 1.5 — PostgreSQL service · NOT STARTED
+- **Purpose:** Durable relational store.
+- **Depends on:** 1.4.
+- **Files:** `docker-compose.yml`, `docker/postgres/init.sql`.
+- **Notes:** PostgreSQL 16; init script creates `reachinbox` and `reachinbox_test`.
+- **Acceptance:** Both databases exist; data survives `docker compose down` and `up`.
+- **Tests:** `docker compose exec postgres psql -c '\l'`; create a table, restart, confirm it is there.
+- **Done when:** persistence across a container restart is shown.
+
+### TASK 1.6 — Redis service · NOT STARTED
+- **Purpose:** Durable queue and limiter store.
+- **Depends on:** 1.4.
+- **Files:** `docker-compose.yml`, `docker/redis/redis.conf`.
+- **Notes:** Redis 7; `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (required by BullMQ).
+- **Acceptance:** `CONFIG GET` shows both settings; a key survives a container restart.
+- **Tests:** `docker compose exec redis redis-cli CONFIG GET appendonly`, `... maxmemory-policy`; set, restart, get.
+- **Done when:** persistence across a container restart is shown.
+
+### TASK 1.7 — Elasticsearch service · NOT STARTED
+- **Purpose:** Search store.
+- **Depends on:** 1.4.
+- **Files:** `docker-compose.yml`.
+- **Notes:** Elasticsearch 8, single node, security disabled for local use, 1 GB heap; confirm the pinned tag runs on arm64.
+- **Acceptance:** `GET /_cluster/health` returns green or yellow.
+- **Tests:** `curl localhost:9200/_cluster/health`.
+- **Done when:** all three infrastructure services start successfully together.
+
+**STOP.**
+
+---
+
+## Phase 2 — Database
+
+### TASK 2.1 — Prisma setup · NOT STARTED
+- **Purpose:** Typed data access.
+- **Depends on:** 1.5.
+- **Files:** `backend/prisma/schema.prisma`, `backend/src/db/client.ts`, `backend/.env.example` (database section).
+- **Notes:** Single Prisma client instance; query logging at debug level only.
+- **Acceptance:** `prisma validate` passes; a script connects and runs `SELECT 1`.
+- **Tests:** `npx prisma validate`; connection smoke test.
+- **Done when:** the client connects to the development database.
+
+### TASK 2.2 — Schema · NOT STARTED
+- **Purpose:** Implement `DATABASE.md`.
+- **Depends on:** 2.1.
+- **Files:** `backend/prisma/schema.prisma`.
+- **Notes:** All eight models, enums, relations, unique constraints, UUID v7 keys.
+- **Acceptance:** Schema matches `DATABASE.md` table for table.
+- **Tests:** `npx prisma validate`; `npx prisma format --check`.
+- **Done when:** schema reviewed against the document.
+
+### TASK 2.3 — Migrations · NOT STARTED
+- **Purpose:** Reproducible schema.
+- **Depends on:** 2.2.
+- **Files:** `backend/prisma/migrations/*`.
+- **Notes:** Initial migration generated by Prisma.
+- **Acceptance:** `prisma migrate deploy` on an empty database produces every table.
+- **Tests:** drop and recreate the test database, deploy, list tables.
+- **Done when:** a clean database migrates from zero.
+
+### TASK 2.4 — Indexes and constraints · NOT STARTED
+- **Purpose:** Integrity enforced by the database.
+- **Depends on:** 2.3.
+- **Files:** a second migration with raw SQL.
+- **Notes:** CHECK constraints and partial indexes from `DATABASE.md` sections 2 and 3.
+- **Acceptance:** Each constraint rejects a violating row; each index exists.
+- **Tests:** integration tests: duplicate `(campaignId, recipient)` rejected; `SENT` without `sentAt` rejected; uppercase recipient rejected; non-positive limit rejected; second default sender rejected; `pg_indexes` lists every index.
+- **Done when:** constraint tests pass.
+
+### TASK 2.5 — Seed and test helpers · NOT STARTED
+- **Purpose:** Data for UI work and a clean slate for tests.
+- **Depends on:** 2.4.
+- **Files:** `backend/prisma/seed.ts`, `backend/test/helpers/db.ts`, `backend/test/helpers/factories.ts`.
+- **Notes:** Seed refuses to run in production. Test helper truncates all tables between tests.
+- **Acceptance:** `npm run db:seed` creates the demo user, two senders, and mixed-status emails.
+- **Tests:** run the seed twice (idempotent); factory smoke test.
+- **Done when:** database test suite passes.
+
+**STOP.**
+
+---
+
+## Phase 3 — Backend foundation
+
+### TASK 3.1 — Express application · NOT STARTED
+- **Purpose:** HTTP skeleton that tests can import.
+- **Depends on:** 1.3.
+- **Files:** `backend/src/http/app.ts`, `backend/src/server.ts`, `backend/src/http/routes/health.ts`.
+- **Notes:** `createApp(deps)` factory with no `listen`; graceful shutdown on `SIGTERM` and `SIGINT`.
+- **Acceptance:** `GET /health` returns `200` in the success envelope.
+- **Tests:** Supertest on `/health`; unknown route returns `404` in the error envelope.
+- **Done when:** server starts and stops cleanly.
+
+### TASK 3.2 — Configuration system · NOT STARTED
+- **Purpose:** One typed source of configuration.
+- **Depends on:** 3.1.
+- **Files:** `backend/src/config/index.ts`.
+- **Notes:** Derived values (effective bounds, cookie flags) computed once; no `process.env` reads outside this module.
+- **Acceptance:** Config object is typed and frozen.
+- **Tests:** unit test of derived values.
+- **Done when:** a lint rule or grep confirms no other `process.env` access.
+
+### TASK 3.3 — Environment validation · NOT STARTED
+- **Purpose:** Fail fast on bad configuration.
+- **Depends on:** 3.2.
+- **Files:** `backend/src/config/env.ts`, `.env.example`.
+- **Notes:** Zod schema; `ENCRYPTION_KEY` must decode to 32 bytes; `SESSION_SECRET` at least 32 characters; `MAIL_TRANSPORT=stream` and `E2E_AUTH_BYPASS_SECRET` refused in production.
+- **Acceptance:** Missing or malformed variables stop startup with a message naming them; `.env.example` lists every variable with a comment and no real values.
+- **Tests:** unit tests for valid, missing, malformed, and production-refusal cases.
+- **Done when:** `.env.example` and the schema list the same variables (asserted by a test).
+
+### TASK 3.4 — Centralized error handling · NOT STARTED
+- **Purpose:** One error shape, no leaks.
+- **Depends on:** 3.1.
+- **Files:** `backend/src/lib/errors.ts`, `backend/src/http/middleware/error-handler.ts`, `backend/src/http/middleware/validate.ts`.
+- **Notes:** `AppError` with code and status; mapping for Zod, Prisma known errors, body-parser errors, Multer errors.
+- **Acceptance:** Every error leaves in the envelope; `500` responses carry a generic message and a request ID.
+- **Tests:** thrown `AppError`, Zod failure, unknown error, malformed JSON, async rejection.
+- **Done when:** no stack trace appears in any response in tests.
+
+### TASK 3.5 — Security middleware · NOT STARTED
+- **Purpose:** Safe defaults on every route.
+- **Depends on:** 3.4, 1.6.
+- **Files:** `backend/src/http/middleware/{security,origin-check,rate-limit}.ts`, `backend/src/redis/client.ts`.
+- **Notes:** Helmet, CORS for `FRONTEND_URL` with credentials, JSON body limit, Origin check on non-GET requests, Redis-backed request rate limiting.
+- **Acceptance:** Foreign origin rejected; rate limit returns `429` with `Retry-After`.
+- **Tests:** CORS preflight from allowed and disallowed origins; POST with a foreign `Origin`; exceeding the limit; oversized body.
+- **Done when:** security headers present on `/health`.
+
+### TASK 3.6 — Logging · NOT STARTED
+- **Purpose:** Structured, safe logs.
+- **Depends on:** 3.1.
+- **Files:** `backend/src/lib/logger.ts`, `backend/src/http/middleware/request-id.ts`.
+- **Notes:** pino and pino-http; request ID per request; redaction paths for cookies, authorization, tokens, passwords, webhook URLs.
+- **Acceptance:** Each request logs one line with method, path, status, duration, and request ID.
+- **Tests:** unit test that a logged object with secret fields is redacted.
+- **Done when:** redaction test passes.
+
+**STOP.**
+
+---
+
+## Phase 4 — Google auth
+
+### TASK 4.1 — Google OAuth flow · NOT STARTED
+- **Purpose:** Real login.
+- **Depends on:** 3.5; Google credentials for live verification.
+- **Files:** `backend/src/modules/auth/google.service.ts`, `backend/src/http/routes/auth.ts`, `backend/src/http/controllers/auth.controller.ts`.
+- **Notes:** State, nonce, PKCE; ID token verified for signature, issuer, audience, expiry, nonce, `email_verified`. See `AUTH.md`.
+- **Acceptance:** `/auth/google` redirects to Google with all parameters; the callback rejects every tampered case.
+- **Tests:** integration against a stubbed token endpoint and locally signed tokens: wrong state, missing verifier, wrong audience, wrong nonce, expired, unverified email, success.
+- **Done when:** automated cases pass. Live login is verified in 4.3.
+
+### TASK 4.2 — User persistence · NOT STARTED
+- **Purpose:** Store who logged in.
+- **Depends on:** 4.1, 2.5.
+- **Files:** `backend/src/modules/auth/user.repository.ts`, `backend/src/modules/audit/audit.service.ts`.
+- **Notes:** Upsert `User` and `OAuthAccount` by Google `sub` in one transaction with an audit entry.
+- **Acceptance:** First login creates one user; second login updates profile fields and `lastLoginAt` without a second row.
+- **Tests:** repository integration tests for first and repeat login.
+- **Done when:** tests pass.
+
+### TASK 4.3 — Authenticated session · NOT STARTED
+- **Purpose:** Stay logged in, securely.
+- **Depends on:** 4.2.
+- **Files:** `backend/src/http/middleware/session.ts`.
+- **Notes:** `express-session` with a Redis store; cookie flags per `AUTH.md`; session ID regenerated at login.
+- **Acceptance:** After the callback, the session cookie is set with the right flags and the session is in Redis.
+- **Tests:** cookie attributes; session ID changes at login; **live Google login by hand, recorded in the QA log**.
+- **Done when:** a real Google account has logged in and the result is recorded.
+
+### TASK 4.4 — `GET /api/auth/me` · NOT STARTED
+- **Purpose:** Let the SPA know who is signed in.
+- **Depends on:** 4.3.
+- **Files:** auth controller and routes.
+- **Notes:** Loads the user by the session's `userId` on each request; returns only id, email, name, and avatar.
+- **Acceptance:** Returns the user with a session, `401` without.
+- **Tests:** both cases.
+- **Done when:** tests pass.
+
+### TASK 4.5 — Logout · NOT STARTED
+- **Purpose:** End the session for real.
+- **Depends on:** 4.3.
+- **Files:** auth controller and routes.
+- **Notes:** POST only, so the Origin check applies. Destroy the session in Redis before clearing the cookie.
+- **Acceptance:** `204`; cookie cleared; the Redis entry is gone; the old cookie no longer authenticates.
+- **Tests:** logout then `/me` with the old cookie returns `401`.
+- **Done when:** tests pass.
+
+### TASK 4.6 — Authorization middleware · NOT STARTED
+- **Purpose:** Protect every API route and establish tenant scoping.
+- **Depends on:** 4.4.
+- **Files:** `backend/src/http/middleware/require-auth.ts`, `backend/test/helpers/auth.ts`.
+- **Notes:** `req.user` typed. Test helper creates sessions for two users. Adds the test-only login route (`NODE_ENV=test` and secret required).
+- **Acceptance:** All `/api/*` routes except those marked public return `401` without a session.
+- **Tests:** route table sweep asserting `401`; test-login route absent outside test mode.
+- **Done when:** the sweep test passes.
+
+**STOP.**
+
+---
+
+## Phase 5 — Email domain
+
+### TASK 5.1 — Senders · NOT STARTED
+- **Purpose:** Explicit, multiple senders.
+- **Depends on:** 4.6.
+- **Files:** `backend/src/modules/senders/*`, `backend/src/lib/crypto.ts`, sender routes, controller, schemas.
+- **Notes:** AES-256-GCM helper (versioned format, AAD). `GET`, `POST`, `PATCH`. SMTP password encrypted. Ethereal provisioning is behind an interface, implemented in 7.1.
+- **Acceptance:** Senders are listed with effective limits and bounds; credentials never appear in responses.
+- **Tests:** crypto round trip, tamper detection, wrong AAD; sender CRUD; another user's sender returns `404`.
+- **Done when:** tests pass.
+
+### TASK 5.2 — Campaign model · NOT STARTED
+- **Purpose:** Group a schedule request.
+- **Depends on:** 5.1.
+- **Files:** `backend/src/modules/campaigns/campaign.repository.ts`, `planner.ts`.
+- **Notes:** Pure planner: `(startAt, delayMs, count) → Date[]`. Effective-limit resolver (min and max rules).
+- **Acceptance:** Planner output matches `startAt + i × delay`.
+- **Tests:** unit tests for planner and resolver, including zero delay and bounds.
+- **Done when:** tests pass.
+
+### TASK 5.3 — Email model · NOT STARTED
+- **Purpose:** The unit of work and its transitions.
+- **Depends on:** 5.2.
+- **Files:** `backend/src/modules/emails/email.repository.ts`, `status.ts`.
+- **Notes:** Bulk insert in chunks; conditional transition methods (`claim`, `markSent`, `markFailed`, `release`) returning whether a row changed; list, count, and detail queries scoped by user.
+- **Acceptance:** Each transition changes a row only from the expected status with the expected token.
+- **Tests:** every legal and illegal transition; two concurrent `claim` calls yield exactly one winner.
+- **Done when:** tests pass.
+
+### TASK 5.4 — CSV and text parser · NOT STARTED
+- **Purpose:** Turn an upload into addresses safely.
+- **Depends on:** 3.4.
+- **Files:** `backend/src/modules/recipients/parser.ts`.
+- **Notes:** Pure function over a buffer. BOM, CRLF, quoted fields, header detection, column detection, `.txt` separators, UTF-8 validation, row cap.
+- **Acceptance:** Rules in `API_SPEC.md` section 5.
+- **Tests:** unit tests with fixture files for each rule and edge case in the PRD.
+- **Done when:** tests pass.
+
+### TASK 5.5 — Address validation and the parse endpoint · NOT STARTED
+- **Purpose:** Authoritative counts.
+- **Depends on:** 5.4, 4.6.
+- **Files:** `backend/src/modules/recipients/validator.ts`, upload middleware, route, controller.
+- **Notes:** Syntax and length rules; normalization (trim, lowercase); duplicate detection; Multer memory storage with size and type limits.
+- **Acceptance:** `POST /api/emails/recipients/parse` returns exact counts; bad files return the documented errors.
+- **Tests:** validator table test; endpoint tests for valid file, oversized, wrong type, binary content, empty.
+- **Done when:** tests pass.
+
+### TASK 5.6 — Scheduling API (database half) · NOT STARTED
+- **Purpose:** Accept and persist a schedule request.
+- **Depends on:** 5.3, 5.5.
+- **Files:** `backend/src/modules/campaigns/schedule.service.ts`, routes, controller, schemas, HTML sanitizer.
+- **Notes:** Zod validation, server-side re-validation of recipients, sanitization, one transaction, idempotency key and request hash. Enqueueing is added in 6.2; until then rows have `enqueuedAt` null.
+- **Acceptance:** Valid request creates one campaign and N emails; invalid input returns `422`; a replay returns the original; a reused key with a different payload returns `409`.
+- **Tests:** endpoint tests for each rule in `API_SPEC.md` section 6; 1,000-recipient insert; script tags stripped from the body.
+- **Done when:** tests pass.
+
+**STOP.**
+
+---
+
+## Phase 6 — BullMQ
+
+### TASK 6.1 — Queue setup · NOT STARTED
+- **Purpose:** Queue definitions and connections.
+- **Depends on:** 3.5.
+- **Files:** `backend/src/queues/{index,email-send,names}.ts`, `backend/src/redis/client.ts`.
+- **Notes:** Separate ioredis connections for queue and worker (`maxRetriesPerRequest: null` on the worker). Typed job data.
+- **Acceptance:** A job can be added and read back.
+- **Tests:** add and fetch a job.
+- **Done when:** test passes.
+
+### TASK 6.2 — Delayed job creation · NOT STARTED
+- **Purpose:** The scheduling mechanism.
+- **Depends on:** 6.1, 5.6.
+- **Files:** `backend/src/queues/enqueue.ts`, schedule service.
+- **Notes:** `addBulk` in chunks of 500 after commit; set `enqueuedAt`; startup repair for rows without jobs; return `503` if Redis is down.
+- **Acceptance (AT-1):** Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay.
+- **Tests:** AT-1; simulated failure between commit and enqueue, then retry with the same key enqueues the rest; startup repair enqueues orphans.
+- **Done when:** AT-1 passes.
+
+### TASK 6.3 — Worker process · NOT STARTED
+- **Purpose:** Consume jobs.
+- **Depends on:** 6.2.
+- **Files:** `backend/src/worker.ts`, `backend/src/workers/email-send.worker.ts`, `backend/src/modules/mail/transport.ts`, `stream.transport.ts`.
+- **Notes:** `MailTransport` interface and the Nodemailer stream transport. Concurrency from config. Graceful shutdown.
+- **Acceptance:** A due job is processed and the row becomes `SENT` with the stream transport.
+- **Tests:** integration: schedule with zero delay, run the worker, assert `SENT`.
+- **Done when:** test passes.
+
+### TASK 6.4 — Job lifecycle · NOT STARTED
+- **Purpose:** Correct handling of every outcome.
+- **Depends on:** 6.3.
+- **Files:** worker, job options.
+- **Notes:** Attempts, backoff, retention, `moveToDelayed` with `DelayedError`, `UnrecoverableError`.
+- **Acceptance:** Transient error retries; permanent error fails once; a deferred job does not lose an attempt.
+- **Tests:** each path with an injected transport; assert `attemptsMade` after a deferral.
+- **Done when:** tests pass.
+
+### TASK 6.5 — Deterministic job IDs · NOT STARTED
+- **Purpose:** Queue-level de-duplication.
+- **Depends on:** 6.2.
+- **Files:** `backend/src/queues/names.ts`.
+- **Notes:** One function builds the ID (`email-{emailId}`) and is the only place the format is written. No colons: BullMQ rejects them in custom IDs.
+- **Acceptance:** Adding the same email twice leaves one job.
+- **Tests:** double add; assert one job and that `bullJobId` matches.
+- **Done when:** test passes.
+
+### TASK 6.6 — Database state transitions in the worker · NOT STARTED
+- **Purpose:** The atomic claim.
+- **Depends on:** 6.4, 5.3.
+- **Files:** worker.
+- **Notes:** Steps 1, 3, and 5 of `QUEUE_DESIGN.md` section 4.
+- **Acceptance:** A job for a terminal email is a no-op; two workers racing one email send once.
+- **Tests:** run the processor twice concurrently for one email with a counting transport; assert one send.
+- **Done when:** tests pass.
+
+**STOP.**
+
+---
+
+## Phase 7 — SMTP
+
+### TASK 7.1 — Ethereal configuration · NOT STARTED
+- **Purpose:** Real mailboxes for senders.
+- **Depends on:** 5.1.
+- **Files:** `backend/src/modules/senders/ethereal.provisioner.ts`.
+- **Notes:** `createTestAccount()` for new senders; default sender from environment credentials when present; provisioned on first login.
+- **Acceptance:** Creating a sender yields working SMTP credentials stored encrypted.
+- **Tests:** live test (flagged, needs network): provision and `verify()`.
+- **Done when:** a sender is provisioned against Ethereal.
+
+### TASK 7.2 — SMTP service · NOT STARTED
+- **Purpose:** The production transport.
+- **Depends on:** 7.1, 6.3.
+- **Files:** `backend/src/modules/mail/smtp.transport.ts`.
+- **Notes:** One pooled transporter per sender, cached with a size bound; connection, greeting, and socket timeouts; credentials decrypted on creation only.
+- **Acceptance:** Transport selected by `MAIL_TRANSPORT`.
+- **Tests:** unit test of transporter cache and option building.
+- **Done when:** tests pass.
+
+### TASK 7.3 — Actual sending · NOT STARTED
+- **Purpose:** Email through Ethereal.
+- **Depends on:** 7.2.
+- **Files:** worker, message builder.
+- **Notes:** HTML and text parts; deterministic `Message-ID`; `From` with display name.
+- **Acceptance (AT-2):** An email scheduled through the API arrives in the Ethereal mailbox.
+- **Tests:** live integration test through the full path; preview URL fetched.
+- **Done when:** AT-2 passes against Ethereal and the preview URL is recorded in the QA log.
+
+### TASK 7.4 — Sent status · NOT STARTED
+- **Purpose:** Record the outcome.
+- **Depends on:** 7.3.
+- **Files:** worker, email repository.
+- **Notes:** The `SENT` update is guarded by status and claim token. The preview URL comes from `nodemailer.getTestMessageUrl`.
+- **Acceptance:** Row has `SENT`, `sentAt`, `messageId`, `smtpResponse`, `previewUrl`.
+- **Tests:** assertions on the row after a send.
+- **Done when:** tests pass.
+
+### TASK 7.5 — Failure handling · NOT STARTED
+- **Purpose:** Classify SMTP errors correctly.
+- **Depends on:** 7.4.
+- **Files:** `backend/src/modules/mail/classify-error.ts`, worker.
+- **Notes:** Transient, permanent, ambiguous per `QUEUE_DESIGN.md` section 5.
+- **Acceptance:** Each class leads to the documented status and retry behavior.
+- **Tests:** table-driven unit tests over representative Nodemailer errors; integration with a local SMTP server that returns 4xx, 5xx, and drops the connection after DATA.
+- **Done when:** tests pass.
+
+**STOP.**
+
+---
+
+## Phase 8 — Reliability
+
+### TASK 8.1 — Idempotency across layers · NOT STARTED
+- **Purpose:** Prove the four layers together.
+- **Depends on:** 7.5.
+- **Files:** `backend/test/acceptance/idempotency.test.ts`; fixes as found.
+- **Notes:** Exercise all four layers in one test: replayed request, re-added job, two workers on one email, and a retried attempt.
+- **Acceptance (AT-4):** Same request twice → one campaign, one job per email, one send per email.
+- **Tests:** AT-4; concurrent identical requests.
+- **Done when:** AT-4 passes.
+
+### TASK 8.2 — Duplicate job protection · NOT STARTED
+- **Purpose:** A second job for a sent email does nothing.
+- **Depends on:** 8.1.
+- **Files:** acceptance test; worker if needed.
+- **Notes:** Demonstrates that the database claim, not the job ID, is the durable guard once BullMQ has removed a completed job.
+- **Acceptance:** After a completed job is removed, re-adding the job and running it sends nothing.
+- **Tests:** remove the completed job, re-add, process, assert the transport was not called.
+- **Done when:** test passes.
+
+### TASK 8.3 — Restart persistence · NOT STARTED
+- **Purpose:** The brief's central requirement.
+- **Depends on:** 7.4.
+- **Files:** `backend/test/acceptance/restart.test.ts`, `backend/test/helpers/processes.ts`.
+- **Notes:** Spawn API and worker as child processes; schedule; `SIGKILL` both; restart; wait.
+- **Acceptance (AT-3):** The email sends once, at its scheduled time, after the restart; nothing is re-enqueued on startup.
+- **Tests:** AT-3; variant where the due time passes while down (sends once on restart).
+- **Done when:** both variants pass.
+
+### TASK 8.4 — Crash and stalled-job behavior · NOT STARTED
+- **Purpose:** Defined behavior when a worker dies mid-job.
+- **Depends on:** 8.3.
+- **Files:** worker (recovery of a claimed email), tests.
+- **Notes:** `QUEUE_DESIGN.md` section 7.
+- **Acceptance:** Kill before claim → sent once. Kill after claim → `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`, not resent. Graceful stop → nothing left in `PROCESSING`.
+- **Tests:** child-process tests with a transport that signals when it is mid-send.
+- **Done when:** tests pass.
+
+### TASK 8.5 — Ambiguous SMTP result handling · NOT STARTED
+- **Purpose:** No resend when the outcome is unknown.
+- **Depends on:** 7.5, 8.4.
+- **Files:** worker, README trade-off section draft.
+- **Notes:** Uses the error's SMTP phase (`command`) to tell 'not accepted' from 'unknown'. Writes the README's exactly-once section while the reasoning is fresh.
+- **Acceptance:** A connection dropped after DATA yields `FAILED` with the ambiguous code and exactly one SMTP transaction.
+- **Tests:** local SMTP server that accepts DATA then closes; assert one transaction and the final status.
+- **Done when:** test passes and the trade-off text is written.
+
+**STOP.**
+
+---
+
+## Phase 9 — Rate limiting
+
+### TASK 9.1 — Configurable worker concurrency · NOT STARTED
+- **Purpose:** No hard-coded concurrency.
+- **Depends on:** 6.3.
+- **Files:** config, worker.
+- **Notes:** Read once from config and passed to each `Worker`. Jobs waiting for a slot are in the delayed set, so they do not count against concurrency.
+- **Acceptance:** `WORKER_CONCURRENCY=N` yields at most N active jobs.
+- **Tests:** slow transport; assert peak active count for two values of N.
+- **Done when:** test passes.
+
+### TASK 9.2 — Atomic hourly counter · NOT STARTED
+- **Purpose:** The window-count half of the script.
+- **Depends on:** 6.1.
+- **Files:** `backend/src/modules/rate-limit/acquire.lua`, `limiter.ts`, script loader.
+- **Notes:** Keys with hash tags; Redis `TIME`; configurable window.
+- **Acceptance:** Concurrent callers never exceed the limit in a window.
+- **Tests:** many concurrent calls from several connections; per-window counts.
+- **Done when:** tests pass.
+
+### TASK 9.3 — Minimum send delay · NOT STARTED
+- **Purpose:** The gap half of the script.
+- **Depends on:** 9.2.
+- **Files:** script, limiter.
+- **Notes:** `next` spaces new reservations; `last` enforces the gap against the real previous release. Both are read and written inside the script.
+- **Acceptance:** Released send times are at least `gap` apart.
+- **Tests:** concurrent acquisitions; assert pairwise spacing.
+- **Done when:** tests pass.
+
+### TASK 9.4 — Distributed slot reservation · NOT STARTED
+- **Purpose:** Wire the limiter into the worker.
+- **Depends on:** 9.3, 6.6.
+- **Files:** worker, limiter.
+- **Notes:** Idempotent reservation per email and attempt; stale-reservation handling; bounded inline wait.
+- **Acceptance (AT-6, AT-7):** Three worker processes: no duplicate sends, no window above the limit, spacing at least the gap.
+- **Tests:** AT-6 and AT-7 with child processes and the stream transport; idempotent and stale reservation tests.
+- **Done when:** AT-6 and AT-7 pass.
+
+### TASK 9.5 — Rescheduling when the limit is reached · NOT STARTED
+- **Purpose:** Defer, never drop.
+- **Depends on:** 9.4.
+- **Files:** worker, email repository (`deferredUntil`).
+- **Notes:** On a wait caused by a full window, write `deferredUntil`, log `EMAIL_RESCHEDULED`, and enqueue an index job. Status stays `SCHEDULED`.
+- **Acceptance (AT-5):** Limit 2, five emails: 2, 2, 1 across three windows; all five sent.
+- **Tests:** AT-5 with short windows.
+- **Done when:** AT-5 passes.
+
+### TASK 9.6 — Order preservation · NOT STARTED
+- **Purpose:** Verify and document ordering.
+- **Depends on:** 9.5.
+- **Files:** tests, `RATE_LIMITING.md`.
+- **Notes:** Measure, do not assume: record sequence order against send order and report the largest displacement seen.
+- **Acceptance:** With one worker at concurrency 1, send order equals sequence order across a rollover. With three workers, displacement is bounded by total concurrency.
+- **Tests:** both configurations; record measured displacement.
+- **Done when:** tests pass and the document states the measured bound.
+
+**STOP.**
+
+---
+
+## Phase 10 — Slack
+
+### TASK 10.1 — Slack OAuth · NOT STARTED
+- **Purpose:** Real connect flow.
+- **Depends on:** 4.6; Slack app credentials and an HTTPS redirect for live verification.
+- **Files:** `backend/src/modules/slack/{oauth.service,client}.ts`, routes, controller.
+- **Notes:** Single-use state in Redis bound to the user; confirm Slack's HTTPS redirect requirement in the official documentation.
+- **Acceptance:** Connect redirects to Slack; the callback rejects bad, expired, and reused state.
+- **Tests:** stubbed Slack: each state failure, user cancel, success; **live connect by hand**.
+- **Done when:** a real workspace has been connected and recorded.
+
+### TASK 10.2 — Secure credential storage · NOT STARTED
+- **Purpose:** No plaintext tokens.
+- **Depends on:** 10.1, 5.1.
+- **Files:** `backend/src/modules/slack/slack.repository.ts`.
+- **Notes:** Uses the crypto helper from 5.1 with the row ID as additional authenticated data. The webhook host check runs before encryption.
+- **Acceptance:** Database columns hold ciphertext; webhook host is validated; nothing secret is logged or returned.
+- **Tests:** read the raw row and assert it is not the plaintext; non-Slack webhook host rejected; log capture contains no secret.
+- **Done when:** tests pass.
+
+### TASK 10.3 — Connection state · NOT STARTED
+- **Purpose:** Let the UI show status.
+- **Depends on:** 10.2.
+- **Files:** controller, routes.
+- **Notes:** Derived from the row only; no call to Slack on a status read.
+- **Acceptance:** `GET /api/slack/status` returns the documented shape for connected, not connected, and revoked.
+- **Tests:** each state; another user's connection is invisible.
+- **Done when:** tests pass.
+
+### TASK 10.4 — Disconnect · NOT STARTED
+- **Purpose:** Remove access.
+- **Depends on:** 10.3.
+- **Files:** service, controller.
+- **Notes:** Revoke is best effort with a short timeout. The row is deleted in every case so the user is never stuck.
+- **Acceptance:** Revoke attempted, row deleted, idempotent; reconnect works.
+- **Tests:** disconnect twice; reconnect replaces the channel; revoke failure still deletes.
+- **Done when:** tests pass.
+
+### TASK 10.5 — Rate-limit notification · NOT STARTED
+- **Purpose:** The required alert.
+- **Depends on:** 10.2, 9.5.
+- **Files:** `backend/src/queues/notifications.ts`, `backend/src/workers/notifications.worker.ts`, `backend/src/modules/slack/alert.ts`, limiter (`limitReached`).
+- **Notes:** The email worker only enqueues; the notifications worker reads the connection from the database on every alert, so a new connection applies immediately.
+- **Acceptance (AT-8):** Connected: one webhook request with the documented content. Not connected: no request, emails continue. Slack failing: emails continue.
+- **Tests:** AT-8a and AT-8c against the stub; 429 retry; revoked webhook marks the connection; **AT-8b live by hand**, plus `POST /api/slack/test`.
+- **Done when:** a real alert has arrived in a real channel and is recorded.
+
+### TASK 10.6 — Notification de-duplication · NOT STARTED
+- **Purpose:** One alert per sender per window.
+- **Depends on:** 10.5.
+- **Files:** limiter script, notifications queue, `RateLimitEvent` repository.
+- **Notes:** Three layers: `SET NX` in the limiter script, deterministic job ID, unique `(senderId, windowStart)`.
+- **Acceptance:** Reaching the limit from three workers produces one request; the next window produces a new one.
+- **Tests:** multi-process test counting stub requests across two windows.
+- **Done when:** test passes.
+
+**STOP.**
+
+---
+
+## Phase 11 — Elasticsearch
+
+### TASK 11.1 — Index mapping · NOT STARTED
+- **Purpose:** A deliberate mapping.
+- **Depends on:** 1.7.
+- **Files:** `backend/src/modules/search/index-definition.ts`, `client.ts`.
+- **Notes:** `emails-v1` behind alias `emails`; strict dynamic; custom analyzers.
+- **Acceptance:** Index and alias are created idempotently; an unmapped field is rejected.
+- **Tests:** create twice; strictness; analyzer output for an address.
+- **Done when:** tests pass.
+
+### TASK 11.2 — Index service · NOT STARTED
+- **Purpose:** Bulk, versioned writes.
+- **Depends on:** 11.1.
+- **Files:** `backend/src/modules/search/indexer.ts`, `backend/src/queues/search-index.ts`, `backend/src/workers/search-index.worker.ts`.
+- **Notes:** Jobs carry IDs; the worker reads current rows. A version conflict counts as success.
+- **Acceptance:** Bulk upsert with external versions; an older version does not overwrite a newer one; partial failures fail the job.
+- **Tests:** versioning; partial-failure handling.
+- **Done when:** tests pass.
+
+### TASK 11.3 — Index on schedule · NOT STARTED
+- **Purpose:** Scheduled emails are searchable.
+- **Depends on:** 11.2, 6.2.
+- **Files:** schedule service.
+- **Notes:** One `index-campaign` job per schedule request; the worker pages 500 rows at a time by `(campaignId, sequence)`.
+- **Acceptance:** After scheduling 1,000 emails, all are in the index.
+- **Tests:** schedule, wait for the queue to drain, count documents.
+- **Done when:** test passes.
+
+### TASK 11.4 — Index on status change · NOT STARTED
+- **Purpose:** Search reflects sends and failures.
+- **Depends on:** 11.3, 7.4.
+- **Files:** email-send worker.
+- **Notes:** Enqueued after the status update commits, never inside the send path's critical section.
+- **Acceptance:** After a send, the document has `status: sent` and `sentAt`.
+- **Tests:** end-to-end through the worker.
+- **Done when:** test passes.
+
+### TASK 11.5 — Search API · NOT STARTED
+- **Purpose:** The search endpoint.
+- **Depends on:** 11.4.
+- **Files:** `backend/src/modules/search/query.ts`, controller, routes, schemas.
+- **Notes:** The query builder adds the `userId` filter itself. Input is passed as values, never concatenated into a query string.
+- **Acceptance (AT-9):** Search by recipient, subject, and status returns matches; the user filter cannot be bypassed.
+- **Tests:** AT-9; partial address match; date range; pagination cap; two-user isolation.
+- **Done when:** AT-9 passes.
+
+### TASK 11.6 — Error and recovery handling · NOT STARTED
+- **Purpose:** Search failure stays contained.
+- **Depends on:** 11.5.
+- **Files:** `backend/scripts/reindex.ts`, error mapping, `/ready`.
+- **Notes:** Index jobs get a longer retry schedule than email jobs. Reindex writes to a new index and swaps the alias.
+- **Acceptance:** With Elasticsearch stopped: scheduling and sending succeed, search returns `503`; after restart, index jobs catch up; `search:reindex` rebuilds from PostgreSQL.
+- **Tests:** stop the container in a test, assert behavior, start it, assert catch-up; reindex into an empty index.
+- **Done when:** tests pass.
+
+**STOP.**
+
+---
+
+## Phase 12 — Bull Board
+
+### TASK 12.1 — Bull Board · NOT STARTED
+- **Purpose:** Live queue visibility.
+- **Depends on:** 6.1.
+- **Files:** `backend/src/http/routes/admin.ts`.
+- **Notes:** `@bull-board/express` with the BullMQ adapter. Helmet's content security policy is relaxed for this route only.
+- **Acceptance:** `/admin/queues` shows all three queues with waiting, delayed, active, completed, and failed.
+- **Tests:** authenticated request returns `200` and the queue names from the board's API.
+- **Done when:** viewed in a browser with live jobs.
+
+### TASK 12.2 — Protection · NOT STARTED
+- **Purpose:** No open admin panel.
+- **Depends on:** 12.1.
+- **Files:** `backend/src/http/middleware/basic-auth.ts`.
+- **Notes:** Constant-time comparison; not mounted in production without credentials; read-only in production.
+- **Acceptance (AT-10):** `401` with a `WWW-Authenticate` header without credentials; `200` with them.
+- **Tests:** no credentials, wrong credentials, right credentials, production without credentials.
+- **Done when:** AT-10 passes.
+
+### TASK 12.3 — Queue metrics · NOT STARTED
+- **Purpose:** Counts for health and the demo.
+- **Depends on:** 12.1.
+- **Files:** `/ready` handler.
+- **Notes:** Uses `queue.getJobCounts()`; no extra storage.
+- **Acceptance:** `/ready` reports job counts per queue.
+- **Tests:** counts change after adding a job.
+- **Done when:** test passes.
+
+**STOP.**
+
+---
+
+## Phase 13 — Frontend foundation
+
+### TASK 13.1 — React application · NOT STARTED
+- **Purpose:** The SPA skeleton.
+- **Depends on:** 1.3.
+- **Files:** `frontend/` (Vite, React, TypeScript), `vite.config.ts` with the proxy.
+- **Notes:** Vite with the React and TypeScript template. Development proxy for `/api` and `/auth` to port 4000.
+- **Acceptance:** `npm run dev` serves a page; `npm run build` succeeds.
+- **Tests:** build; one smoke test with Vitest and Testing Library.
+- **Done when:** both pass.
+
+### TASK 13.2 — Tailwind · NOT STARTED
+- **Purpose:** Styling system.
+- **Depends on:** 13.1.
+- **Files:** Tailwind entry, config.
+- **Notes:** Tailwind through its Vite plugin. A `cn` helper for conditional classes.
+- **Acceptance:** A utility class renders.
+- **Tests:** build.
+- **Done when:** verified in the browser.
+
+### TASK 13.3 — Design tokens · NOT STARTED
+- **Purpose:** The Figma's colors, type, radii, and spacing as tokens.
+- **Depends on:** 13.2; Figma (duplicated file for exact values, or measured from the browser).
+- **Files:** `frontend/src/styles/tokens.css`, token notes in the frontend README section.
+- **Notes:** Every token traced to a Figma element. No colors outside the token set.
+- **Acceptance:** Tokens cover green primary, tints, greys, the orange time pill, text sizes and weights, radii, shadows.
+- **Tests:** visual comparison of a token sheet against the Figma.
+- **Done when:** the comparison is recorded.
+
+### TASK 13.4 — Routing · NOT STARTED
+- **Purpose:** Pages and guards.
+- **Depends on:** 13.1.
+- **Files:** `frontend/src/app/router.tsx`, route guard, placeholder pages.
+- **Notes:** React Router with a layout route for the shell and lazy loading for the compose route.
+- **Acceptance:** Routes from `ARCHITECTURE.md` section 8 resolve; unknown routes show a not-found page.
+- **Tests:** router tests for redirect and not-found.
+- **Done when:** tests pass.
+
+### TASK 13.5 — API client · NOT STARTED
+- **Purpose:** One typed way to call the backend.
+- **Depends on:** 13.1.
+- **Files:** `frontend/src/services/api.ts`, `frontend/src/types/api.ts`, QueryClient provider.
+- **Notes:** Fetch wrapper that unwraps the envelope, throws a typed `ApiError`, sends credentials, and signals `401` globally.
+- **Acceptance:** Success and error envelopes are handled.
+- **Tests:** unit tests with mocked fetch for success, error, network failure, `401`.
+- **Done when:** tests pass.
+
+### TASK 13.6 — Authentication state · NOT STARTED
+- **Purpose:** Know the user everywhere.
+- **Depends on:** 13.4, 13.5.
+- **Files:** `frontend/src/hooks/useAuth.ts`, guard.
+- **Notes:** A single `useAuth` query on `/api/auth/me`. A global `401` handler clears the query cache and redirects.
+- **Acceptance:** Signed-out users are redirected to `/login`; signed-in users away from it.
+- **Tests:** guard tests for both states and the loading state.
+- **Done when:** tests pass.
+
+**STOP.**
+
+---
+
+## Phase 14 — Auth UI
+
+### TASK 14.1 — Login page · NOT STARTED
+- **Purpose:** The Figma login screen.
+- **Depends on:** 13.6, 13.3; answer to OQ-1.
+- **Files:** `LoginPage.tsx`, `GoogleButton.tsx`.
+- **Notes:** The Google button is a plain link to `/auth/google`: a full navigation, not a fetch. Email and password fields per the answer to OQ-1.
+- **Acceptance:** Matches the Figma card; the button starts the real flow; `?error=` shows a message.
+- **Tests:** render test; error message test; side-by-side screenshot with the Figma.
+- **Done when:** a real login from this page reaches the dashboard.
+
+### TASK 14.2 — Application shell · NOT STARTED
+- **Purpose:** The sidebar-and-content layout.
+- **Depends on:** 14.1.
+- **Files:** `AppShell.tsx`, `Sidebar.tsx`.
+- **Notes:** Counts come from `GET /api/emails/counts`. Navigation uses real links so the active state follows the URL.
+- **Acceptance:** Matches the Figma shell: wordmark, user card, Compose, CORE section with counts and active state.
+- **Tests:** render test; active-link test; screenshot comparison.
+- **Done when:** comparison recorded.
+
+### TASK 14.3 — Top bar · NOT STARTED
+- **Purpose:** Search field, filter, refresh.
+- **Depends on:** 14.2.
+- **Files:** `TopBar.tsx`.
+- **Notes:** Layout only here; behavior in Phase 17.
+- **Acceptance:** Matches the Figma.
+- **Tests:** render test.
+- **Done when:** comparison recorded.
+
+### TASK 14.4 — User card · NOT STARTED
+- **Purpose:** Name, email, avatar.
+- **Depends on:** 14.2.
+- **Files:** `UserCard.tsx`.
+- **Notes:** Avatar image uses `referrerPolicy="no-referrer"`, which Google's avatar host needs. Long values truncate with a title attribute.
+- **Acceptance:** Shows the signed-in user's data; avatar falls back to initials if the image fails.
+- **Tests:** render with and without an avatar; long name truncation.
+- **Done when:** tests pass.
+
+### TASK 14.5 — Logout · NOT STARTED
+- **Purpose:** Sign out from the UI.
+- **Depends on:** 14.4.
+- **Files:** user card dropdown.
+- **Notes:** Radix dropdown menu on the user card's chevron. Clear the TanStack Query cache on logout.
+- **Acceptance:** Logout calls the API, clears cached data, and returns to `/login`; the back button does not reveal data.
+- **Tests:** interaction test; keyboard operation of the menu.
+- **Done when:** verified in the browser.
+
+**STOP.**
+
+---
+
+## Phase 15 — Dashboard UI
+
+### TASK 15.1 — List layout · NOT STARTED
+- **Purpose:** Shared list component for both views.
+- **Depends on:** 14.3.
+- **Files:** `EmailList.tsx`, `EmailRow.tsx`, `StatusPill.tsx`, `TimePill.tsx`, `lib/date.ts`.
+- **Notes:** Semantic table markup styled as the Figma rows.
+- **Acceptance:** Row matches the Figma: recipient, pill, subject, preview.
+- **Tests:** render tests; date formatting unit tests.
+- **Done when:** comparison recorded.
+
+### TASK 15.2 — Scheduled view · NOT STARTED
+- **Purpose:** FR-24.
+- **Depends on:** 15.1, backend 5.3.
+- **Files:** `ScheduledPage.tsx`, `hooks/useEmails.ts`, `services/emails.ts`.
+- **Notes:** `keepPreviousData` between pages. Refetch on focus, on the refresh icon, and on a short interval while visible.
+- **Acceptance:** Shows email, subject, scheduled time, status; deferred emails show their new time; paginates on the server; sidebar count is live.
+- **Tests:** with mocked API: rows, pagination, deferred display.
+- **Done when:** verified against the running backend.
+
+### TASK 15.3 — Sent view · NOT STARTED
+- **Purpose:** FR-25.
+- **Depends on:** 15.1.
+- **Files:** `SentPage.tsx`.
+- **Notes:** Shares `EmailList` with the Scheduled view; differs only in the query hook and the pill.
+- **Acceptance:** Shows email, subject, sent time, status; failed rows are distinct and show the reason on hover or in detail.
+- **Tests:** sent and failed rows; status filter.
+- **Done when:** verified against the running backend.
+
+### TASK 15.4 — Loading states · NOT STARTED
+- **Purpose:** No layout jump.
+- **Depends on:** 15.2, 15.3.
+- **Files:** `Skeleton.tsx`, lists.
+- **Notes:** Skeleton rows match the real row height so nothing shifts when data arrives.
+- **Acceptance:** Skeleton rows in the row geometry while loading; a subtle indicator on background refresh.
+- **Tests:** render in the loading state.
+- **Done when:** verified with a throttled network.
+
+### TASK 15.5 — Empty states · NOT STARTED
+- **Purpose:** Guide a new user.
+- **Depends on:** 15.2, 15.3.
+- **Files:** `EmptyState.tsx`.
+- **Notes:** One `EmptyState` component with icon, title, text, and an optional action.
+- **Acceptance:** Scheduled empty state offers Compose; Sent empty state explains.
+- **Tests:** render with empty data.
+- **Done when:** verified in the browser.
+
+### TASK 15.6 — Error states and email detail · NOT STARTED
+- **Purpose:** Recoverable failures; FR-26.
+- **Depends on:** 15.2, 15.3.
+- **Files:** `ErrorState.tsx`, error boundary, `EmailDetailPage.tsx`.
+- **Notes:** The body is rendered from the server's sanitized HTML inside a sandboxed container. Archive, star, and delete icons per the answers to OQ-2 and OQ-3.
+- **Acceptance:** A failed list request shows a message and Retry; a render error is caught by the boundary; the detail page matches the Figma and links to the Ethereal preview.
+- **Tests:** failed request, retry, boundary, detail render, not-found detail.
+- **Done when:** verified by stopping the API.
+
+**STOP.**
+
+---
+
+## Phase 16 — Compose UI
+
+### TASK 16.1 — Compose page · NOT STARTED
+- **Purpose:** The Figma compose frame.
+- **Depends on:** 14.2.
+- **Files:** `ComposePage.tsx`, form schema.
+- **Notes:** React Hook Form with a Zod schema that mirrors the backend's rules. Leaving with unsaved changes asks for confirmation.
+- **Acceptance:** Layout matches the Figma: header with back arrow and actions; From, To, Subject, delay, hourly limit, editor.
+- **Tests:** render test; screenshot comparison.
+- **Done when:** comparison recorded.
+
+### TASK 16.2 — Subject, body, and sender inputs · NOT STARTED
+- **Purpose:** Content entry.
+- **Depends on:** 16.1, backend 5.1.
+- **Files:** `RichTextEditor.tsx`, `SenderSelect.tsx`, UI inputs.
+- **Notes:** Tiptap with the toolbar from the Figma; From dropdown with "Add sender".
+- **Acceptance:** Formatting works by toolbar and by keyboard; sender list loads; labels are associated.
+- **Tests:** validation messages; editor produces HTML; sender selection.
+- **Done when:** verified in the browser.
+
+### TASK 16.3 — CSV upload · NOT STARTED
+- **Purpose:** FR-10.
+- **Depends on:** 16.1, backend 5.5.
+- **Files:** `UploadList.tsx`, `RecipientInput.tsx`, `services/recipients.ts`.
+- **Notes:** The file goes to the server for parsing; the browser only checks extension and size first. Chips collapse to "+N" past a few entries.
+- **Acceptance:** "Upload List" sends the file to the parse endpoint; recipients appear as chips with "+N"; manual entry adds chips; client checks type and size before upload.
+- **Tests:** upload success, server error, oversized file, manual add and remove.
+- **Done when:** verified with real files.
+
+### TASK 16.4 — Validation preview · NOT STARTED
+- **Purpose:** FR-11.
+- **Depends on:** 16.3.
+- **Files:** `RecipientSummary.tsx`.
+- **Notes:** Counts are the server's. Removing a chip updates the valid count locally; the server re-validates on submit regardless.
+- **Acceptance:** Shows valid, invalid, and duplicate counts from the server and a way to see the invalid rows with reasons.
+- **Tests:** counts rendered; invalid list; truncated-list note.
+- **Done when:** verified with a file containing all three kinds.
+
+### TASK 16.5 — Scheduling controls · NOT STARTED
+- **Purpose:** Start time, delay, hourly limit.
+- **Depends on:** 16.1.
+- **Files:** `SendLaterPopover.tsx`, numeric inputs.
+- **Notes:** Popover per the Figma with presets and a date-time field; inputs validated against the selected sender's bounds; times shown in the local zone with the zone named.
+- **Acceptance:** Choosing a time switches the button to "Send Later"; out-of-range values show the bound.
+- **Tests:** presets compute the right time; bounds validation; keyboard operation and focus return.
+- **Done when:** verified in the browser.
+
+### TASK 16.6 — Submission flow · NOT STARTED
+- **Purpose:** FR-12, FR-13.
+- **Depends on:** 16.2 to 16.5, backend 6.2.
+- **Files:** `ScheduleSummaryDialog.tsx`, `hooks/useScheduleEmails.ts`.
+- **Notes:** One `Idempotency-Key` per compose session, kept across retries; button disabled while pending; server validation errors mapped to fields.
+- **Acceptance:** Summary shows count, start, delay, limit; confirm schedules once; success toast and navigation to Scheduled; a double click creates one campaign.
+- **Tests:** summary content; pending state; error mapping; one request on double click.
+- **Done when:** a real campaign is scheduled from the UI and appears in the Scheduled view.
+
+**STOP.**
+
+---
+
+## Phase 17 — Search UI
+
+### TASK 17.1 — Search input · NOT STARTED
+- **Purpose:** The Figma search field, working.
+- **Depends on:** 14.3.
+- **Files:** `TopBar.tsx`, `hooks/useSearchParamsState.ts`.
+- **Notes:** The URL is the state: `?q=` drives the query, so results are shareable and survive reload.
+- **Acceptance:** Typing updates `?q=` after a debounce; the query survives reload; clear button.
+- **Tests:** debounce; URL sync.
+- **Done when:** tests pass.
+
+### TASK 17.2 — Search API integration · NOT STARTED
+- **Purpose:** Results from Elasticsearch.
+- **Depends on:** 17.1, backend 11.5.
+- **Files:** `services/search.ts`, `hooks/useEmailSearch.ts`, list pages.
+- **Notes:** Highlights arrive as marked fragments and are rendered as text nodes with emphasis, never as raw HTML.
+- **Acceptance:** With a query, the list shows search results with highlighted matches, scoped to the current view's statuses.
+- **Tests:** results render; highlight rendering is safe (no raw HTML injection).
+- **Done when:** verified against the running backend.
+
+### TASK 17.3 — Filters · NOT STARTED
+- **Purpose:** The Figma filter icon.
+- **Depends on:** 17.2.
+- **Files:** `FilterPopover.tsx`.
+- **Notes:** Radix popover from the filter icon. Filters also live in the URL.
+- **Acceptance:** Filter by status, sender, and date range; active filters are visible and clearable.
+- **Tests:** each filter changes the request; clear all.
+- **Done when:** verified in the browser.
+
+### TASK 17.4 — Empty and failure states · NOT STARTED
+- **Purpose:** Honest search feedback.
+- **Depends on:** 17.2.
+- **Files:** list pages.
+- **Notes:** Distinguish 'no matches' from 'search unavailable'; only the second is an error.
+- **Acceptance:** No results shows the query and a clear action; `503` shows "Search is temporarily unavailable" and offers to clear the query, while the unfiltered list still works.
+- **Tests:** both states.
+- **Done when:** verified by stopping Elasticsearch.
+
+**STOP.**
+
+---
+
+## Phase 18 — Slack UI
+
+### TASK 18.1 — Connect Slack button · NOT STARTED
+- **Purpose:** Start the flow.
+- **Depends on:** 14.2, backend 10.1.
+- **Files:** `SlackSection.tsx`, `services/slack.ts`, `hooks/useSlack.ts`.
+- **Notes:** Not in the Figma. Built from the same row, label, and pill styles as the CORE section so it reads as part of the design.
+- **Acceptance:** An INTEGRATIONS sidebar section in the Figma's idiom; the button navigates to the connect endpoint.
+- **Tests:** render in the not-connected state.
+- **Done when:** the button reaches Slack's consent screen.
+
+### TASK 18.2 — OAuth result · NOT STARTED
+- **Purpose:** Feedback after returning from Slack.
+- **Depends on:** 18.1.
+- **Files:** app shell (query handling).
+- **Notes:** Read the parameter once on mount, show the toast, then replace the URL without it.
+- **Acceptance:** `?slack=connected` shows a success toast; `?slack=error` shows the reason; the parameter is removed from the URL.
+- **Tests:** both parameters.
+- **Done when:** verified with a real connect and a cancelled one.
+
+### TASK 18.3 — Connected state · NOT STARTED
+- **Purpose:** Show where alerts go.
+- **Depends on:** 18.2, backend 10.3.
+- **Files:** `SlackSection.tsx`.
+- **Notes:** Status from `GET /api/slack/status`. The test button calls `POST /api/slack/test`.
+- **Acceptance:** Shows workspace and channel, last alert time, and a "Send test message" action; a revoked connection shows "Reconnect".
+- **Tests:** connected, revoked, and test-message success and failure.
+- **Done when:** a test message arrives in Slack from the UI.
+
+### TASK 18.4 — Disconnect · NOT STARTED
+- **Purpose:** Remove the connection from the UI.
+- **Depends on:** 18.3, backend 10.4.
+- **Files:** `SlackSection.tsx`.
+- **Notes:** Radix dialog for confirmation. Invalidate the status query on success.
+- **Acceptance:** Confirmation, then the section returns to the not-connected state.
+- **Tests:** confirm and cancel paths.
+- **Done when:** verified in the browser.
+
+**STOP.**
+
+---
+
+## Phase 19 — UX polish
+
+### TASK 19.1 — Figma fidelity pass · NOT STARTED
+- **Purpose:** Close visual gaps.
+- **Depends on:** Phases 14 to 18.
+- **Files:** components and tokens as needed.
+- **Notes:** Frame-by-frame comparison at 1440 px: spacing, type, pills, borders, radii, hover states. No redesign.
+- **Acceptance:** A written list of differences per frame, each fixed or justified.
+- **Tests:** side-by-side screenshots for all frames.
+- **Done when:** the list is closed.
+
+### TASK 19.2 — Accessibility pass · NOT STARTED
+- **Purpose:** Usable by keyboard and screen reader.
+- **Depends on:** 19.1.
+- **Files:** components as needed.
+- **Notes:** Radix primitives already handle focus trapping and roles; this pass checks our own components and the color tokens.
+- **Acceptance:** Every control reachable and operable by keyboard; visible focus; labels and roles correct; text contrast at least 4.5:1; dialogs trap and return focus.
+- **Tests:** automated axe checks in component tests; a manual keyboard walkthrough of each flow.
+- **Done when:** axe reports no serious or critical issues.
+
+### TASK 19.3 — Responsive and state consistency · NOT STARTED
+- **Purpose:** Nothing breaks off the design width.
+- **Depends on:** 19.1.
+- **Files:** layout components.
+- **Notes:** The Figma defines only 1440 px. Narrower layouts follow from its structure; nothing new is designed.
+- **Acceptance:** Usable from 1024 px up; no horizontal scroll at 768 px (sidebar collapses); long subjects and addresses truncate; loading, empty, and error states consistent across views.
+- **Tests:** screenshots at 768, 1024, 1440.
+- **Done when:** screenshots recorded.
+
+**STOP.**
+
+---
+
+## Phase 20 — Testing
+
+### TASK 20.1 — Backend unit test audit · NOT STARTED
+- **Purpose:** Fill unit gaps.
+- **Depends on:** Phases 5 to 11.
+- **Files:** `backend/test/unit/*`.
+- **Notes:** Most of these tests were written with their features. This task reads the coverage report and fills what is thin.
+- **Acceptance:** Address validation, parser, planner, limit resolver, error classifier, crypto, status transitions, and query builder are covered; coverage report generated.
+- **Tests:** `npm run test:unit -- --coverage`.
+- **Done when:** gaps found are closed and coverage is recorded.
+
+### TASK 20.2 — Queue integration tests · NOT STARTED
+- **Purpose:** One suite for API → database → queue → worker.
+- **Depends on:** Phase 8.
+- **Files:** `backend/test/integration/queue.*`.
+- **Notes:** Runs against the Compose services using the test database, a separate Redis database number, and a test index prefix.
+- **Acceptance:** AT-1 and AT-2 in the acceptance suite.
+- **Tests:** `npm run test:integration`.
+- **Done when:** suite passes three times in a row.
+
+### TASK 20.3 — Rate-limit tests · NOT STARTED
+- **Purpose:** The limiter's guarantees as a suite.
+- **Depends on:** Phase 9.
+- **Files:** `backend/test/acceptance/rate-limit.*`.
+- **Notes:** Short windows (2 to 3 seconds) through `RATE_LIMIT_WINDOW_MS` keep the suite fast.
+- **Acceptance:** AT-5, AT-6, AT-7 plus the test plan in `RATE_LIMITING.md` section 12.
+- **Tests:** `npm run test:acceptance`.
+- **Done when:** suite passes three times in a row.
+
+### TASK 20.4 — Restart persistence test · NOT STARTED
+- **Purpose:** AT-3 hardened.
+- **Depends on:** 8.3.
+- **Files:** `backend/test/acceptance/restart.*`.
+- **Notes:** Child processes are started from the compiled output so the test exercises the real entry points.
+- **Acceptance:** AT-3 passes reliably; includes a Redis container restart variant if practical.
+- **Tests:** run five times.
+- **Done when:** five consecutive passes.
+
+### TASK 20.5 — Idempotency test · NOT STARTED
+- **Purpose:** AT-4 hardened.
+- **Depends on:** 8.1.
+- **Files:** `backend/test/acceptance/idempotency.*`.
+- **Notes:** Fires identical requests in parallel to hit the unique-constraint race, not only the sequential replay.
+- **Acceptance:** AT-4 including concurrent requests and concurrent workers.
+- **Tests:** run five times.
+- **Done when:** five consecutive passes.
+
+### TASK 20.6 — Elasticsearch tests · NOT STARTED
+- **Purpose:** AT-9 and the outage case.
+- **Depends on:** Phase 11.
+- **Files:** `backend/test/integration/search.*`.
+- **Notes:** The outage test stops and starts the container, so it is tagged and can be skipped where Docker control is unavailable.
+- **Acceptance:** The list in `ELASTICSEARCH.md` section 9.
+- **Tests:** `npm run test:integration`.
+- **Done when:** suite passes.
+
+### TASK 20.7 — Slack tests · NOT STARTED
+- **Purpose:** AT-8 automated parts.
+- **Depends on:** Phase 10.
+- **Files:** `backend/test/integration/slack.*`, `backend/test/helpers/slack-stub.ts`.
+- **Notes:** The stub records every request, so tests assert on exact payloads and counts.
+- **Acceptance:** The list in `SLACK.md` section 10.
+- **Tests:** `npm run test:integration`.
+- **Done when:** suite passes; the live log in `QA_CHECKLIST.md` is filled in.
+
+### TASK 20.8 — Frontend tests · NOT STARTED
+- **Purpose:** Component and hook coverage.
+- **Depends on:** Phases 13 to 19.
+- **Files:** `frontend/src/**/*.test.tsx`.
+- **Notes:** Mock Service Worker for the API so tests exercise the real fetch client.
+- **Acceptance:** Every page has loading, empty, error, and populated tests; forms have validation tests.
+- **Tests:** `npm run test -w frontend`.
+- **Done when:** suite passes.
+
+### TASK 20.9 — End-to-end tests · NOT STARTED
+- **Purpose:** The whole journey in a browser.
+- **Depends on:** 20.8.
+- **Files:** `e2e/` (Playwright), CI-style script.
+- **Notes:** Test login route; stream transport; short window.
+- **Acceptance:** Login → dashboard → compose → upload → schedule → Scheduled view → worker processes → Sent view → search.
+- **Tests:** `npm run test:e2e`.
+- **Done when:** passes three times in a row.
+
+**STOP.**
+
+---
+
+## Phase 21 — Load and reliability validation
+
+Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`.
+
+### TASK 21.1 — 1,000+ scheduled emails · NOT STARTED
+- **Purpose:** Behavior under load.
+- **Depends on:** Phase 20.
+- **Files:** `backend/scripts/load-demo.ts`.
+- **Notes:** Stream transport, so the run measures the scheduler and limiter, not Ethereal. Reports are generated from the database and the transport's send log.
+- **Acceptance:** Schedule request time, rows, and jobs recorded; all emails reach `SENT`; no duplicates; per-window counts within the limit; spacing at least the gap.
+- **Tests:** the script with 1,000 and 5,000 recipients.
+- **Done when:** numbers recorded.
+
+### TASK 21.2 — Multiple workers · NOT STARTED
+- **Purpose:** Scale-out correctness.
+- **Depends on:** 21.1.
+- **Files:** `docs/VALIDATION_RESULTS.md`; `backend/scripts/load-demo.ts` (worker-count option).
+- **Notes:** Worker processes are started by the script; each logs its own ID so sends can be attributed.
+- **Acceptance:** Same assertions with 1, 3, and 5 worker processes.
+- **Tests:** the script per configuration.
+- **Done when:** numbers recorded.
+
+### TASK 21.3 — Hourly rate limiting · NOT STARTED
+- **Purpose:** Rollover across several windows.
+- **Depends on:** 21.1.
+- **Files:** `docs/VALIDATION_RESULTS.md`.
+- **Notes:** Window length shortened for the run and stated in the results.
+- **Acceptance:** 1,000 emails at 200 per window use five windows; order displacement measured.
+- **Tests:** short-window run; one real one-hour-window observation if time allows.
+- **Done when:** numbers recorded.
+
+### TASK 21.4 — Server restart · NOT STARTED
+- **Purpose:** Restart under load.
+- **Depends on:** 21.1.
+- **Files:** `docs/VALIDATION_RESULTS.md`; `backend/scripts/load-demo.ts` (kill option).
+- **Notes:** `SIGKILL`, not `SIGTERM`, so the test covers a crash and not a graceful stop.
+- **Acceptance:** Killing all workers mid-run and restarting loses nothing and duplicates nothing; any `AMBIGUOUS` rows are counted and explained.
+- **Tests:** scripted kill at a random point, three runs.
+- **Done when:** results recorded.
+
+### TASK 21.5 — Redis restart · NOT STARTED
+- **Purpose:** Queue durability.
+- **Depends on:** 21.1.
+- **Files:** `docs/VALIDATION_RESULTS.md`.
+- **Notes:** AOF with `everysec` can lose up to one second of writes on a hard kill; a container restart is a clean shutdown and should lose none. Both are stated.
+- **Acceptance:** Restarting the Redis container mid-run: workers reconnect, delayed jobs persist, the run completes. Any jobs lost to the one-second fsync window are counted, and `queue:reconcile` restores them.
+- **Tests:** scripted container restart.
+- **Done when:** results recorded.
+
+### TASK 21.6 — Elasticsearch unavailable · NOT STARTED
+- **Purpose:** Isolation under load.
+- **Depends on:** 21.1.
+- **Files:** `docs/VALIDATION_RESULTS.md`.
+- **Notes:** `docker compose stop elasticsearch` for the duration of the send phase.
+- **Acceptance:** With Elasticsearch stopped for the run, all emails send; after restart the index catches up to 1,000 documents.
+- **Tests:** scripted stop and start.
+- **Done when:** results recorded.
+
+### TASK 21.7 — Slack unavailable · NOT STARTED
+- **Purpose:** Isolation under load.
+- **Depends on:** 21.1.
+- **Files:** `docs/VALIDATION_RESULTS.md`.
+- **Notes:** The stub returns 500 for one run and a revoked-webhook response for another.
+- **Acceptance:** With the Slack stub returning errors, all emails send; alert jobs end as failed and recorded; no email job is affected.
+- **Tests:** scripted run.
+- **Done when:** results recorded.
+
+**STOP.**
+
+---
+
+## Phase 22 — Security review
+
+### TASK 22.1 — Security audit · NOT STARTED
+- **Purpose:** Find what was missed.
+- **Depends on:** Phase 21.
+- **Files:** `docs/SECURITY_REVIEW.md`; fixes only as separately approved tasks.
+- **Notes:** Authentication, authorization on every endpoint, OAuth, secrets (including git history), CORS, headers, validation, uploads, SQL injection, XSS, CSRF, SSRF, `npm audit`, logging, admin exposure.
+- **Acceptance:** A findings table with severity and a recommendation for each.
+- **Tests:** `npm audit`; secret scan over history; two-user sweep of all endpoints.
+- **Done when:** the report is delivered. Fixes wait for approval.
+
+**STOP.**
+
+---
+
+## Phase 23 — Performance review
+
+### TASK 23.1 — Performance audit · NOT STARTED
+- **Purpose:** Fix meaningful problems, ignore the rest.
+- **Depends on:** Phase 22.
+- **Files:** `docs/PERFORMANCE_REVIEW.md`; fixes as approved.
+- **Notes:** `EXPLAIN ANALYZE` on list, count, and deferred-count queries with 100,000 rows; payload sizes; pagination; bundle size and route splitting; render counts on the lists; Redis commands per send; Elasticsearch query profile.
+- **Acceptance:** Measurements with a recommendation for each finding.
+- **Tests:** the measurements themselves.
+- **Done when:** the report is delivered.
+
+**STOP.**
+
+---
+
+## Phase 24 — Final review and submission
+
+### TASK 24.1 — Independent engineering review · NOT STARTED
+- **Purpose:** "Would I shortlist this candidate?"
+- **Depends on:** Phase 23.
+- **Files:** `docs/FINAL_REVIEW.md`.
+- **Notes:** Review as a senior engineer who did not write it: architecture, database, queue, limiter, idempotency, restart safety, auth, Slack, search, frontend, UX, tests, security, documentation, git history, organization, performance.
+- **Acceptance:** Weaknesses listed with severity. Nothing is fixed in this task.
+- **Tests:** none.
+- **Done when:** the review is delivered.
+
+### TASK 24.2 — README · NOT STARTED
+- **Purpose:** The document reviewers read first.
+- **Depends on:** 24.1.
+- **Files:** `README.md`.
+- **Notes:** Overview, architecture diagram, setup, environment variables, Google, Slack, Ethereal, Docker, running the API, worker, and frontend, tests, Bull Board, architecture explanation, features mapped to the brief, assumptions and trade-offs.
+- **Acceptance:** A fresh clone reaches a running system by following it and nothing else.
+- **Tests:** follow the README in a fresh clone.
+- **Done when:** the fresh-clone run succeeds.
+
+### TASK 24.3 — Demo preparation · NOT STARTED
+- **Purpose:** A five-minute video.
+- **Depends on:** 24.2.
+- **Files:** `docs/DEMO_SCRIPT.md`, sample CSV files.
+- **Notes:** Includes `leads-small.csv` and `leads-1000.csv` under `samples/`, with only reserved example domains.
+- **Acceptance:** A timed dry run fits in five minutes.
+- **Tests:** the dry run.
+- **Done when:** the script is final. Recording is the user's step.
+
+### TASK 24.4 — Submission checklist · NOT STARTED
+- **Purpose:** Nothing forgotten.
+- **Depends on:** 24.3.
+- **Files:** `docs/QA_CHECKLIST.md`.
+- **Notes:** The checklist is the gate: anything unticked is reported as a gap, not hidden.
+- **Acceptance:** Every box ticked with evidence or marked as an explicit, explained gap.
+- **Tests:** the full suite once more; secret scan.
+- **Done when:** the checklist is complete. Pushing to GitHub and granting access are the user's steps.
+
+**STOP.**
+
+---
+
+## Stretch (only if approved)
+
+| ID | Title | Note |
+| --- | --- | --- |
+| S-1 | Cancel a scheduled email | Uses the existing `CANCELLED` status and removes the job. Maps to the Figma's delete icon. |
+| S-2 | Attachments | In the Figma, not in the brief. Needs storage and size limits. |
+| S-3 | Star | In the Figma, not in the brief. |
