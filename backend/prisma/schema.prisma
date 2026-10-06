@@ -1,6 +1,14 @@
 // Data model for the email scheduler. The design and the reasoning behind each
 // constraint and index are in docs/DATABASE.md.
 //
+// Conventions
+//   - Model and field names are camelCase for TypeScript; tables and columns are
+//     snake_case in PostgreSQL (@@map / @map).
+//   - Primary keys are UUID v7: time-ordered, so inserts append to the index.
+//   - Every timestamp is timestamptz with millisecond precision, matching JS Date.
+//   - CHECK constraints cannot be expressed here. They are raw SQL in the
+//     migrations and are listed in docs/DATABASE.md.
+//
 // The connection URL is not here: Prisma 7 reads it from prisma.config.ts.
 
 generator client {
@@ -10,4 +18,282 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum OAuthProvider {
+  GOOGLE
+
+  @@map("oauth_provider")
+}
+
+/// Lifecycle of one email. SENT, FAILED, and CANCELLED are terminal.
+enum EmailStatus {
+  SCHEDULED
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+
+  @@map("email_status")
+}
+
+enum SlackConnectionStatus {
+  ACTIVE
+  REVOKED
+  ERROR
+
+  @@map("slack_connection_status")
+}
+
+enum SlackAlertStatus {
+  PENDING
+  SENT
+  SKIPPED_NOT_CONNECTED
+  FAILED
+
+  @@map("slack_alert_status")
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Stored lowercase.
+  email       String   @unique
+  name        String
+  avatarUrl   String?  @map("avatar_url")
+  lastLoginAt DateTime @default(now()) @map("last_login_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  oauthAccounts   OAuthAccount[]
+  senders         Sender[]
+  campaigns       EmailCampaign[]
+  emails          Email[]
+  slackConnection SlackConnection?
+  rateLimitEvents RateLimitEvent[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+/// A login identity at an external provider. No provider tokens are stored:
+/// login only needs to know who the user is.
+model OAuthAccount {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  provider          OAuthProvider
+  /// The provider's stable subject identifier (Google `sub`).
+  providerAccountId String        @map("provider_account_id")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+// ---------------------------------------------------------------------------
+// Sending
+// ---------------------------------------------------------------------------
+
+/// A mailbox that email is sent from. Rate limits are enforced per sender.
+model Sender {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  /// Stored lowercase.
+  email             String
+  displayName       String   @map("display_name")
+  smtpHost          String   @map("smtp_host")
+  smtpPort          Int      @map("smtp_port")
+  smtpSecure        Boolean  @default(false) @map("smtp_secure")
+  smtpUser          String   @map("smtp_user")
+  /// AES-256-GCM ciphertext. Never returned by the API.
+  smtpPassEncrypted String   @map("smtp_pass_encrypted")
+  /// Null means "use MAX_EMAILS_PER_HOUR_PER_SENDER".
+  hourlyLimit       Int?     @map("hourly_limit")
+  /// Null means "use MIN_SEND_DELAY_MS".
+  minDelayMs        Int?     @map("min_delay_ms")
+  isDefault         Boolean  @default(false) @map("is_default")
+  /// Senders are deactivated, not deleted, while emails reference them.
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns       EmailCampaign[]
+  emails          Email[]
+  rateLimitEvents RateLimitEvent[]
+
+  @@unique([userId, email])
+  @@map("senders")
+}
+
+/// One schedule request. Holds the content shared by all of its emails.
+model EmailCampaign {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  senderId        String   @map("sender_id") @db.Uuid
+  subject         String
+  /// Sanitized on write.
+  bodyHtml        String   @map("body_html")
+  /// Plain-text rendering, used for previews, search, and the text MIME part.
+  bodyText        String   @map("body_text")
+  startAt         DateTime @map("start_at") @db.Timestamptz(3)
+  delayMs         Int      @map("delay_ms")
+  hourlyLimit     Int      @map("hourly_limit")
+  totalRecipients Int      @map("total_recipients")
+  idempotencyKey  String   @map("idempotency_key")
+  /// SHA-256 of the canonical request, to detect a key reused with a different payload.
+  requestHash     String   @map("request_hash")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // NoAction (checked at end of statement) rather than Restrict (checked immediately):
+  // deleting a sender that still has campaigns fails either way, but deleting a user
+  // can cascade through both tables in one statement.
+  sender Sender  @relation(fields: [senderId], references: [id], onDelete: NoAction)
+  emails Email[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([senderId])
+  @@map("email_campaigns")
+}
+
+/// One email to one recipient. This is the unit the queue processes.
+model Email {
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  campaignId          String      @map("campaign_id") @db.Uuid
+  /// Denormalized from the campaign so tenant-scoped lists filter without a join.
+  userId              String      @map("user_id") @db.Uuid
+  senderId            String      @map("sender_id") @db.Uuid
+  /// Stored lowercase.
+  recipient           String
+  /// Zero-based position within the campaign.
+  sequence            Int
+  /// Planned send time: campaign start + sequence x delay.
+  scheduledAt         DateTime    @map("scheduled_at") @db.Timestamptz(3)
+  /// Set when the rate limiter moves the email into a later window.
+  deferredUntil       DateTime?   @map("deferred_until") @db.Timestamptz(3)
+  status              EmailStatus @default(SCHEDULED)
+  /// Always "email-{id}". Deterministic, so re-enqueueing cannot create a second job.
+  bullJobId           String      @unique @map("bull_job_id")
+  attemptCount        Int         @default(0) @map("attempt_count")
+  /// Identifies the attempt that currently owns the row.
+  claimToken          String?     @map("claim_token") @db.Uuid
+  processingStartedAt DateTime?   @map("processing_started_at") @db.Timestamptz(3)
+  sentAt              DateTime?   @map("sent_at") @db.Timestamptz(3)
+  failedAt            DateTime?   @map("failed_at") @db.Timestamptz(3)
+  /// Set on any terminal transition. Sorts the Sent view.
+  finalizedAt         DateTime?   @map("finalized_at") @db.Timestamptz(3)
+  failureCode         String?     @map("failure_code")
+  failureReason       String?     @map("failure_reason")
+  /// SMTP Message-ID.
+  messageId           String?     @map("message_id")
+  smtpResponse        String?     @map("smtp_response")
+  /// Ethereal message URL.
+  previewUrl          String?     @map("preview_url")
+  /// Set once the BullMQ job exists. Null marks a row whose enqueue was interrupted.
+  enqueuedAt          DateTime?   @map("enqueued_at") @db.Timestamptz(3)
+  /// Incremented on every state change. Used as the Elasticsearch external version.
+  version             Int         @default(1)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  campaign EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sender   Sender        @relation(fields: [senderId], references: [id], onDelete: NoAction)
+
+  // A recipient appears at most once per campaign: the email's natural identity.
+  @@unique([campaignId, recipient])
+  // Also serves paging through a campaign in order.
+  @@unique([campaignId, sequence])
+  // Scheduled view and its count.
+  @@index([userId, status, scheduledAt])
+  // "How many of this sender's emails are still due before the window ends?"
+  @@index([senderId, status, scheduledAt])
+  @@index([recipient])
+  @@map("emails")
+}
+
+// ---------------------------------------------------------------------------
+// Slack and rate-limit alerts
+// ---------------------------------------------------------------------------
+
+/// One Slack workspace and channel per user.
+model SlackConnection {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  userId               String                @unique @map("user_id") @db.Uuid
+  teamId               String                @map("team_id")
+  teamName             String                @map("team_name")
+  channelId            String                @map("channel_id")
+  channelName          String                @map("channel_name")
+  /// AES-256-GCM ciphertext.
+  webhookUrlEncrypted  String                @map("webhook_url_encrypted")
+  /// AES-256-GCM ciphertext. Kept only to revoke the installation on disconnect.
+  accessTokenEncrypted String                @map("access_token_encrypted")
+  scope                String
+  status               SlackConnectionStatus @default(ACTIVE)
+  lastError            String?               @map("last_error")
+  lastNotifiedAt       DateTime?             @map("last_notified_at") @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("slack_connections")
+}
+
+/// Written once each time a sender reaches its limit in a window. The unique key
+/// is the durable half of alert de-duplication.
+model RateLimitEvent {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  userId        String           @map("user_id") @db.Uuid
+  senderId      String           @map("sender_id") @db.Uuid
+  windowStart   DateTime         @map("window_start") @db.Timestamptz(3)
+  windowEnd     DateTime         @map("window_end") @db.Timestamptz(3)
+  /// The effective limit that was reached.
+  hourlyLimit   Int              @map("hourly_limit")
+  /// Emails of this sender still due before windowEnd when the limit was reached.
+  deferredCount Int              @default(0) @map("deferred_count")
+  slackStatus   SlackAlertStatus @default(PENDING) @map("slack_status")
+  slackError    String?          @map("slack_error")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sender Sender @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, windowStart])
+  @@index([userId])
+  @@map("rate_limit_events")
+}
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// Kept when the user is deleted.
+  userId     String?  @map("user_id") @db.Uuid
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  /// Never contains secrets.
+  metadata   Json     @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("audit_logs")
 }

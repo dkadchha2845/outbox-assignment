@@ -204,7 +204,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npx prisma validate`; connection smoke test.
 - **Done when:** the client connects to the development database.
 
-### TASK 2.2 — Schema · NOT STARTED
+### TASK 2.2 — Schema · COMPLETED
 - **Purpose:** Implement `DATABASE.md`.
 - **Depends on:** 2.1.
 - **Files:** `backend/prisma/schema.prisma`.
