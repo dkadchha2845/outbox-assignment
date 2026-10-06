@@ -71,6 +71,9 @@ export const validationError = (details: ErrorDetail[], message?: string): AppEr
 export const unauthenticated = (): AppError =>
   new AppError(401, 'UNAUTHENTICATED', 'You need to log in to do that.');
 
+export const originNotAllowed = (): AppError =>
+  new AppError(403, 'ORIGIN_NOT_ALLOWED', 'This request did not come from the dashboard.');
+
 /**
  * Also used when a resource exists but belongs to another user, so that the
  * API never confirms the existence of something the caller may not see.

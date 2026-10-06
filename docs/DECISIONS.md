@@ -164,3 +164,17 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** Prisma 7.10.0 with `@prisma/adapter-pg`. Tables and columns mapped to snake_case. Partial indexes declared in `schema.prisma` with the preview feature; CHECK constraints as raw SQL in the migration.
 - **Reason:** A release candidate has no place in a submission. snake_case is what PostgreSQL tooling and hand-written SQL expect, and it avoids quoting every identifier. Partial indexes written as raw SQL are invisible to Prisma, which then generates a `DROP INDEX` for them in the next migration; declaring them in the schema removes that trap, and `npm run db:diff` confirms there is no drift.
 - **Trade-off:** `partialIndexes` is a preview feature and its syntax could change. The cost of that is rewriting three lines. One quirk already met: a predicate written with `IN (...)` is stored by PostgreSQL as `= ANY (ARRAY[...])`, which Prisma reads back as different, so the Sent-view index uses `OR` instead.
+
+## D-24 Request rate limiting: our own Redis store, failing open
+
+- **Options:** `rate-limit-redis` as the store for `express-rate-limit`; a store of our own. On a Redis outage: refuse requests, or let them through.
+- **Chosen:** A 40-line store (`RedisRateLimitStore`) that counts a hit, starts the window, and reads the remaining time in one Lua script registered with ioredis. On a store error the request is let through and the error is reported.
+- **Reason:** Reading `rate-limit-redis` showed that it loads its script once when the limiter is created; if Redis is unreachable at that moment it keeps the rejected promise and never retries, so limiting stays off until the process restarts, silently. ioredis's `defineCommand` sends the script by hash and re-sends the source whenever Redis does not have it, which removes that failure mode and a dependency. Letting requests through during an outage is the right default for a dashboard: the limit protects against abuse, and losing it briefly is better than locking every user out.
+- **Trade-off:** We own the store and its tests (concurrency, shared counters across instances, window expiry, outage). The opposite choice applies to email sending: that limiter fails closed and sends nothing without Redis.
+
+## D-25 CSRF defence: SameSite cookie plus an origin check, no token
+
+- **Options:** Synchronizer or double-submit CSRF tokens; an `Origin` allowlist check; relying on `SameSite` alone.
+- **Chosen:** The session cookie is `SameSite=Lax` (Task 4.3), and every non-GET request whose `Origin` header is present and is not the dashboard's is refused with 403. A cross-site request with no `Origin` is refused through `Sec-Fetch-Site`.
+- **Reason:** Browsers attach `Origin` to every cross-origin write and page scripts cannot forge it, so the check is as strong as a token without any client-side state or an extra round trip. Two independent layers mean a browser quirk in one does not open the hole.
+- **Trade-off:** A write with no `Origin` at all is allowed, which is what lets curl and Postman work. Such a request does not come from a browser page and carries no ambient cookie, so it cannot be a forgery, but the reasoning depends on no state-changing endpoint ever being reachable by GET. That rule is in `CLAUDE.md`.

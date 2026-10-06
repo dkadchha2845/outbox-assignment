@@ -72,3 +72,35 @@ describe('API process startup with bad configuration', () => {
     expect(output).not.toMatch(/\n\s+at /);
   });
 });
+
+describe('API process startup without its dependencies', () => {
+  it('refuses to start when Redis is unreachable, and says so', async () => {
+    const port = await freePort();
+    const running = startProcess(
+      'src/server.ts',
+      testEnv({ PORT: String(port), REDIS_URL: 'redis://127.0.0.1:1/1' }),
+    );
+
+    expect(await running.exited).toBe(1);
+    expect(running.output()).toContain(
+      'API failed to start: Could not connect to Redis at 127.0.0.1:1',
+    );
+    expect(running.output()).not.toContain('listening');
+  });
+
+  it('refuses to start when PostgreSQL is unreachable', async () => {
+    const port = await freePort();
+    const running = startProcess(
+      'src/server.ts',
+      testEnv({
+        PORT: String(port),
+        DATABASE_URL: 'postgresql://nobody:secret-password@127.0.0.1:1/nowhere',
+      }),
+    );
+
+    expect(await running.exited).toBe(1);
+    expect(running.output()).toContain('API failed to start');
+    expect(running.output()).not.toContain('secret-password');
+    expect(running.output()).not.toContain('listening');
+  });
+});

@@ -1,9 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createTestApp } from '../../helpers/app.js';
+import { useTestApp } from '../../helpers/app.js';
 
 describe('GET /health', () => {
-  const { app } = createTestApp();
+  const { app } = useTestApp();
 
   it('returns 200 in the success envelope', async () => {
     const response = await request(app).get('/health');
@@ -21,7 +21,7 @@ describe('GET /health', () => {
 });
 
 describe('unknown routes', () => {
-  const { app } = createTestApp();
+  const { app } = useTestApp();
 
   it('return 404 in the error envelope, as JSON', async () => {
     const response = await request(app).get('/api/does-not-exist');

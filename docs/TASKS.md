@@ -282,11 +282,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** thrown `AppError`, Zod failure, unknown error, malformed JSON, async rejection.
 - **Done when:** no stack trace appears in any response in tests.
 
-### TASK 3.5 — Security middleware · NOT STARTED
+### TASK 3.5 — Security middleware · COMPLETED
 - **Purpose:** Safe defaults on every route.
 - **Depends on:** 3.4, 1.6.
-- **Files:** `backend/src/http/middleware/{security,origin-check,rate-limit}.ts`, `backend/src/redis/client.ts`.
-- **Notes:** Helmet, CORS for `FRONTEND_URL` with credentials, JSON body limit, Origin check on non-GET requests, Redis-backed request rate limiting.
+- **Files:** `backend/src/http/middleware/{security,origin-check,rate-limit}.ts`, `backend/src/redis/client.ts`, `backend/src/http/routes/health.ts` (`/ready`), `backend/src/lib/timeout.ts`, `backend/src/server.ts`, `backend/test/helpers/redis.ts`, `backend/test/integration/http/{security,rate-limit,readiness}.test.ts`.
+- **Notes:** Helmet, CORS for `FRONTEND_URL` with credentials, JSON body limit, Origin check on non-GET requests, Redis-backed request rate limiting. The rate-limit store is our own (one Lua script on ioredis) instead of `rate-limit-redis`; see D-24. Request limiting fails open when Redis is down. Limits and the origin check run before the body is parsed. The API now connects to PostgreSQL and Redis before listening and exits with a clear message if either is unreachable. `GET /ready` was added here. `TRUST_PROXY` was added for deployments behind a proxy.
 - **Acceptance:** Foreign origin rejected; rate limit returns `429` with `Retry-After`.
 - **Tests:** CORS preflight from allowed and disallowed origins; POST with a foreign `Origin`; exceeding the limit; oversized body.
 - **Done when:** security headers present on `/health`.
@@ -355,7 +355,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Protect every API route and establish tenant scoping.
 - **Depends on:** 4.4.
 - **Files:** `backend/src/http/middleware/require-auth.ts`, `backend/test/helpers/auth.ts`.
-- **Notes:** `req.user` typed. Test helper creates sessions for two users. Adds the test-only login route (`NODE_ENV=test` and secret required).
+- **Notes:** `req.user` typed. Test helper creates sessions for two users. Adds the test-only login route (`NODE_ENV=test` and secret required). Change the rate limiter's `clientKey` to count authenticated requests per user instead of per IP address.
 - **Acceptance:** All `/api/*` routes except those marked public return `401` without a session.
 - **Tests:** route table sweep asserting `401`; test-login route absent outside test mode.
 - **Done when:** the sweep test passes.

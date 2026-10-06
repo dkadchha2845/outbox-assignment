@@ -18,6 +18,8 @@ export interface Config {
     /** Scheme, host, and port of the dashboard, with no trailing slash. */
     frontendOrigin: string;
     jsonBodyLimit: string;
+    /** How many proxy hops to trust when reading the client IP. */
+    trustProxy: number;
   };
 
   log: {
@@ -101,6 +103,7 @@ export function buildConfig(env: Env): Config {
       frontendOrigin,
       // A campaign body is at most 100 KB and 10,000 addresses are about 300 KB.
       jsonBodyLimit: '2mb',
+      trustProxy: env.TRUST_PROXY,
     },
 
     log: {

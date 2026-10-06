@@ -21,6 +21,12 @@ export const envVariables = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: integer(1, 65_535).default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /**
+   * Number of reverse proxies in front of the API. Each one appends the address
+   * it received the request from; this many are trusted when working out the
+   * client's IP for request rate limits. 0 means clients connect directly.
+   */
+  TRUST_PROXY: integer(0, 10).default(0),
   /** Origin of the dashboard. CORS and the CSRF origin check allow only this. */
   FRONTEND_URL: url(/^https?$/).default('http://localhost:5173'),
 

@@ -61,6 +61,7 @@ If a step was skipped or a test fails, say so with the output.
 - Every repository method that touches user data takes a `userId` and filters by it.
 - Validate every request body, query, and param with Zod. The backend is authoritative; never trust client-side counts or validation.
 - Errors go through the central error middleware and use the `{ success, error: { code, message } }` envelope. No stack traces in responses.
+- No endpoint that changes state may be reachable by GET (the CSRF defence depends on it; see D-25). OAuth entry points are the only exception and carry their own state parameter.
 - Structured logs with pino. Include `emailId`, `campaignId`, `senderId`, `jobId` where relevant.
 - Prefer boring and testable over clever. No dependency without a reason recorded in `docs/DECISIONS.md`.
 - Frontend: small components, API calls in `services/`, server state in TanStack Query, no file above roughly 250 lines.

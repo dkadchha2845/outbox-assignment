@@ -6,7 +6,7 @@ import { errorHandler, notFoundHandler } from '../../../src/http/middleware/erro
 import { validated } from '../../../src/http/middleware/validate.js';
 import { sendSuccess } from '../../../src/http/envelope.js';
 import { conflict } from '../../../src/lib/errors.js';
-import { createTestApp } from '../../helpers/app.js';
+import { useTestApp } from '../../helpers/app.js';
 import { useTestDatabase } from '../../helpers/db.js';
 import { createUser } from '../../helpers/factories.js';
 import { dataOf, errorOf } from '../../helpers/http.js';
@@ -251,9 +251,9 @@ describe('error handling', () => {
 });
 
 describe('the application wiring', () => {
-  it('routes unknown paths and malformed JSON through the same handler', async () => {
-    const { app, unexpectedErrors } = createTestApp();
+  const { app, unexpectedErrors } = useTestApp();
 
+  it('routes unknown paths and malformed JSON through the same handler', async () => {
     const missing = await request(app).get('/api/nope');
     const malformed = await request(app)
       .post('/api/anything')
@@ -268,8 +268,6 @@ describe('the application wiring', () => {
   });
 
   it('accepts a body up to the configured limit and rejects one beyond it', async () => {
-    const { app } = createTestApp();
-
     const underLimit = await request(app)
       .post('/api/anything')
       .send({ blob: 'x'.repeat(1_000_000) });
