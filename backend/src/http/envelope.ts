@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+import type { ErrorDetail } from '../lib/errors.js';
 
 /**
  * Every JSON response has one of these two shapes. See docs/API_SPEC.md.
@@ -15,11 +16,6 @@ export interface SuccessEnvelope<T> {
   success: true;
   data: T;
   meta?: PaginationMeta;
-}
-
-export interface ErrorDetail {
-  path: string;
-  message: string;
 }
 
 export interface ErrorEnvelope {

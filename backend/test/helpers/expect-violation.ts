@@ -1,23 +1,9 @@
 import { expect } from 'vitest';
-
-/** PostgreSQL SQLSTATE codes for the integrity errors the tests provoke. */
-const SQLSTATE = {
-  check: '23514',
-  unique: '23505',
-  'foreign-key': '23503',
-} as const;
-
-type ViolationKind = keyof typeof SQLSTATE;
-
-interface DriverError {
-  originalCode?: string;
-  originalMessage?: string;
-}
-
-function driverErrorOf(error: unknown): DriverError {
-  const meta = (error as { meta?: { driverAdapterError?: { cause?: DriverError } } }).meta;
-  return meta?.driverAdapterError?.cause ?? {};
-}
+import {
+  databaseErrorKind,
+  violatedConstraint,
+  type DatabaseErrorKind,
+} from '../../src/db/errors.js';
 
 /**
  * Asserts that a write was rejected by PostgreSQL itself, by the named
@@ -26,7 +12,7 @@ function driverErrorOf(error: unknown): DriverError {
  */
 export async function expectViolation(
   action: Promise<unknown>,
-  kind: ViolationKind,
+  kind: Extract<DatabaseErrorKind, 'check' | 'unique' | 'foreign-key'>,
   constraint: string,
 ): Promise<void> {
   const error: unknown = await action.then(
@@ -35,8 +21,6 @@ export async function expectViolation(
   );
 
   expect(error, `expected ${constraint} to reject the write, but it succeeded`).toBeDefined();
-
-  const driverError = driverErrorOf(error);
-  expect(driverError.originalCode).toBe(SQLSTATE[kind]);
-  expect(driverError.originalMessage).toContain(`"${constraint}"`);
+  expect(databaseErrorKind(error)).toBe(kind);
+  expect(violatedConstraint(error)).toBe(constraint);
 }

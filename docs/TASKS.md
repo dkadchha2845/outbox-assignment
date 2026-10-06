@@ -273,11 +273,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** unit tests for valid, missing, malformed, and production-refusal cases.
 - **Done when:** `.env.example` and the schema list the same variables (asserted by a test).
 
-### TASK 3.4 — Centralized error handling · NOT STARTED
+### TASK 3.4 — Centralized error handling · COMPLETED
 - **Purpose:** One error shape, no leaks.
 - **Depends on:** 3.1.
-- **Files:** `backend/src/lib/errors.ts`, `backend/src/http/middleware/error-handler.ts`, `backend/src/http/middleware/validate.ts`.
-- **Notes:** `AppError` with code and status; mapping for Zod, Prisma known errors, body-parser errors, Multer errors.
+- **Files:** `backend/src/lib/errors.ts`, `backend/src/db/errors.ts`, `backend/src/http/middleware/{error-handler,validate}.ts`, `backend/test/helpers/{app,http}.ts`, `backend/test/unit/http/to-http-failure.test.ts`, `backend/test/integration/http/error-handling.test.ts`.
+- **Notes:** `AppError` with code and status; mapping for Zod, Prisma, and body-parser errors in one pure function, `toHttpFailure`. Library messages are never forwarded: Prisma's contain file paths and code excerpts. `validated()` wraps a handler so it only sees parsed, typed input and reports all problems in one 422. `db/errors.ts` classifies database errors by SQLSTATE and Prisma code, based on the real errors observed from the driver. Multer errors are mapped in Task 5.5, when Multer is installed.
 - **Acceptance:** Every error leaves in the envelope; `500` responses carry a generic message and a request ID.
 - **Tests:** thrown `AppError`, Zod failure, unknown error, malformed JSON, async rejection.
 - **Done when:** no stack trace appears in any response in tests.
@@ -406,7 +406,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Authoritative counts.
 - **Depends on:** 5.4, 4.6.
 - **Files:** `backend/src/modules/recipients/validator.ts`, upload middleware, route, controller.
-- **Notes:** Syntax and length rules; normalization (trim, lowercase); duplicate detection; Multer memory storage with size and type limits.
+- **Notes:** Syntax and length rules; normalization (trim, lowercase); duplicate detection; Multer memory storage with size and type limits. Add Multer's errors (file too large, unexpected field) to `toHttpFailure`.
 - **Acceptance:** `POST /api/emails/recipients/parse` returns exact counts; bad files return the documented errors.
 - **Tests:** validator table test; endpoint tests for valid file, oversized, wrong type, binary content, empty.
 - **Done when:** tests pass.
