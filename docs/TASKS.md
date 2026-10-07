@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 and 20.2 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.3 done.
 
 ## Rules
 
@@ -1174,14 +1174,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run test:integration`. 2 new (37 in the queue suite with AT-1 and AT-2). Three deliberate breaks (jobs enqueued with no delay; a permanent failure not recorded; a transient failure not retried), each failing the first test.
 - **Done when:** suite passes three times in a row. 2026-10-08: the queue suite with AT-1 and AT-2, 37 tests, three consecutive runs, 8.0 s, 8.4 s, 8.4 s. The whole integration project is run again at the end of the phase.
 
-### TASK 20.3 — Rate-limit tests · NOT STARTED
+### TASK 20.3 — Rate-limit tests · COMPLETED
 - **Purpose:** The limiter's guarantees as a suite.
 - **Depends on:** Phase 9.
-- **Files:** `backend/test/acceptance/rate-limit.*`.
-- **Notes:** Short windows (2 to 3 seconds) through `RATE_LIMIT_WINDOW_MS` keep the suite fast.
+- **Files:** `backend/test/acceptance/rate-limit-invariants.test.ts` (new), beside `at-05-hourly-limit-rollover`, `at-06-07-rate-limit-across-workers`, `test/integration/rate-limit/limiter*.test.ts`, and `test/integration/worker/{rate-limited-worker,order-preservation}.test.ts`.
+- **Notes:** Short windows (half a second to a second) through `RATE_LIMIT_WINDOW_MS` keep the suite fast. Every row of the test plan in RATE_LIMITING.md, section 12, already had a test: unique and spaced slots (`limiter-gap`, "many at once"), rollover 2, 2, 1 (`limiter` and AT-5), the same place for the same email (`limiter`, `limiter-gap`), a place that was not used given back (`limiter`), one alert per window (`limiter`), three worker processes (AT-6 and AT-7, which start from a backlog, so they are the "restart backlog" row too), and a worker killed while emails wait (AT-5). Each of those arranges one situation. The new file checks the guarantees on runs nobody arranged: a seeded generator picks the senders, the arrivals, and which of several connections asks, and five things must hold whatever it picked (every email released once; no window above the limit; no two sends closer than the gap; a window's sends numbered 1 to n; "limit reached" said once where it was reached and nowhere else), plus a bound on how long it took and a check that a window's places are all used. Two more runs give one sender's emails different limits.
 - **Acceptance:** AT-5, AT-6, AT-7 plus the test plan in `RATE_LIMITING.md` section 12.
-- **Tests:** `npm run test:acceptance`.
-- **Done when:** suite passes three times in a row.
+- **Tests:** `npm run test:acceptance`. 7 new (82 in the suite). Six deliberate breaks to `acquire.lua`: five failed a test once the mixed-limit runs were added (the script's second check of the count at release, and the once-only mark for the alert, cannot be seen with one limit per sender); the sixth, spacing reservations without the gap, changes how long emails are told to wait and not when they are released, which `limiter-gap.test.ts` covers.
+- **Done when:** suite passes three times in a row. 2026-10-08: 7 files, 82 tests, three consecutive runs, 143 s, 144 s, 145 s.
 
 ### TASK 20.4 — Restart persistence test · NOT STARTED
 - **Purpose:** AT-3 hardened.
