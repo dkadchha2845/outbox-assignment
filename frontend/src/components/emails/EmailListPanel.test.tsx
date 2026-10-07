@@ -9,7 +9,9 @@ function heldBack(server: ReturnType<typeof fakeApiWithSession>, endpoint: strin
   const waiting: ((response: Response) => void)[] = [];
   server.on(endpoint, () => new Promise<Response>((resolve) => waiting.push(resolve)));
   return {
-    answer: (response: Response) => act(() => waiting.shift()?.(response)),
+    answer: (response: Response) => {
+      act(() => waiting.shift()?.(response));
+    },
     get asked() {
       return waiting.length;
     },
@@ -51,7 +53,7 @@ describe.each([
 
     expect(geometry(skeletonRow)).toEqual(['border-b', 'border-line-soft', 'h-(--size-row)']);
 
-    await list.answer(jsonResponse(200, aPage([path === '/sent' ? aSentEmail() : anEmail()])));
+    list.answer(jsonResponse(200, aPage([path === '/sent' ? aSentEmail() : anEmail()])));
     const realRow = (await screen.findAllByRole('row'))[1];
 
     expect(geometry(realRow ?? null)).toEqual(geometry(skeletonRow));
@@ -63,7 +65,7 @@ describe.each([
     renderApp(path);
     await loading(name);
 
-    await list.answer(jsonResponse(200, aPage([path === '/sent' ? aSentEmail() : anEmail()])));
+    list.answer(jsonResponse(200, aPage([path === '/sent' ? aSentEmail() : anEmail()])));
 
     expect(await screen.findByRole('link', { name: /follow-up|Update/ })).toBeInTheDocument();
     expect(screen.queryByText(`Loading ${name}…`)).not.toBeInTheDocument();
@@ -92,7 +94,7 @@ describe('a list that is being refreshed in the background', () => {
     // The rows are current, only possibly stale: not dimmed as when another page is coming.
     expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false');
 
-    await list.answer(jsonResponse(200, aPage([anEmail()])));
+    list.answer(jsonResponse(200, aPage([anEmail()])));
 
     await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
     expect(refresh.querySelector('svg')).not.toHaveClass('animate-spin');
