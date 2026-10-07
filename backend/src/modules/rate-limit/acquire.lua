@@ -60,6 +60,9 @@ local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
 local resKey = prefix .. ':res:' .. emailId
 local lastKey = prefix .. ':last'
 
+-- When the last released send starts.
+local last = tonumber(redis.call('GET', lastKey)) or 0
+
 -- Millisecond timestamps are too large for Lua's default number formatting,
 -- which would write them in exponent notation.
 local function int(n)
@@ -98,7 +101,8 @@ end
 -- `from`, and at least a gap after the last place handed out there. Each call
 -- moves that window's `tail` on, so emails that arrive together are given
 -- different times and come back one by one.
--- Returns the place and whether a full window had to be passed over to find it.
+-- Returns the place, whether a full window had to be passed over to find it,
+-- and whether the place is behind another that has not been used yet.
 local function reserve(from)
   local windowStart = windowOf(from)
   local deferred = 0
@@ -118,7 +122,9 @@ local function reserve(from)
         redis.call('HSET', winKey(windowStart), 'tail', int(slot))
         keepWindow(windowStart)
         keepPlace(slot, deferred)
-        return slot, deferred
+        -- A place was handed out here after the last send was released: its
+        -- email is still on its way, and this one is behind it.
+        return slot, deferred, tail > last
       end
       -- The count allows more, but the gap leaves no time for it in this window.
     end
@@ -150,22 +156,25 @@ if kept then
   deferred = tonumber(string.sub(kept, separator + 1))
 end
 
-local last = tonumber(redis.call('GET', lastKey)) or 0
-
 -- At most two passes: the place this email holds, and if that can no longer
 -- be used, a fresh one, which by construction can.
 for _ = 1, 2 do
+  local behindAnother = false
   if not slot then
-    slot, deferred = reserve(math.max(now, last + gap))
+    slot, deferred, behindAnother = reserve(math.max(now, last + gap))
     if not slot then
       -- `deferred` holds the first window beyond the horizon here.
       return { 'WAIT', deferred - now, int(deferred), int(deferred), 0, 0, 1 }
     end
   end
 
-  -- Not yet time. (A place that is only a moment away counts as due: the
-  -- remaining moment is served below as part of GO.)
-  if slot - now > inlineWaitMax then
+  -- Not yet time. A place that is only a moment away counts as due, and the
+  -- remaining moment is served below as part of GO. With one exception: a
+  -- place just handed out behind an email that is still waiting for its own.
+  -- Releasing this one now, for a start time after that email's, would fix
+  -- the sender's next send before the earlier email has come back, and send
+  -- the two out of order.
+  if slot - now > inlineWaitMax or (behindAnother and slot > now) then
     return wait(slot, deferred)
   end
 

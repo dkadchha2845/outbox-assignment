@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Status: sections 5, 6, 8 and 10 describe the limiter as built and as the worker uses it (Tasks 9.2 to 9.5) · 2026-10-07
+Status: describes the limiter as built and measured (Phase 9) · 2026-10-07
 
 ## 1. Requirements
 
@@ -74,7 +74,9 @@ acquire(sender, email, limit, gap, windowMs):
                   break
               w ← w + windowMs                                     -- full, or no time left in it
 
-      if slot − now > INLINE_WAIT_MAX:                             -- not yet time
+      if slot − now > INLINE_WAIT_MAX                              -- not yet time,
+         or (the place was just handed out, is still ahead, and is
+             behind a place whose email has not come back yet):    -- or its turn has not come
           return WAIT(for = slot − now, deferredByLimit = a full window was passed over)
 
       start ← max(now, slot, last + gap)                           -- when this send may really start
@@ -101,6 +103,7 @@ Points worth stating:
 - **Each window has its own count of places and its own tail**, not one pointer for the sender. With a single "next free time", a campaign limited to 50 an hour that had used its 50 would push the pointer into the next hour, and a second campaign on the same sender, allowed 200, would be sent there too although the hour still had room for it. Per-window state lets each email take the earliest window that has room for its own limit.
 - **A wait is a duration.** The script returns "wait this long", not "wait until this clock time", and the worker adds it to its own clock when it delays the job. A worker whose clock is ahead of Redis's would otherwise wake jobs early, be told to wait, and wake them early again.
 - **`GO` can carry a short wait** (`startIn`, at most `INLINE_WAIT_MAX`, 500 ms). A job normally reaches the limiter a few milliseconds before or after its moment. Without this, those milliseconds would either be given away, breaking the gap, or cost a trip through the delayed set each time, each send a little later than the last, so that a long campaign drifts. With it, each send starts exactly one gap after the one before. It is the only wait inside a worker, it is bounded, it comes after the durable decision, and losing it in a crash loses nothing. The schedule never depends on it.
+- **A new arrival waits its turn.** `GO` with a short wait is for an email whose own moment has come. An email that has just been given a place behind another that is still on its way is told to WAIT even if that place is only a fraction of a second off. Releasing it at once would fix the sender's next send for a time after the earlier email's place, before the earlier email had come back, and the two would go out of order. Found by measuring order (section 9): before this rule, emails in an ordinary run with three workers ended up as many as five places off.
 - **Running late.** An email that reaches its place a little late is simply released, provided a gap has passed since the last send. If the previous send was itself late, so that less than a gap has passed, the email waits out the remainder and keeps its position. An email that is long overdue (more than a gap plus one second, which in practice means the workers were down) is given a fresh place instead: after an outage hundreds of emails are overdue at once, and telling them all "one gap from now" would bring them all back at the same moment, release one, and repeat.
 
 The search for a window looks at most 500 windows ahead. An email beyond that is told to come back at that edge without a place being kept. With the default settings this cannot happen (10,000 recipients at 200 an hour is 50 windows); it bounds the script's running time for extreme settings such as one email an hour.
@@ -157,12 +160,31 @@ Honest limits of these guarantees:
 
 ## 9. Ordering
 
+What makes order hold:
+
 - Within a campaign, planned times are strictly increasing, so jobs become due in order.
 - BullMQ promotes delayed jobs by due time and workers take them first-in, first-out.
-- With total concurrency `C` across all workers, up to `C` jobs can reach the limiter at nearly the same moment, so under a backlog two emails within `C` positions of each other can swap. Outside a backlog, order is exact.
-- A reservation voided for lateness goes to the back of the line. This only happens after an outage.
+- The limiter hands out places in the order emails ask, a gap apart, and releases an email only when its own place has come, never ahead of one still waiting (section 6).
 
-Strict global order would need a single consumer per sender, which gives up the concurrency the brief asks for. The bounded reordering above is the trade.
+What was measured (`backend/test/integration/worker/order-preservation.test.ts`; "displacement" is how many positions an email's place in the send order differs from its place in the schedule; eight runs of each on a development laptop, 2026-10-07):
+
+| Setup | Emails | Largest displacement seen |
+| --- | --- | --- |
+| One worker, one email at a time, backlog (all overdue), across two window rollovers | 24 | **0** in 8 of 8 runs |
+| One worker, one email at a time, normal running (each due a gap after the last), across rollovers | 14 | **0** in 8 of 8 |
+| Three workers × 5 slots, normal running, across rollovers | 24 | **0** in 8 of 8 |
+| Three workers × 5 slots, backlog, across rollovers | 60 | **5 to 15**; 12 to 20 of the 60 emails out of place |
+| One worker, one email at a time, backlog, **zero gap** | 18 | **0 to 4** (window allowance: 6) |
+
+What that means:
+
+- **Order is exact** whenever emails become due one at a time, which is the normal case: the planner spaces a campaign by its delay. This holds with any number of workers and across moves to later windows.
+- **A backlog with several sending slots is reordered by about the number of slots.** When many emails are overdue at once (after an outage, or a campaign scheduled for "now" with no delay), all free slots take an email each, and which of those reaches the limiter first is a race. With 15 slots the worst seen was 15 places. The disorder is at the front of the backlog; once the first batch is through, slots free up one at a time and the rest follow in order. This is typical, not a hard bound: an email held up inside its worker can be overtaken by more. The test asserts at most twice the number of slots.
+- **With a gap of zero, order within a window is not kept.** Emails moved to the next window are all given the same instant, and which the queue wakes first comes down to a millisecond of rounding. They do stay in window order: none is sent in an earlier window than an email scheduled before it. A gap of zero is only possible if `MIN_SEND_DELAY_MS` is set to 0 and the campaign asks for no delay.
+- **Two neighbours can swap** if one is held up inside its worker for longer than the gap between them. With the default two-second minimum that takes a two-second stall.
+- **A long-overdue email goes to the back of its window's line** when it has to be given a new place (section 6). This only happens after an outage.
+
+Strict global order would need a single consumer per sender, which gives up the concurrency the brief asks for. The bounded reordering of a backlog is the trade; for strict order a deployment can run one worker with `WORKER_CONCURRENCY=1`, which the first two rows show is exact.
 
 ## 10. Failure behavior
 

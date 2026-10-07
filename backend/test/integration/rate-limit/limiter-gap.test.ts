@@ -197,6 +197,52 @@ describe('the send limiter: the gap between sends', () => {
     });
   });
 
+  describe('order', () => {
+    it('does not let a new arrival be released ahead of an email that is still waiting for its place', async () => {
+      const limiter = limiters.create({ windowMs: HOUR_MS });
+      const senderId = newId();
+      const gapMs = 600;
+      const ask = (emailId: string) => limiter.acquire({ senderId, emailId, limit: 100, gapMs });
+      const [a, b, c] = [newId(), newId(), newId()];
+      const first = await ask(a);
+      // b is told to come back in 600 ms.
+      const toldB = await ask(b);
+      if (first.kind !== 'go' || toldB.kind !== 'wait') throw new Error('unexpected decisions');
+
+      // b is a little late. Meanwhile c arrives, and its place, one gap after
+      // b's, happens to be less than half a second away.
+      await sleep(toldB.waitMs + 200);
+      const toldC = await ask(c);
+      // It must not be told "go, starting in 400 ms": that would settle the
+      // sender's next send for a time after b's place, before b has come back.
+      expect(toldC).toMatchObject({ kind: 'wait', until: toldB.until + gapMs });
+
+      const released = [
+        await acquireUntilReleased(limiter, { senderId, emailId: b, limit: 100, gapMs }),
+        await acquireUntilReleased(limiter, { senderId, emailId: c, limit: 100, gapMs }),
+      ];
+      expect(released[1]!.releasedAt - released[0]!.releasedAt).toBeGreaterThanOrEqual(gapMs);
+    });
+
+    it('releases emails in the order of their places when several come back together', async () => {
+      const limiter = limiters.create({ windowMs: HOUR_MS });
+      const senderId = newId();
+      const gapMs = 700;
+      const emailIds = Array.from({ length: 5 }, () => newId());
+      const request = (emailId: string) => ({ senderId, emailId, limit: 100, gapMs });
+      // Asked for in order: the first goes, the rest are kept places a gap apart.
+      for (const emailId of emailIds) await limiter.acquire(request(emailId));
+
+      // Each then comes back at its own time, on its own.
+      const releases = await Promise.all(
+        emailIds.slice(1).map((emailId) => acquireUntilReleased(limiter, request(emailId))),
+      );
+
+      const order = [...releases].sort((x, y) => x.releasedAt - y.releasedAt).map((r) => r.emailId);
+      expect(order).toEqual(emailIds.slice(1));
+    }, 20_000);
+  });
+
   describe('coming back for a place', () => {
     it('gives the same place to an email that asks again while it waits', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
