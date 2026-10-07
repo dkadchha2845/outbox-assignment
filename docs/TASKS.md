@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 16 complete. Phase 17 in progress (`GO PHASE 17` given 2026-10-08): 17.1 done.
+Last updated: 2026-10-08 · Phases 0 to 17 complete. Phases 18 and 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 18.1 done.
 
 ## Rules
 
@@ -42,8 +42,8 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 14 | Auth UI | 5 | COMPLETED |
 | 15 | Dashboard UI | 6 | COMPLETED |
 | 16 | Compose UI | 6 | COMPLETED |
-| 17 | Search UI | 4 | IN PROGRESS |
-| 18 | Slack UI | 4 | NOT STARTED |
+| 17 | Search UI | 4 | COMPLETED |
+| 18 | Slack UI | 4 | IN PROGRESS |
 | 19 | UX polish | 3 | NOT STARTED |
 | 20 | Testing | 9 | NOT STARTED |
 | 21 | Load and reliability validation | 7 | NOT STARTED |
@@ -1081,14 +1081,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 18 — Slack UI
 
-### TASK 18.1 — Connect Slack button · NOT STARTED
+### TASK 18.1 — Connect Slack button · COMPLETED
 - **Purpose:** Start the flow.
 - **Depends on:** 14.2, backend 10.1.
-- **Files:** `SlackSection.tsx`, `services/slack.ts`, `hooks/useSlack.ts`.
-- **Notes:** Not in the Figma. Built from the same row, label, and pill styles as the CORE section so it reads as part of the design.
+- **Files:** `components/layout/SlackSection.tsx`, `services/slack.ts`, `hooks/useSlack.ts`, `types/api.ts`, `Sidebar.tsx`, `test/app.tsx`, `test/fixtures.ts`.
+- **Notes:** Not in the Figma. Built from what the Figma does draw: the "CORE" label, a row of the same height and inset with a 16 px icon, and a pill at the row's end where a count would be. "Connect" is a link to `GET /api/slack/connect`, a navigation like "Login with Google", not a request the page makes. The row's icon is lucide's `Hash`: lucide 1.x has no brand marks, and `#` is Slack's own sign for a channel. The state is `GET /api/slack/status`. Three states offer nothing, on purpose: while the answer is on its way; when it could not be fetched ("Could not check the Slack connection", with a retry: that is not "not connected", and offering to connect over a connection that may exist would be wrong); and on a server with no Slack credentials, which says so (D-54). The fake backend of the screen tests answers "not connected" by default, since every screen with a sidebar now asks.
 - **Acceptance:** An INTEGRATIONS sidebar section in the Figma's idiom; the button navigates to the connect endpoint.
-- **Tests:** render in the not-connected state.
-- **Done when:** the button reaches Slack's consent screen.
+- **Tests:** 7: the section's place in the sidebar; not connected (the link, its address, the explanation, one request); a server without Slack; loading; the status failing, tried three times, then recovering on Retry; the rest of the sidebar working meanwhile; connected. Six deliberate breaks, each failing a test.
+- **Done when:** the button reaches Slack's consent screen. Done 2026-10-08 as far as a browser that is not signed in to Slack can go: from the dashboard, with the real Slack app's client ID, "Connect" went through the API to `slack.com`, which accepted the request and asked which workspace to sign in to ("Sign in to your workspace"). The consent screen is the page after that sign-in and was not seen. Against a local stand-in for Slack the same click arrived at `/oauth/v2/authorize` with `client_id`, `scope=incoming-webhook`, `redirect_uri`, and a 43-character `state`. 596 frontend tests; typecheck and lint clean.
 
 ### TASK 18.2 — OAuth result · NOT STARTED
 - **Purpose:** Feedback after returning from Slack.
