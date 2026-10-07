@@ -88,3 +88,26 @@ export interface Sender {
   /** The system's ceiling and floor, which no sender may exceed. */
   bounds: { maxHourlyLimit: number; minDelayMs: number };
 }
+
+/**
+ * `GET /api/slack/status`: where rate-limit alerts go, if anywhere. The
+ * webhook and the token never leave the server.
+ */
+export type SlackStatus =
+  | {
+      /** False when the server has no Slack credentials: connecting is then not possible. */
+      configured: boolean;
+      connected: false;
+    }
+  | {
+      configured: boolean;
+      connected: true;
+      /** `revoked`: Slack stopped accepting the webhook, and the user has to connect again. */
+      status: 'active' | 'revoked' | 'error';
+      teamName: string;
+      channelName: string;
+      connectedAt: string;
+      lastNotifiedAt: string | null;
+      /** Slack's short code for the last failure, such as `channel_is_archived`. */
+      lastError: string | null;
+    };

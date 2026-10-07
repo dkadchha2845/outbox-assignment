@@ -1,4 +1,4 @@
-import type { EmailDetail, EmailListItem, Sender } from '../types/api';
+import type { EmailDetail, EmailListItem, Sender, SlackStatus } from '../types/api';
 
 let counter = 0;
 
@@ -72,5 +72,20 @@ export const aSender = (overrides: Partial<Sender> = {}): Sender => ({
   isActive: true,
   limits: { hourlyLimit: 200, minDelayMs: 2000 },
   bounds: { maxHourlyLimit: 200, minDelayMs: 2000 },
+  ...overrides,
+});
+
+/** `GET /api/slack/status` for a user whose alerts go to #alerts. Active, unless told otherwise. */
+export const aSlackConnection = (
+  overrides: Partial<Extract<SlackStatus, { connected: true }>> = {},
+): SlackStatus => ({
+  configured: true,
+  connected: true,
+  status: 'active',
+  teamName: 'Outbox Labs',
+  channelName: '#alerts',
+  connectedAt: '2026-10-06T09:00:00.000Z',
+  lastNotifiedAt: null,
+  lastError: null,
   ...overrides,
 });

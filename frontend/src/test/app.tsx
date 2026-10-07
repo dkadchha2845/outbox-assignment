@@ -69,9 +69,19 @@ export function fakeApi(initial: Record<string, Handler> = {}): FakeApi {
   };
 }
 
-/** A backend on which this user is signed in, or nobody is. */
+/** What `GET /api/slack/status` answers for a user who has not connected Slack. */
+export const SLACK_NOT_CONNECTED = { configured: true, connected: false } as const;
+
+/**
+ * A backend on which this user is signed in, or nobody is. Slack is not
+ * connected, which is how every account starts; the sidebar asks on every
+ * screen that has one, and a test about something else should not have to say so.
+ */
 export function fakeApiWithSession(user: User | null = TEST_USER): FakeApi {
-  return fakeApi({ 'GET /api/auth/me': () => (user ? ok(user) : unauthenticated()) });
+  return fakeApi({
+    'GET /api/auth/me': () => (user ? ok(user) : unauthenticated()),
+    'GET /api/slack/status': () => (user ? ok(SLACK_NOT_CONNECTED) : unauthenticated()),
+  });
 }
 
 /**

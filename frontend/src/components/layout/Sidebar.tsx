@@ -5,12 +5,13 @@ import { readFilters } from '../../hooks/useSearchParamsState';
 import { paths } from '../../lib/paths';
 import type { User } from '../../types/api';
 import { NavItem } from './NavItem';
+import { SlackSection } from './SlackSection';
 import { UserCard } from './UserCard';
 
 /**
  * The left column of the mail views, as in the Figma: the wordmark, who is
  * signed in, Compose, and the "CORE" section with its two views and their
- * counts.
+ * counts. Under it is "INTEGRATIONS", which the Figma does not have.
  */
 export function Sidebar({ user }: { user: User }) {
   // If the counts cannot be fetched, the navigation works without them.
@@ -63,6 +64,8 @@ export function Sidebar({ user }: { user: User }) {
           </li>
         </ul>
       </nav>
+
+      <SlackSection />
     </aside>
   );
 }
