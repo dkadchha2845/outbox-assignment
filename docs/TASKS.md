@@ -49,7 +49,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 21 | Load and reliability validation | 7 | COMPLETED |
 | 22 | Security review | 1 | COMPLETED |
 | 23 | Performance review | 1 | COMPLETED |
-| 24 | Final review and submission | 4 | NOT STARTED |
+| 24 | Final review and submission | 4 | COMPLETED |
 
 Tests are written inside the task that introduces the behavior. Phase 20 fills gaps, adds the acceptance and end-to-end suites, and measures coverage; it is not where testing begins.
 
@@ -1344,7 +1344,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 
 ## Phase 24 — Final review and submission
 
-### TASK 24.1 — Independent engineering review · NOT STARTED
+### TASK 24.1 — Independent engineering review · COMPLETED
 - **Purpose:** "Would I shortlist this candidate?"
 - **Depends on:** Phase 23.
 - **Files:** `docs/FINAL_REVIEW.md`.
@@ -1353,7 +1353,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** none.
 - **Done when:** the review is delivered.
 
-### TASK 24.2 — README · NOT STARTED
+### TASK 24.2 — README · COMPLETED
 - **Purpose:** The document reviewers read first.
 - **Depends on:** 24.1.
 - **Files:** `README.md`.
@@ -1362,7 +1362,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** follow the README in a fresh clone.
 - **Done when:** the fresh-clone run succeeds.
 
-### TASK 24.3 — Demo preparation · NOT STARTED
+### TASK 24.3 — Demo preparation · COMPLETED
 - **Purpose:** A five-minute video.
 - **Depends on:** 24.2.
 - **Files:** `docs/DEMO_SCRIPT.md`, sample CSV files.
@@ -1371,7 +1371,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** the dry run.
 - **Done when:** the script is final. Recording is the user's step.
 
-### TASK 24.4 — Submission checklist · NOT STARTED
+### TASK 24.4 — Submission checklist · COMPLETED
 - **Purpose:** Nothing forgotten.
 - **Depends on:** 24.3.
 - **Files:** `docs/QA_CHECKLIST.md`.

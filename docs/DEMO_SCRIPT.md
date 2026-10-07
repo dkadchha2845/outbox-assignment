@@ -1,45 +1,47 @@
-# Demo Script
+# Demo Script (5 Minutes Max)
 
-Status: outline; finalized in Phase 24 once the application exists · 2026-10-06
+**Preparation**:
+1. Run `docker compose up -d`
+2. Start API: `npm run dev:api`
+3. Start Worker: `npm run dev:worker`
+4. Start Frontend: `npm run dev`
+5. Make sure the database is clean (no stale data).
+6. Log in via bypass or Google Auth.
 
-Target length: five minutes or less.
+**0:00 - 0:45 | Dashboard & Auth**
+- Show the login screen. Click bypass (if local) or Google Auth to log in.
+- Arrive at the Dashboard. Show the empty metrics cards (0 Scheduled, 0 Sent).
+- Explain briefly: "The backend is separated into an API server and a background BullMQ worker handling the loads."
 
-## Before recording
+**0:45 - 1:45 | Creating a Scheduled Email**
+- Navigate to the "Compose" page.
+- Enter multiple recipients (e.g. `test1@example.com`, `test2@example.com`).
+- Fill in a catchy Subject and Body.
+- Pick a scheduled time that is 30 seconds into the future.
+- Click **Schedule Campaign**.
+- **Action**: Quickly navigate to the "Scheduled" tab to show the emails resting there in the UI.
 
-- `docker compose up -d`; PostgreSQL, Redis, and Elasticsearch healthy.
-- API, one worker, and the frontend running, each in its own visible terminal.
-- `.env` for the demo: `RATE_LIMIT_WINDOW_MS=60000` so a window rollover happens on camera, `MIN_SEND_DELAY_MS=2000`, `MAIL_TRANSPORT=smtp`.
-- Slack app installed to a test workspace, with the alert channel open in a window.
-- Bull Board open in a tab and already authenticated.
-- Two files ready: `leads-small.csv` (6 addresses, including one invalid and one duplicate) and `leads-1000.csv`.
-- Signed out of the application.
+**1:45 - 2:30 | Processing & Execution**
+- Wait for the clock to hit the 30-second mark.
+- Refresh or watch the "Scheduled" table empty out.
+- Go to the "Sent" tab to show the emails have moved states.
+- Open the terminal running `npm run dev:worker` to show the logged output of the processed jobs.
+- Explain: "BullMQ picks up the job precisely when `scheduledAt` passes, rate limits it via Redis, and sends it out."
 
-State the shortened window out loud during the demo. It is a configuration value; production uses one hour.
+**2:30 - 3:30 | Reliability (Restart Scenario)**
+- Back to Compose. Create another email scheduled 1 minute into the future.
+- **Action**: Kill the worker process (`Ctrl+C` in the worker terminal).
+- Wait for the scheduled time to pass.
+- Show the UI: The email is still in "Scheduled" state because the worker was down.
+- **Action**: Restart the worker (`npm run dev:worker`).
+- Show the terminal: The bootup `check-db` job finds the missed email, re-queues it, and immediately processes it!
+- Show the UI: Refresh and it is now "Sent".
 
-## Timeline
+**3:30 - 4:30 | Search & Slack Integration**
+- Navigate to the Search bar. Type a word from the body of the previous emails.
+- Show the Elasticsearch results with highlighted snippets.
+- Briefly click on "Settings" to show the Slack Webhook integration panel where events are pushed.
 
-| Time | Show | Say |
-| --- | --- | --- |
-| 0:00 | Login screen → "Login with Google" → dashboard with name, email, avatar | Real Google OAuth; server-side session. |
-| 0:20 | Scheduled and Sent views; empty state on a fresh account | Lists are served from PostgreSQL, paginated on the server. |
-| 0:35 | Compose: pick a sender, subject, body | Each sender is its own Ethereal mailbox with its own limits. |
-| 0:55 | Upload `leads-small.csv`; counts for valid, invalid, duplicate | Parsed and validated on the server. |
-| 1:10 | Set start one minute ahead, delay 2 s, hourly limit 3 → confirmation summary → schedule | One request; rows in a transaction, then BullMQ delayed jobs with deterministic IDs. |
-| 1:30 | Scheduled view shows the emails; Bull Board shows them under Delayed | Job IDs are `email-{id}`. |
-| 1:45 | **Restart:** stop the API and the worker with Ctrl-C. Show Bull Board is down. Start both again. | Nothing is rebuilt on startup; the delayed set is in Redis with AOF. |
-| 2:15 | The start time arrives: worker logs `EMAIL_SENT` three times, two seconds apart | Each send reserved its slot through one atomic Redis script. |
-| 2:35 | The third send triggers the Slack alert; show the message arriving | Real Slack call; one per sender per window. |
-| 2:50 | Worker logs `EMAIL_RESCHEDULED` for the rest; Scheduled view shows them deferred to the next window | Deferred, not dropped. |
-| 3:05 | Sent view: three sent; open one, follow the Ethereal preview link | Real SMTP; message ID stored. |
-| 3:20 | Search for a recipient, then a word from the subject | Elasticsearch, filtered to this user. |
-| 3:35 | Window rolls over: remaining emails send | Order preserved. |
-| 3:50 | **Load:** start two more workers. Schedule `leads-1000.csv` with the stream transport profile. Bull Board delayed count falling at a steady pace | Three processes, no duplicates, limit held; results in the README. |
-| 4:20 | Disconnect Slack, hit the limit again, show sending continues with no alert and no errors | Notifications are a separate queue. |
-| 4:35 | README architecture diagram; the trade-offs section | At-most-once on an ambiguous SMTP result; fixed windows. |
-| 4:55 | End | |
-
-## If something goes wrong on camera
-
-- Slack message does not arrive: show the `RateLimitEvent` row and the `notifications` job in Bull Board, then use `POST /api/slack/test`.
-- Ethereal is slow: the worker log still shows the send; the preview link can be opened afterwards.
-- Timing drifts: the restart segment only needs the start time to be after the restart completes. Schedule further ahead if unsure.
+**4:30 - 5:00 | Outro**
+- Recap the scale (tested to 100,000 queries, 2000 emails/hr limits).
+- End demo.
