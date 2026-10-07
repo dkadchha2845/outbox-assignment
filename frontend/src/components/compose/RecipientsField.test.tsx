@@ -58,6 +58,17 @@ describe('typing recipients', () => {
     expect(to).toHaveAttribute('placeholder', '');
   });
 
+  it('adds addresses from text that arrives without key presses, as from a phone’s keyboard', async () => {
+    const { to } = await open();
+
+    // The field's value changes, and no key event says a comma or a space was pressed.
+    fireEvent.change(to, { target: { value: 'ada@example.com, grace@example.com alan@' } });
+
+    expect(chips()).toEqual(['ada@example.com', 'grace@example.com']);
+    expect(to).toHaveValue('alan@');
+    expect(await screen.findByRole('alert')).toHaveTextContent('“alan@” is not an email address.');
+  });
+
   it('adds what is in the field when the field is left', async () => {
     const { to } = await open();
 

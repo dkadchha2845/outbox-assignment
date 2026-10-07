@@ -31,12 +31,12 @@ A box is ticked only with evidence: the command that was run and its output, or 
 - [ ] A user cannot read another user's emails, senders, or Slack status
 
 ### Compose and scheduling
-- [ ] Compose works end to end
-- [ ] CSV upload works; text file upload works
-- [ ] Valid, invalid, and duplicate counts are correct
+- [x] Compose works end to end — live 2026-10-07 on a test-mode backend (session from `POST /auth/test-login`, not Google): typed recipients, subject, and message; Send; summary; one `201`; toast; Scheduled; then Sent with Ethereal preview links. Plus 43 automated tests of the flow
+- [x] CSV upload works; text file upload works — live 2026-10-07, both through the real parse endpoint, see the log
+- [x] Valid, invalid, and duplicate counts are correct — live 2026-10-07: a file with 250 addresses, 8 bad values, and 12 repeats showed 250, 8, and 12
 - [ ] Backend rejects invalid recipients sent directly to the API
-- [ ] Confirmation summary shows count, start, delay, and hourly limit
-- [ ] Multiple senders supported and selectable
+- [x] Confirmation summary shows count, start, delay, and hourly limit — and the sender and subject; it opens before anything is sent to the server
+- [x] Multiple senders supported and selectable — the From menu lists the senders that can send; "Add sender" made a second Ethereal mailbox live (`201`) and chose it
 
 ### Queue and persistence
 - [x] Rows persist in PostgreSQL — one transaction per campaign; atomicity tested across insert batches
@@ -72,11 +72,11 @@ A box is ticked only with evidence: the command that was run and its output, or 
 
 ### Dashboard
 - [x] Bull Board reachable and protected — AT-10, and viewed in a browser with live jobs on 2026-10-07
-- [ ] Scheduled view correct
-- [ ] Sent view correct
-- [ ] Loading states
-- [ ] Empty states
-- [ ] Error states
+- [x] Scheduled view correct — live 2026-10-07 with 60 emails over three server pages, and two that the hourly limit had moved shown at their new time
+- [x] Sent view correct — live 2026-10-07: sent emails newest first, two failed ones with the worker's reason, and the status filter
+- [x] Loading states — skeleton rows at the real rows' positions, measured with list requests held back four seconds
+- [x] Empty states — live as a user with no emails
+- [x] Error states — live with the API stopped: the loaded list kept its rows and said they might be stale, the other showed the error with Retry
 - [ ] Layout matches the Figma frame by frame
 
 ### Engineering
@@ -112,6 +112,13 @@ A box is ticked only with evidence: the command that was run and its output, or 
 | 2026-10-07 | Queue dashboard with live jobs | **Passed** | The API (`npm run dev -w backend`) with `BULL_BOARD_USER` and `BULL_BOARD_PASSWORD` set. `GET /admin/queues` without credentials: `401` with the `Basic` challenge. With them, in a browser: the page loads under the application's normal security headers with no console errors, and lists `email-send` (9 jobs: 7 delayed, 2 completed), `notifications` (1 completed, the morning's Slack alert), and `search-index` (0), each marked "No workers". The worker was then started: the labels cleared, the overdue deferred email from the AT-8b check was sent through Ethereal (`wasDeferred: true`), and the board went to 6 delayed and 5 completed, with one job on `search-index`. The completed job's detail shows its five identifiers and its result, nothing else. `GET /ready` gave the same numbers. The credentials were supplied to the browser by a local relay that adds the header, so they were not typed or put in a URL. |
 | 2026-10-07 | Search on real data | **Passed, without the HTTP layer** | `npm run search:reindex -w backend` on the development database: 14 emails read, 14 documents written to `emails-v1-20261007t125645676z`, alias moved, `emails-v1` removed. The search service, called directly for the owner of the AT-8b emails: `at8b` finds the three, all `sent`, including the one sent minutes before by the worker; `hourly lim` with `status=sent` finds them with `hourly` and `limit` highlighted; the same search for another user finds none. Not done: the same through `GET /api/search/emails` with a browser session, which needs a Google sign-in. That path is covered by AT-9 against the test index. |
 | 2026-10-07 | Login from the dashboard's login page | **Passed** | `http://localhost:5173/login`, served by Vite with `/api` and `/auth` proxied to the API. "Login with Google" led to Google's page ("Sign in to continue to REACHINBOX") with the callback `http://localhost:4000/auth/google/callback`, PKCE, state, and nonce in the request. The account owner signed in there. The browser came back to `http://localhost:5173/scheduled` with `GET /api/auth/me` answering `200`. |
+| 2026-10-07 | *How the dashboard and Compose checks were made* | | From a worktree, while another checkout's servers held ports 4000 and 5173. A second API and worker were started from this worktree with `NODE_ENV=test` on a database, a Redis database, and a search index of their own, behind a second Vite server on port 5174 that the API was told is the dashboard's origin. The session came from `POST /auth/test-login`, which exists only in test mode; **Google sign-in was not part of these checks** (it was verified from the login page on 2026-10-07, below). Mail went through real Ethereal mailboxes that the API created. Everything else was the real code: the same API, BullMQ worker, PostgreSQL, Redis, and Elasticsearch. |
+| 2026-10-07 | Scheduled view against the API | **Passed** | 60 emails scheduled through the API for the next day: listed soonest first, "1–25 of 60", pages 2 and 3 fetched with `page=2&pageSize=25` (`200`), `?page=9` corrected to `?page=3`. Five more for now with an hourly limit of 3: the worker sent three and moved two, shown at 8:30:00 PM for a 7:56:33 PM plan as "Rescheduled"; sidebar "Scheduled 62", "Sent 3". At 8:30 the worker sent the two. |
+| 2026-10-07 | Sent view, a failed email, and the filter | **Passed** | Two emails scheduled from a second sender that was then deactivated: the worker failed them, and the view showed "Failed" with "The sender was deactivated before this email was sent." on hover. Filter "All 5, Sent 3, Failed 2"; Failed requested `status=failed`. |
+| 2026-10-07 | Email detail | **Passed** | Opened from the lists: a sent email with its body (a list and a link), "Sent" and the time, the delivery facts, and a link to `https://ethereal.email/message/…`; a failed one with the reason and the back arrow to `/sent?status=failed`. An unknown ID (`404`) and a malformed one (`422`) both showed "This email does not exist". |
+| 2026-10-07 | The API stopped under the dashboard | **Passed** | The Scheduled list, already loaded, kept its 25 rows and said "Could not refresh this list. It may be out of date."; the Sent list, not yet loaded, showed "Could not load sent and failed emails" with Retry, the sidebar still there. With the API started again the list loaded on its next interval (`502`, then `200`) before Retry was pressed; Retry itself is covered by tests only. |
+| 2026-10-07 | Upload and the summary | **Passed** | A CSV with a header, 250 addresses, 8 bad values, 12 repeats in other capitals: `200`, "250 valid, 8 invalid, 12 duplicates", the bad rows at lines 252 to 259 with reasons. A `.txt` with three addresses, one already there: two added. A 1.4 MB file and a `.pdf`: refused in the browser, no request. A UTF-16 file named `.csv`: `422`, the server's message shown. The browser tool cannot work a file chooser, so each file was built in the page from real content and given to the same input a chooser fills. |
+| 2026-10-07 | Compose end to end | **Passed** | Typed in the real page: three recipients and one invalid entry (kept in the field with its message, then deleted), a subject, a message. Send opened "Schedule 3 emails?" with the sender, "Now", "2 seconds between emails", "200 emails an hour". A real double click on Schedule made one `POST /api/emails/schedule` (`201`); the counts went from 60 to 63 scheduled. Toast "3 emails scheduled"; the Scheduled view opened with the three at the top, the first already "Sending"; ten seconds later all three were in Sent, each with an Ethereal preview link. This check found one fault, which was fixed: text put into the To field without key presses was not split into addresses. |
 | 2026-10-07 | The shell with a real account | **Passed** | The sidebar showed the account's name and address and the picture Google supplies, "Scheduled 0" and "Sent 3" (the three emails of the AT-8b check), with the entry for the current address highlighted. Positions measured in the browser equal the Figma's (see `DESIGN.md`). |
 | 2026-10-07 | Sign out from the account menu | **Passed** | Chevron on the user card, then "Sign out": `POST /api/auth/logout` answered `204`, the next `GET /api/auth/me` answered `401`, and the application was on `/login`. Going Back landed on `/login` again and showed nothing of the account. |
 | | Slack disconnect and reconnect | Not done | Covered against the stand-in only (revoke called, row deleted, alerts stop; reconnect replaces the channel). Doing it live revokes the installation and needs the owner to approve again. |

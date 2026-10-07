@@ -12,16 +12,22 @@ export function messageEditor(): Editor {
   return (element as HTMLElement & { editor: Editor }).editor;
 }
 
-/** Types `text` at the cursor. */
+/**
+ * Types `text` at the cursor.
+ *
+ * Without the editor's `focus()` command, on purpose: Tiptap focuses on the
+ * next animation frame, and a test that had gone on to another field by then
+ * would have the focus taken from it and its typing land in the message.
+ */
 export function writeMessage(text: string): void {
   act(() => {
-    messageEditor().chain().focus().insertContent(text).run();
+    messageEditor().commands.insertContent(text);
   });
 }
 
 /** Selects everything in the message. */
 export function selectMessage(): void {
   act(() => {
-    messageEditor().chain().focus().selectAll().run();
+    messageEditor().commands.selectAll();
   });
 }

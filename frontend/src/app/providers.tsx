@@ -1,5 +1,6 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
+import { ToastProvider } from '../components/ui/Toast';
 import { forgetSession } from '../hooks/useAuth';
 import { onUnauthorized } from '../services/api';
 
@@ -28,7 +29,7 @@ export function AppProviders({
   return (
     <QueryClientProvider client={queryClient}>
       <SessionWatcher />
-      {children}
+      <ToastProvider>{children}</ToastProvider>
     </QueryClientProvider>
   );
 }

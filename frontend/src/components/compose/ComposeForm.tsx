@@ -16,10 +16,10 @@ import { LeaveGuard } from './LeaveGuard';
 import { NumberField } from './NumberField';
 import { RecipientsField } from './RecipientsField';
 import { RichTextEditor } from './RichTextEditor';
+import { ScheduleSummaryDialog } from './ScheduleSummaryDialog';
 import { SenderSelect } from './SenderSelect';
 import { SendLaterPopover } from './SendLaterPopover';
-
-const NOT_YET = 'This part of the form is added in a later step';
+import { useComposeSubmit } from './useComposeSubmit';
 
 /**
  * The Compose form, laid out on the Figma's frame: From, To, Subject, the two
@@ -43,6 +43,7 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
     mode: 'onTouched',
   });
   const { errors, dirtyFields } = form.formState;
+  const submit = useComposeSubmit(form);
   const values = useWatch({ control: form.control });
   const sender = senders.find((candidate) => candidate.id === values.senderId);
   const startAt = values.startAt ?? null;
@@ -62,8 +63,20 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
   };
 
   return (
-    <form noValidate onSubmit={(event) => event.preventDefault()} className="min-h-dvh pb-10">
-      <LeaveGuard active={hasWork(values)} />
+    <form
+      noValidate
+      onSubmit={(event) => void form.handleSubmit(submit.open)(event)}
+      className="min-h-dvh pb-10"
+    >
+      <LeaveGuard active={hasWork(values) && !submit.scheduled} />
+      <ScheduleSummaryDialog
+        values={submit.review}
+        sender={senders.find((candidate) => candidate.id === submit.review?.senderId)}
+        isPending={submit.isPending}
+        error={submit.error}
+        onConfirm={submit.confirm}
+        onCancel={submit.cancel}
+      />
 
       <PageHeader back={back} title="Compose New Email">
         {startAt ? (
@@ -82,9 +95,8 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
             >
               <button
                 type="submit"
-                disabled
-                title={NOT_YET}
-                className="ml-2 inline-flex h-(--size-control) min-w-[6.3125rem] items-center justify-center rounded-full border border-primary px-6 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={submit.isPending || submit.scheduled}
+                className="ml-2 inline-flex h-(--size-control) min-w-[6.3125rem] items-center justify-center rounded-full border border-primary px-6 text-sm text-primary transition-colors hover:bg-primary-tint disabled:cursor-progress disabled:opacity-60"
               >
                 {startAt ? 'Send Later' : 'Send'}
               </button>

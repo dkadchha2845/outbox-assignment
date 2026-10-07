@@ -150,8 +150,8 @@ frontend/src/
 - Lists: one table component for both views (`components/emails/`). The page number and the Sent view's status filter are in the address (D-57); the server pages. Each list has four states, all in `EmailListPanel`: skeleton rows in the real rows' geometry, the rows, an empty state, and an error with Retry. A list that has rows and fails to refresh keeps them and says they may be stale.
 - Failures: a request that fails becomes an `ErrorState` where its data would have been. An error thrown while a screen renders is caught by an `ErrorBoundary` inside the shell, so the sidebar stays; one outside the shell reaches the route's error page.
 - An email's body is never inserted as HTML: it is parsed into an inert document and rebuilt as React elements from the server's allowlist (D-56). Its typography is one stylesheet (`styles/email-body.css`) shared by the detail view and the editor.
-- Forms: React Hook Form with Zod.
-- Rich text: Tiptap, matching the Figma toolbar. The server sanitizes the HTML.
+- Compose: one React Hook Form whose Zod schema (`components/compose/compose-schema.ts`) mirrors the server's rules and takes the chosen sender's limits. The senders are fetched before the form is mounted. Recipients are chips; an uploaded list is parsed by the server, and typed addresses are checked with a copy of the server's rule (`lib/recipients.ts`). Send validates, shows a summary, and only on confirmation posts, once, with the visit's Idempotency-Key (D-59); a refusal that names a field is put on that field. Leaving with unsent work asks first.
+- Rich text: Tiptap, cut down to what the server's allowlist keeps (D-58), with the Figma's toolbar. The server sanitizes the HTML.
 - Accessible primitives: Radix (popover, dropdown menu, dialog).
 - Search: a `q` query parameter on the list routes switches the data source from the PostgreSQL list endpoint to the Elasticsearch search endpoint.
 

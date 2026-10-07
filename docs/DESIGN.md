@@ -68,9 +68,18 @@ What differs, on purpose: the Figma shows a received email ("to me"), and this i
 
 **States the Figma does not draw (Phase 15).** Loading is skeleton rows in `surface`, in the real rows' geometry. Empty and error are a centred icon on a `surface` (or `danger-tint`) disc, a 16 px semibold title, a line of `muted` text, and an action drawn as the outlined green button. The Sent view's status filter is three small pills, the active one on `primary-tint` like the active sidebar item; it appears only once something has failed. Page controls are a range ("26–50 of 785") in `muted` and two chevrons in `icon`, at the bottom right, only when there is more than one page.
 
-**Compose (Phase 16).** Measured in the browser on a 1440 px window, against the Figma's frame: title at x = 50 with its centre at y = 35; Send 101 × 36 with its right edge at x = 1424 and the clock to its left; labels at x = 200 and fields at x = 254; the From select 38 high centred at y = 109; the To row from y = 137 to 193 and Subject from 193 to 249, each with a 1 px `line` rule under it; the number boxes 71 × 40 at (372, 259) and (558, 259), the Figma's being at 372 and 556; the editor area from (200, 315), 1040 × 474, on `surface-sunken` with radius 10.
+**Compose (Phase 16).** Measured in the browser on a 1440 px window, against the Figma's frames: title at x = 50 with its centre at y = 35; Send 101 × 36 with its right edge at x = 1424 and the clock to its left; labels at x = 200 and fields at x = 254; the From select 38 high centred at y = 109; the To row from y = 137 to 193 and Subject from 193 to 249, each with a 1 px `line` rule under it; the number boxes 71 × 40 at (372, 259) and (558, 259), the Figma's being at 372 and 556; the editor area from (200, 315), 1040 × 474, on `surface-sunken` with radius 10 and a white toolbar 42 high in it; chips 28 high with a `primary` border on `primary-tint`, 4 px apart, three shown and the rest as "+N"; the Send Later popover at (1104, 75), 320 wide, radius 12, with `shadow-popover`, presets 35 px apart, Done 86 × 34 (the Figma's popover is at (1102, 75)).
 
-![The Figma's Compose frame above the application's](design/compose-comparison.png)
+![The Figma's two Compose frames above the application's](design/compose-comparison.png)
+
+What differs, on purpose:
+
+- The toolbar is above the message, not under its first line (D-58), so with an empty editor the placeholder and the toolbar are in the opposite order to the Figma's.
+- The paperclip and the attachment under the editor are left out (PRD, OQ-2). In the toolbar, "Remove formatting" stands where the Figma has what looks like line spacing, which the server's allowlist cannot carry.
+- A chip has a small remove button, which the Figma does not draw. The number boxes start with the chosen sender's limits in them, where the Figma shows the placeholder "00".
+- The popover's date field is the browser's own, so it reads "dd/mm/yyyy, --:--" in the browser's format where the Figma has "Pick date & time"; that text is the field's label for a screen reader. A line under the presets names the time zone, and "Send now instead" appears once a time is set.
+- Under the To row, after an upload, is a summary the Figma has no counterpart for (FR-11): the file, the server's three counts, and the rows it left out.
+- The schedule summary (FR-12) and "Discard this email?" are dialogs in the popover's idiom: white, radius 12, the same shadow, a text button and an outlined one. The confirmation toast is `ink` with white text at the bottom of the window.
 
 ## 3. Colors
 

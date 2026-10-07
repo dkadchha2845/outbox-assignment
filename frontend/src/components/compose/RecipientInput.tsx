@@ -7,6 +7,9 @@ export const VISIBLE_CHIPS = 3;
 /** A list this long is not drawn in full even when opened: thousands of chips help nobody. */
 const MAX_CHIPS_DRAWN = 300;
 
+/** What ends one address and starts the next: a comma, a semicolon, or any white space. */
+const SEPARATOR = /[\s,;]/;
+
 const chip =
   'inline-flex h-7 max-w-full items-center rounded-full border border-primary bg-primary-tint text-sm text-black';
 
@@ -14,9 +17,9 @@ const count = (value: number): string => value.toLocaleString('en-US');
 
 /**
  * The "To" field: the recipients as the Figma's green chips, and a text field
- * after them for typing more. An address is added on Enter, a comma, a
- * semicolon, a space, a paste, or on leaving the field; what is not an
- * address stays in the field and is reported through `onProblem`.
+ * after them for typing more. An address is added on Enter, on a comma, a
+ * semicolon, or a space after it, on a paste, and on leaving the field; what
+ * is not an address stays in the field and is reported through `onProblem`.
  */
 export function RecipientInput({
   id,
@@ -54,8 +57,8 @@ export function RecipientInput({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' || event.key === ',' || event.key === ';' || event.key === ' ') {
-      // Enter must not submit the form, and the separator is not part of an address.
+    if (event.key === 'Enter') {
+      // Enter adds the address. It must not submit the form.
       event.preventDefault();
       enter(draft);
     } else if (event.key === 'Backspace' && draft === '' && value.length > 0) {
@@ -123,8 +126,13 @@ export function RecipientInput({
         aria-invalid={invalid}
         aria-describedby={describedBy}
         onChange={(event) => {
-          setDraft(event.target.value);
-          if (event.target.value === '') onProblem(null);
+          const text = event.target.value;
+          // A separator ends an address. It is looked for in the text, not in
+          // the key that was pressed: a phone's keyboard, dictation, and
+          // autofill put text in the field without pressing keys.
+          if (SEPARATOR.test(text)) return enter(text);
+          setDraft(text);
+          if (text === '') onProblem(null);
         }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
