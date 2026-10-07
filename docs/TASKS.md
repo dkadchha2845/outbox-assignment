@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 to 16.4 done.
+Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 to 16.5 done.
 
 ## Rules
 
@@ -1015,14 +1015,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 18: the file line, the counts (including ones larger than the lists sent), singulars, no column; the tables hidden, shown, their cells, the truncation note, hidden again, not offered, an empty value; "valid" after a removal, after a typed address, with addresses already in the list; dismissal; replacement by a refused file. Eighteen deliberate breaks: seventeen failed a test, and the one that did not was the correct code, where what was written was wrong: the count of removed addresses had the addresses that were there already subtracted from it a second time. Fixed, with a test.
 - **Done when:** verified with a file containing all three kinds. Done 2026-10-07 on the test-mode backend with the CSV of Task 16.3 (250 addresses, 8 bad values, 12 repeats): "leads.csv · 270 rows · addresses from the “email” column", "250 valid, 8 invalid, 12 duplicates"; the eight invalid rows at lines 252 to 259 with "Not an email address", the twelve duplicates from line 260; removing one chip made it "249 valid" with "1 removed by you".
 
-### TASK 16.5 — Scheduling controls · NOT STARTED
+### TASK 16.5 — Scheduling controls · COMPLETED
 - **Purpose:** Start time, delay, hourly limit.
 - **Depends on:** 16.1.
-- **Files:** `SendLaterPopover.tsx`, numeric inputs.
-- **Notes:** Popover per the Figma with presets and a date-time field; inputs validated against the selected sender's bounds; times shown in the local zone with the zone named.
+- **Files:** `frontend/src/components/compose/SendLaterPopover.tsx`, `frontend/src/lib/send-later.ts`; `NumberField.tsx` and `ComposeForm.tsx`.
+- **Notes:** The Figma's popover, hung from the clock and Send together so that its right edge is Send's: a date-and-time field, the four presets, the zone the times are in by name, Cancel and Done. "Tomorrow" on its own is this time tomorrow, to the minute. A choice takes effect on Done, which applies the form schema's own rule for a start time, so the popover and the form cannot disagree; Cancel, Escape, and a click outside change nothing, and an abandoned choice is not remembered. With a time set the button reads "Send Later", the time is written beside the clock, the clock turns green as in the Figma's third frame, and the popover offers "Send now instead". The two number boxes carry the chosen sender's range as `min` and `max` and as a description for screen readers, and say the bound when a value is outside it.
 - **Acceptance:** Choosing a time switches the button to "Send Later"; out-of-range values show the bound.
-- **Tests:** presets compute the right time; bounds validation; keyboard operation and focus return.
-- **Done when:** verified in the browser.
+- **Tests:** 37: the presets from a fixed clock, across a month, a year, and a leap day; the field's value both ways; the popover's contents, zone, and minimum; a preset, "Tomorrow", a typed time, Cancel, an abandoned choice, reopening, "Send now instead"; a time in the past, more than a year away, and none; Enter, Space, and Escape with the focus returned to the clock; the boxes' ranges and five out-of-range values with their messages. Twenty-one deliberate breaks, each failing a test.
+- **Done when:** verified in the browser. Done 2026-10-07: the popover opened at (1104, 75), 320 wide with radius 12, its right edge on Send's at x = 1424 (the Figma's is at (1102, 75)), presets 35 px apart, Done 86 × 34; it named the zone as "Asia/Calcutta (GMT+5:30)"; "Tomorrow, 10:00 AM" and Done closed it, the button read "Send Later", and "Starts Thu, Oct 8, 10:00 AM" stood beside a green clock. One thing was corrected after the first look: the browser's own calendar button showed beside the Figma's icon; it is now invisible and on top of the icon, so a click on the icon opens the browser's picker.
 
 ### TASK 16.6 — Submission flow · NOT STARTED
 - **Purpose:** FR-12, FR-13.

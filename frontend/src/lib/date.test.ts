@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatDayTime,
   formatFullDateTime,
   formatMessageDate,
   formatRowTime,
@@ -82,5 +83,19 @@ describe('timeZoneLabel', () => {
 
   it("uses the browser's zone when none is given", () => {
     expect(timeZoneLabel({ now })).toContain(new Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+});
+
+describe('formatDayTime', () => {
+  it('writes the day and the time of a chosen moment', () => {
+    expect(formatDayTime('2026-10-08T14:00:00.000Z', NY)).toBe('Thu, Oct 8, 10:00 AM');
+  });
+
+  it('adds the year when it is not this year', () => {
+    expect(formatDayTime('2027-01-04T15:30:00.000Z', NY)).toBe('Mon, Jan 4, 2027, 10:30 AM');
+  });
+
+  it('does not show "Invalid Date"', () => {
+    expect(formatDayTime('x', NY)).toBe('Unknown time');
   });
 });

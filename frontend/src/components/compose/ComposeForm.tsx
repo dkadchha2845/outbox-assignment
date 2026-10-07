@@ -1,16 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Clock } from 'lucide-react';
 import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { formatDayTime } from '../../lib/date';
 import type { Sender } from '../../types/api';
 import { PAGE_COLUMN, PageHeader } from '../layout/PageHeader';
 import { initialSender } from '../../hooks/useSenders';
-import { composeSchema, emptyCompose, hasWork, type ComposeValues } from './compose-schema';
+import {
+  composeSchema,
+  emptyCompose,
+  hasWork,
+  MAX_DELAY_SECONDS,
+  type ComposeValues,
+} from './compose-schema';
 import { FieldError, FieldRow } from './Field';
 import { LeaveGuard } from './LeaveGuard';
 import { NumberField } from './NumberField';
 import { RecipientsField } from './RecipientsField';
 import { RichTextEditor } from './RichTextEditor';
 import { SenderSelect } from './SenderSelect';
+import { SendLaterPopover } from './SendLaterPopover';
 
 const NOT_YET = 'This part of the form is added in a later step';
 
@@ -37,6 +44,10 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
   });
   const { errors, dirtyFields } = form.formState;
   const values = useWatch({ control: form.control });
+  const sender = senders.find((candidate) => candidate.id === values.senderId);
+  const startAt = values.startAt ?? null;
+  const minDelay = sender ? sender.limits.minDelayMs / 1000 : undefined;
+  const maxHourly = sender?.limits.hourlyLimit;
 
   /**
    * Choosing another sender changes what the two numbers may be. A number the
@@ -55,24 +66,37 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
       <LeaveGuard active={hasWork(values)} />
 
       <PageHeader back={back} title="Compose New Email">
-        <button
-          type="button"
-          disabled
-          aria-label="Send later"
-          title={NOT_YET}
-          className="flex size-8 items-center justify-center rounded-full text-icon disabled:cursor-not-allowed"
-        >
-          <Clock className="size-5" aria-hidden />
-        </button>
-        <button
-          type="submit"
-          disabled
-          title={NOT_YET}
-          className="ml-2 inline-flex h-(--size-control) min-w-[6.3125rem] items-center justify-center rounded-full border border-primary px-6 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          Send
-        </button>
+        {startAt ? (
+          <p className="mr-1 hidden text-xs text-muted sm:block">
+            Starts{' '}
+            <time dateTime={startAt.toISOString()}>{formatDayTime(startAt.toISOString())}</time>
+          </p>
+        ) : null}
+        <Controller
+          control={form.control}
+          name="startAt"
+          render={({ field }) => (
+            <SendLaterPopover
+              value={field.value}
+              onChange={(next) => form.setValue('startAt', next, { shouldValidate: true })}
+            >
+              <button
+                type="submit"
+                disabled
+                title={NOT_YET}
+                className="ml-2 inline-flex h-(--size-control) min-w-[6.3125rem] items-center justify-center rounded-full border border-primary px-6 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {startAt ? 'Send Later' : 'Send'}
+              </button>
+            </SendLaterPopover>
+          )}
+        />
       </PageHeader>
+      {errors.startAt ? (
+        <p role="alert" className="-mt-2 pr-4 text-right text-xs text-danger">
+          {errors.startAt.message}
+        </p>
+      ) : null}
 
       <main className={`mt-5 ${PAGE_COLUMN}`}>
         <div className="flex h-[2.375rem] items-center">
@@ -127,7 +151,13 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
               id="delay"
               label="Delay between 2 emails"
               step="any"
-              min={0}
+              min={minDelay ?? 0}
+              max={MAX_DELAY_SECONDS}
+              hint={
+                minDelay === undefined
+                  ? undefined
+                  : `In seconds, from ${minDelay} to ${MAX_DELAY_SECONDS}`
+              }
               invalid={errors.delaySeconds !== undefined}
               registration={form.register('delaySeconds', { valueAsNumber: true })}
             />
@@ -140,6 +170,8 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
               labelGap="mr-1.5"
               step={1}
               min={1}
+              max={maxHourly}
+              hint={maxHourly === undefined ? undefined : `From 1 to ${maxHourly} emails an hour`}
               invalid={errors.hourlyLimit !== undefined}
               registration={form.register('hourlyLimit', { valueAsNumber: true })}
             />

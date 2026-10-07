@@ -94,6 +94,25 @@ export function formatMessageDate(iso: string, { timeZone, now = new Date() }: D
   );
 }
 
+/** A day and a time, for a moment that has been chosen: "Thu, Oct 8, 10:00 AM". */
+export function formatDayTime(iso: string, { timeZone, now = new Date() }: DateOptions = {}) {
+  const date = parse(iso);
+  if (!date) return 'Unknown time';
+  const sameYear = yearOf(date, timeZone) === yearOf(now, timeZone);
+  return format(
+    date,
+    {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(sameYear ? {} : { year: 'numeric' }),
+      hour: 'numeric',
+      minute: '2-digit',
+    },
+    timeZone,
+  );
+}
+
 /** The zone times are shown in, named: "Asia/Kolkata (GMT+5:30)". */
 export function timeZoneLabel({ timeZone, now = new Date() }: DateOptions = {}): string {
   const zone = timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
