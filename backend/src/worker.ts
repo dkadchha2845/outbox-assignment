@@ -55,17 +55,9 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
   });
   await worker.waitUntilReady();
 
-  logger.info(
-    {
-      event: 'WORKER_STARTED',
-      concurrency: config.worker.concurrency,
-      mailTransport: config.mail.transport,
-      redisHost: describeConfig(config).redisHost,
-      sending: config.sending,
-    },
-    'Worker waiting for jobs',
-  );
-
+  // Before anything says "started". Whoever is watching for that line may
+  // send a signal the moment they read it, and a signal that arrives before
+  // these handlers exist kills the process outright, with no shutdown at all.
   registerShutdown({
     // Longer than the API: a send in progress is allowed to finish.
     timeoutMs: 30_000,
@@ -85,6 +77,17 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     ],
     onEvent: shutdownLogger(logger),
   });
+
+  logger.info(
+    {
+      event: 'WORKER_STARTED',
+      concurrency: config.worker.concurrency,
+      mailTransport: config.mail.transport,
+      redisHost: describeConfig(config).redisHost,
+      sending: config.sending,
+    },
+    'Worker waiting for jobs',
+  );
 }
 
 function loadConfigOrExit(): Config {
