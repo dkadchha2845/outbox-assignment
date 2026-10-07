@@ -1,17 +1,12 @@
 import { Hash, X } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useSlackStatus } from '../../hooks/useSlack';
 import { useSlackOutcome } from '../../hooks/useSlackOutcome';
 import { SLACK_CONNECT_URL } from '../../services/slack';
+import { SlackConnection, SlackNote as Note } from './SlackConnection';
 
 /** The small outlined pill that starts the Slack flow: "Compose", at the size of a count. */
 const actionPill =
   'inline-flex h-(--size-pill) shrink-0 items-center rounded-full border border-primary px-2.5 text-xs font-medium text-primary-strong transition-colors hover:bg-primary-tint';
-
-/** A line of explanation under the row, starting where the row's label starts. */
-function Note({ children }: { children: ReactNode }) {
-  return <p className="mt-0.5 pr-5 pl-11 text-xs text-muted">{children}</p>;
-}
 
 /**
  * The "INTEGRATIONS" section of the sidebar: Slack, where a message goes when
@@ -47,10 +42,16 @@ export function SlackSection() {
             Connect
           </a>
         ) : null}
-        {slack?.connected ? (
+        {slack?.connected && slack.status === 'active' ? (
           <span className="inline-flex h-(--size-pill) shrink-0 items-center rounded-full border border-sent-line bg-sent-tint px-2 text-xs font-medium text-ink-soft">
             Connected
           </span>
+        ) : null}
+        {/* A connection Slack has stopped accepting: the way out is where "Connect" was. */}
+        {slack?.connected && slack.status !== 'active' && slack.configured ? (
+          <a href={SLACK_CONNECT_URL} aria-label="Reconnect Slack" className={actionPill}>
+            Reconnect
+          </a>
         ) : null}
       </div>
 
@@ -99,11 +100,7 @@ export function SlackSection() {
             : 'Slack is not set up on this server, so it cannot be connected.'}
         </Note>
       ) : (
-        <Note>
-          <span className="block truncate" title={`${slack.teamName} · ${slack.channelName}`}>
-            {slack.teamName} · {slack.channelName}
-          </span>
-        </Note>
+        <SlackConnection slack={slack} />
       )}
     </section>
   );

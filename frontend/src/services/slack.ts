@@ -13,3 +13,13 @@ export const SLACK_CONNECT_URL = `${API_BASE_URL}/api/slack/connect`;
 export function getSlackStatus(signal?: AbortSignal): Promise<SlackStatus> {
   return api.get<SlackStatus>('/api/slack/status', { signal });
 }
+
+/**
+ * `POST /api/slack/test`: posts a message that says it is a test to the
+ * connected channel, and waits for Slack's answer. Rejects with
+ * `SLACK_NOT_CONNECTED` (409) or `SLACK_ERROR` (502), whose messages are
+ * written for the user.
+ */
+export function sendSlackTest(): Promise<{ sent: true }> {
+  return api.post<{ sent: true }>('/api/slack/test');
+}
