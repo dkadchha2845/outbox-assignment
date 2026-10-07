@@ -48,6 +48,7 @@ describe('a worker that dies, or is stopped, while sending', () => {
       testEnv({
         LOG_LEVEL: 'info',
         MAIL_TRANSPORT: 'smtp',
+        MIN_SEND_DELAY_MS: '0',
         NODE_EXTRA_CA_CERTS: server().caFile ?? '',
         WORKER_LOCK_DURATION_MS: String(LOCK_MS),
         SMTP_SEND_TIMEOUT_MS: String(SEND_TIMEOUT_MS),
@@ -61,7 +62,9 @@ describe('a worker that dies, or is stopped, while sending', () => {
   /** Due emails from one sender on the local mail server, each with its queue job. */
   const dueEmails = async (count: number) => {
     const sender = await createLocalSmtpSender(db, config, server());
-    const campaign = await createCampaign(db, { senderId: sender.id });
+    // No gap between this sender's emails: these tests are about crashes, and
+    // need several sends in flight at once.
+    const campaign = await createCampaign(db, { senderId: sender.id, delayMs: 0 });
     const created = [];
     for (let sequence = 0; sequence < count; sequence += 1) {
       created.push(

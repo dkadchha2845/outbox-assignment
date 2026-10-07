@@ -6,6 +6,7 @@ import { createLogger, type AppLogger } from './lib/logger.js';
 import { registerShutdown, shutdownLogger } from './lib/shutdown.js';
 import { createEmailRepository } from './modules/emails/email.repository.js';
 import { createMailTransport } from './modules/mail/index.js';
+import { createSendLimiter } from './modules/rate-limit/limiter.js';
 import { smtpPasswordReader } from './modules/senders/smtp-password.js';
 import { createQueueConnection } from './redis/client.js';
 import { createEmailProcessor } from './workers/email-send.processor.js';
@@ -41,6 +42,21 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     },
   });
 
+  // The limiter's own connection. Like the worker's, it waits for Redis when
+  // Redis is away: with no answer from the limiter, nothing is sent.
+  const limiterConnection = createQueueConnection({
+    url: config.redis.url,
+    name: 'worker-limiter',
+    role: 'worker',
+    onError: (error) => {
+      logger.error({ event: 'REDIS_ERROR', err: error });
+    },
+  });
+  const limiter = createSendLimiter({
+    redis: limiterConnection,
+    windowMs: config.sending.windowMs,
+  });
+
   const worker = createEmailSendWorker({
     connection,
     concurrency: config.worker.concurrency,
@@ -50,6 +66,8 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
       transport,
       logger,
       claimStaleAfterMs: config.worker.claimStaleAfterMs,
+      limiter,
+      sendingLimits: config.sending,
     }),
     logger,
   });
@@ -70,6 +88,7 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
       {
         name: 'redis',
         run: () => {
+          limiterConnection.disconnect();
           connection.disconnect();
           return Promise.resolve();
         },

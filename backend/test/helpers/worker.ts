@@ -6,6 +6,7 @@ import {
   type EmailRepository,
 } from '../../src/modules/emails/email.repository.js';
 import type { MailTransport } from '../../src/modules/mail/transport.js';
+import type { SendLimiter } from '../../src/modules/rate-limit/limiter.js';
 import { createQueueConnection } from '../../src/redis/client.js';
 import { createEmailProcessor } from '../../src/workers/email-send.processor.js';
 import {
@@ -13,6 +14,7 @@ import {
   type EmailSendWorker,
 } from '../../src/workers/email-send.worker.js';
 import { testRedisUrl } from './env.js';
+import { noLimit } from './limiter.js';
 
 /**
  * Starts real workers on the test queue, with the real processor. Every worker
@@ -28,6 +30,12 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
     lockDurationMs?: number;
     /** How old a claim must be before it counts as abandoned. Short, in tests about that. */
     claimStaleAfterMs?: number;
+    /** How soon a job tries again after the database or limiter did not answer. */
+    postponeMs?: number;
+    /** The real limiter, in tests about pacing. Without it nothing is held back. */
+    limiter?: SendLimiter;
+    /** The system's sending bounds. Defaults to "no gap, effectively no limit". */
+    sendingLimits?: { maxPerWindow: number; minDelayMs: number };
   }) => Promise<EmailSendWorker>;
 } {
   const running: { worker: EmailSendWorker; disconnect: () => void }[] = [];
@@ -42,7 +50,16 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
   });
 
   return {
-    async start({ transport, concurrency = 5, emails, lockDurationMs, claimStaleAfterMs }) {
+    async start({
+      transport,
+      concurrency = 5,
+      emails,
+      lockDurationMs,
+      claimStaleAfterMs,
+      limiter,
+      sendingLimits,
+      postponeMs,
+    }) {
       const connection = createQueueConnection({
         url: testRedisUrl(),
         name: 'test-worker',
@@ -58,6 +75,9 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
           emails: emails ?? createEmailRepository(deps.db),
           transport,
           claimStaleAfterMs: claimStaleAfterMs ?? 70_000,
+          limiter: limiter ?? noLimit(),
+          ...(postponeMs === undefined ? {} : { postponeMs }),
+          sendingLimits: sendingLimits ?? { maxPerWindow: 100_000, minDelayMs: 0 },
           sleep: () => Promise.resolve(),
           logger: deps.logger,
         }),

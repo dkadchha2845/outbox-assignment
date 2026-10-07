@@ -77,7 +77,7 @@ For each `email-send` job (details in [QUEUE_DESIGN.md](QUEUE_DESIGN.md)):
 | Slack | works | works | works | works | retried, then recorded as failed |
 | Ethereal | works | retried with backoff | works | works | works |
 | Redis | `503` | paused | works | works | paused |
-| PostgreSQL | `503` | attempts fail and retry | `503` | works, possibly stale | paused |
+| PostgreSQL | `503` | paused: jobs wait and try again, no attempt used | `503` | works, possibly stale | paused |
 
 This isolation comes from structure, not from try/catch: indexing and notifications are their own queues with their own retries, so a failure there cannot fail an email job.
 

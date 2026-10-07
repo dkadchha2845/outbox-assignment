@@ -3,6 +3,8 @@ import { newId } from '../lib/ids.js';
 import type { AppLogger } from '../lib/logger.js';
 import type { EmailForSending, EmailRepository } from '../modules/emails/email.repository.js';
 import { buildMessage } from '../modules/mail/message.js';
+import { emailLimits } from '../modules/rate-limit/effective-limits.js';
+import type { SendLimiter, SlotDecision } from '../modules/rate-limit/limiter.js';
 import { MailSendError, type MailTransport, type SendResult } from '../modules/mail/transport.js';
 import type { SendEmailJob, SendEmailJobResult } from '../queues/email-queue.js';
 import { deferJob } from './defer.js';
@@ -11,7 +13,9 @@ import { deferJob } from './defer.js';
  * What happens when a `send-email` job runs. See docs/QUEUE_DESIGN.md, section 4.
  *
  *   1. Load the email. If it is gone or no longer waiting to be sent, stop.
- *   2. (Rate limiting slots in here in Phase 9.)
+ *   2. Ask the limiter whether this sender may send now. If not, put the job
+ *      back as a delayed job for as long as the limiter says, and stop. That
+ *      is not a failure and uses up no attempt.
  *   3. Claim it: one conditional UPDATE, SCHEDULED → PROCESSING. If no row
  *      changed, another attempt owns it; stop.
  *   4. Hand the message to the mail transport.
@@ -24,6 +28,15 @@ import { deferJob } from './defer.js';
  * The claim is taken immediately before the transport is called, so that the
  * window in which a crash can leave an email in PROCESSING is as short as it
  * can be.
+ *
+ * When the database or the limiter cannot be reached
+ * -------------------------------------------------
+ * Up to and including the claim, nothing has happened to the email. If one of
+ * those steps fails because PostgreSQL or Redis is not answering, the job is
+ * put back as a delayed job and tries again shortly. It does not use up one of
+ * the email's attempts, which are for SMTP, and it never ends as a failed job:
+ * a job that gave up here would leave its email SCHEDULED for ever with
+ * nothing left to send it.
  *
  * When a worker dies
  * ------------------
@@ -68,6 +81,12 @@ const MAX_REASON_LENGTH = 500;
 const shorten = (text: string): string =>
   text.length <= MAX_REASON_LENGTH ? text : `${text.slice(0, MAX_REASON_LENGTH - 1)}…`;
 
+/**
+ * How long a job waits before trying again when the database or the limiter
+ * could not be reached before anything had been done for the email.
+ */
+export const POSTPONE_MS = 15_000;
+
 /** Pauses between tries when recording a completed send fails. */
 const RECORD_RETRY_DELAYS_MS = [100, 500, 2000];
 
@@ -81,17 +100,25 @@ export interface EmailProcessorDependencies {
    * mistaken for a dead one. From the configuration (`worker.claimStaleAfterMs`).
    */
   claimStaleAfterMs: number;
+  /** Decides, across all workers, when each sender may send. */
+  limiter: SendLimiter;
+  /** The system's bounds on sending, which a sender or a campaign can only tighten. */
+  sendingLimits: { maxPerWindow: number; minDelayMs: number };
   now?: () => Date;
-  /** Replaced in tests so they do not wait. */
+  /** Pauses between tries at recording a send. Replaced in tests so they do not wait. */
   sleep?: (ms: number) => Promise<void>;
+  /** Overrides `POSTPONE_MS`. Shortened in tests. */
+  postponeMs?: number;
 }
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export type EmailProcessor = (job: SendEmailJob, token?: string) => Promise<SendEmailJobResult>;
 
 export function createEmailProcessor(deps: EmailProcessorDependencies): EmailProcessor {
   const { emails, transport } = deps;
   const now = deps.now ?? (() => new Date());
-  const sleep = deps.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep = deps.sleep ?? pause;
 
   return async function processSendEmail(job, token) {
     const { emailId, campaignId, senderId } = job.data;
@@ -160,36 +187,115 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
       throw new UnrecoverableError(reason);
     };
 
+    /**
+     * Something this job depends on did not answer, before anything was done
+     * for the email. Try again shortly, as a delayed job.
+     */
+    const postpone = (dependency: 'database' | 'limiter', error: unknown): Promise<never> => {
+      log.error({ event: 'EMAIL_JOB_POSTPONED', dependency, err: error });
+      // Called directly, without a queue job behind it: nothing to put back.
+      if (!token) throw error;
+      return deferJob(job, token, Date.now() + (deps.postponeMs ?? POSTPONE_MS));
+    };
+
     // --- 1. Load -------------------------------------------------------------------
-    const email = await emails.findForSending(emailId);
+    let email: EmailForSending | null;
+    try {
+      email = await emails.findForSending(emailId);
+    } catch (error) {
+      return postpone('database', error);
+    }
     if (!email) return skip('email_not_found');
     if (email.status === 'PROCESSING') return recoverClaimed(email);
     // Already sent, failed, or cancelled: nothing to do.
     if (email.status !== 'SCHEDULED') return skip(`status_${email.status.toLowerCase()}`);
 
+    // Two reasons an email will not be sent at all. Both are settled before
+    // the limiter is asked, so that neither takes a place from an email that
+    // will be.
+    const refusal =
+      // This job has lost its worker again and again without the email ever
+      // being claimed. Nothing was sent. Stop here, on the record, instead of
+      // passing the job to every worker in turn.
+      job.stalledCounter > MAX_JOB_STALLS
+        ? {
+            code: FAILURE_CODES.jobAbandoned,
+            reason:
+              `The worker stopped ${job.stalledCounter} times while starting to send this email. ` +
+              'Nothing was sent.',
+          }
+        : !email.sender.isActive
+          ? {
+              code: FAILURE_CODES.senderInactive,
+              reason: 'The sender was deactivated before this email was sent.',
+            }
+          : null;
+    if (refusal) {
+      const refusalToken = newId();
+      if (!(await emails.claim(emailId, refusalToken, now()))) return skip('claim_lost');
+      return failAs(refusalToken, refusal.code, refusal.reason);
+    }
+
+    // --- 2. Rate limit ---------------------------------------------------------------
+    // Before the claim: an email told to wait has nothing to undo.
+    const limits = emailLimits(deps.sendingLimits, email.sender, email.campaign);
+    let decision: SlotDecision;
+    try {
+      decision = await deps.limiter.acquire({
+        senderId: email.sender.id,
+        emailId,
+        limit: limits.hourlyLimit,
+        gapMs: limits.minDelayMs,
+      });
+    } catch (error) {
+      // No answer means no send.
+      return postpone('limiter', error);
+    }
+
+    if (decision.kind === 'wait') {
+      log.info({
+        event: 'EMAIL_RATE_LIMITED',
+        waitMs: decision.waitMs,
+        until: new Date(decision.until).toISOString(),
+        deferredByLimit: decision.deferredByLimit,
+      });
+      if (!token) return { outcome: 'skipped', reason: 'waiting_for_slot' };
+      // The wait is a delayed job in Redis, not a timer here: it survives a
+      // restart and holds no worker slot. The limiter gave a duration, which
+      // is added to this host's clock, the one BullMQ on this host goes by.
+      return deferJob(job, token, Date.now() + decision.waitMs);
+    }
+
+    log.info({
+      event: 'EMAIL_SEND_RELEASED',
+      releasedAt: decision.releasedAt,
+      windowStart: decision.windowStart,
+      sentInWindow: decision.sentInWindow,
+      limit: limits.hourlyLimit,
+      gapMs: limits.minDelayMs,
+    });
+    if (decision.limitReached) {
+      log.warn({
+        event: 'SENDER_LIMIT_REACHED',
+        windowStart: new Date(decision.windowStart).toISOString(),
+        limit: limits.hourlyLimit,
+      });
+    }
+    // The fraction of a second that makes the gap exact. See INLINE_WAIT_MAX_MS.
+    if (decision.startInMs > 0) await pause(decision.startInMs);
+
     // --- 3. Claim ------------------------------------------------------------------
     const claimToken = newId();
-    if (!(await emails.claim(emailId, claimToken, now()))) return skip('claim_lost');
+    let claimed: boolean;
+    try {
+      claimed = await emails.claim(emailId, claimToken, now());
+    } catch (error) {
+      // The place the limiter gave is lost, which errs toward sending less.
+      return postpone('database', error);
+    }
+    if (!claimed) return skip('claim_lost');
 
     const fail = (code: string, reason: string): Promise<never> => failAs(claimToken, code, reason);
-
-    // This job has lost its worker again and again without the email ever
-    // being claimed. Nothing was sent. Stop here, on the record, instead of
-    // passing the job to every worker in turn.
-    if (job.stalledCounter > MAX_JOB_STALLS) {
-      return fail(
-        FAILURE_CODES.jobAbandoned,
-        `The worker stopped ${job.stalledCounter} times while starting to send this email. ` +
-          'Nothing was sent.',
-      );
-    }
-
-    if (!email.sender.isActive) {
-      return fail(
-        FAILURE_CODES.senderInactive,
-        'The sender was deactivated before this email was sent.',
-      );
-    }
 
     // --- 4. Send -------------------------------------------------------------------
     let result: SendResult;

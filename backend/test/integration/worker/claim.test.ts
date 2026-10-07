@@ -7,6 +7,7 @@ import { emailJobId, SEND_EMAIL_JOB } from '../../../src/queues/names.js';
 import { createEmailProcessor } from '../../../src/workers/email-send.processor.js';
 import { useTestDatabase } from '../../helpers/db.js';
 import { createCampaign, createEmail, failedAt, sentAt } from '../../helpers/factories.js';
+import { noLimit } from '../../helpers/limiter.js';
 import { captureLogs } from '../../helpers/logs.js';
 import { useTestQueue, waitFor } from '../../helpers/queue.js';
 import { useTestRedis } from '../../helpers/redis.js';
@@ -48,6 +49,8 @@ describe('the claim: one email, one send', () => {
       transport,
       logger: logs.logger,
       claimStaleAfterMs: 70_000,
+      limiter: noLimit(),
+      sendingLimits: { maxPerWindow: 100_000, minDelayMs: 0 },
     }),
   });
   const row = (id: string) => db.email.findUniqueOrThrow({ where: { id } });
@@ -125,6 +128,8 @@ describe('the claim: one email, one send', () => {
         transport: watching,
         logger: logs.logger,
         claimStaleAfterMs: 70_000,
+        limiter: noLimit(),
+        sendingLimits: { maxPerWindow: 100_000, minDelayMs: 0 },
       })(jobFor(email));
 
       expect(statusSeenByTransport).toEqual(['PROCESSING']);

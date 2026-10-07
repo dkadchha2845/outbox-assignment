@@ -56,9 +56,10 @@ Why database first: if jobs were added first and the commit then failed, workers
 1  load email + campaign + sender
      missing, or status is SENT / FAILED / CANCELLED  → return (no-op)
      status is PROCESSING                             → go to "recovering a claimed email" (§7)
+     the sender is inactive, or the job lost its worker too often → claim, mark FAILED, stop
 2  limiter.acquire(sender, email, effective limit, effective gap)
-     WAIT(until) → job.moveToDelayed(until, token); throw DelayedError
-     GO(startIn) → wait startIn ms (bounded, under 1 s) and continue
+     WAIT(waitMs) → job.moveToDelayed(this host's now + waitMs, token); throw DelayedError
+     GO(startIn)  → pause startIn ms (at most 500, usually 0) and continue
 3  claim: UPDATE Email SET status='PROCESSING', claimToken=$t, attemptCount=attemptCount+1,
                            processingStartedAt=now(), version=version+1
           WHERE id=$id AND status='SCHEDULED'
@@ -74,6 +75,8 @@ Why database first: if jobs were added first and the commit then failed, workers
 6  enqueue search-index job for this email
 7  if the limiter reported "limit reached" → enqueue the rate-limit-alert job
 ```
+
+If the database or the limiter does not answer in steps 1 to 3, the job is put back as a delayed job for 15 seconds and tries again (`EMAIL_JOB_POSTPONED`). Nothing has happened to the email at that point, so this uses up none of its attempts, which are for SMTP, and the job never ends as failed: a job that gave up there would leave its email `SCHEDULED` with nothing left to send it (D-42).
 
 The rate limiter runs before the claim. If it ran after, a job told to wait would have to undo its claim. The cost of this order is that a slot is occasionally spent on an email that turns out to be already handled, which errs toward sending less, never more.
 
@@ -179,7 +182,7 @@ What narrows the gap: the claim is taken immediately before the SMTP call; clean
 | Database | Unique `(campaignId, recipient)`, unique `bullJobId` | The same recipient twice in a campaign. |
 | Queue | Deterministic `jobId` | A second job for the same email. |
 | Worker | Conditional `UPDATE ... WHERE status = 'SCHEDULED'` | Two workers, or two attempts, both sending. |
-| Limiter | Reservation keyed by email | A retried attempt consuming a second slot. |
+| Limiter | A pending reservation is keyed by email | A job that asks twice (run twice, woken early, handed to another worker) taking two places. |
 
 ## 10. Concurrency
 

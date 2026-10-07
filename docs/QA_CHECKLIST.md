@@ -13,8 +13,8 @@ A box is ticked only with evidence: the command that was run and its output, or 
 | AT-3 | Kill API and worker, restart before the scheduled time | Email sends once at the scheduled time | Automated with child processes | **Passes** (2026-10-07): `backend/test/acceptance/at-03-restart-persistence.test.ts`. `src/server.ts` and `src/worker.ts` run as separate processes, configured as in production, and are stopped with `SIGKILL`. After the kill the delayed job in Redis and the row in PostgreSQL are unchanged; after the restart the same job (same creation time, same due time) is still the only one, the API logs no repair, and the email is sent once within 1.5 s of its scheduled time, counted at a local TLS mail server. Variants: the due time passes while everything is down (sent once on restart, by the worker alone); three kill-and-restart rounds; a 20-email campaign. |
 | AT-4 | Submit the same request twice with one `Idempotency-Key`; add the same job twice | One campaign, one job per email, one send per email | Automated | **Passes** (2026-10-07): `backend/test/acceptance/at-04-idempotency.test.ts`. One campaign of six emails is attacked at every layer: the request sent seven times (five at once), every job re-added three ways, two extra jobs per email under other IDs, three workers, and two attempts turned away by the mail server so retries happen. Result: one campaign, six rows, six jobs unchanged, and the local SMTP server holds exactly one message per recipient. Removing the API's key check, the deterministic job ID, or the worker's claim each makes it fail. |
 | AT-5 | Limit 2 per window, 5 emails | 2 in the first window, 2 in the second, 1 in the third; none lost | Automated, short windows | |
-| AT-6 | Three worker processes, many emails | No email sent twice; no window above the limit | Automated with child processes | |
-| AT-7 | Gap of 2 seconds | Every pair of consecutive sends for a sender is at least 2 s apart | Automated | |
+| AT-6 | Three worker processes, many emails | No email sent twice; no window above the limit | Automated with child processes | **Passes** (2026-10-07): `backend/test/acceptance/at-06-07-rate-limit-across-workers.test.ts`. Three `src/worker.ts` processes, fifteen slots, 58 emails from three senders all due at once, two-second windows. Each email is released and sent exactly once; no sender's window is above its limit (8 and 5); both limited senders filled windows. Giving each process its own counters, as an in-memory limiter would have, makes the test fail. |
+| AT-7 | Gap of 2 seconds | Every pair of consecutive sends for a sender is at least 2 s apart | Automated | **Passes** (2026-10-07): same test. A sender with a 2,000 ms delay sends six emails through three processes; the smallest time between consecutive releases, on Redis's clock, is asserted `>= 2000` with no tolerance, and first to last is at least ten seconds. `limiter-gap.test.ts` asserts the same from racing connections. |
 | AT-8a | Slack connected, limit reached | Exactly one alert request for the window | Automated against a stub | |
 | AT-8b | Slack connected, limit reached | A real message appears in the channel | Live | |
 | AT-8c | Slack disconnected, limit reached | No Slack call; emails continue; no errors | Automated | |
@@ -52,9 +52,9 @@ A box is ticked only with evidence: the command that was run and its output, or 
 
 ### Throughput
 - [x] Concurrency configurable through `WORKER_CONCURRENCY` — `concurrency.test.ts`: the peak number of simultaneous sends equals the setting, in-process (1, 2, 5) and for the real worker process (1, 3)
-- [ ] Minimum delay configurable and enforced
-- [ ] Hourly limit configurable and enforced
-- [ ] Limiting holds across multiple worker processes
+- [x] Minimum delay configurable and enforced — AT-7; `limiter-gap.test.ts`; the strictest of the system, sender, and campaign values applies
+- [x] Hourly limit configurable and enforced — `limiter.test.ts` (30 emails over five racing connections: 7, 7, 7, 7, 2) and AT-6
+- [x] Limiting holds across multiple worker processes — AT-6 and AT-7 with three real worker processes
 - [ ] Rate-limited emails are rescheduled, not dropped
 - [ ] 1,000-email scenario run and results recorded
 

@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Status: sections 5, 6 and 8 describe the limiter as built (Tasks 9.2 and 9.3); the worker uses it from Task 9.4 · 2026-10-07
+Status: sections 5, 6, 8 and 10 describe the limiter as built and as the worker uses it (Tasks 9.2 to 9.4) · 2026-10-07
 
 ## 1. Requirements
 
@@ -105,11 +105,11 @@ Points worth stating:
 
 The search for a window looks at most 500 windows ahead. An email beyond that is told to come back at that edge without a place being kept. With the default settings this cannot happen (10,000 recipients at 200 an hour is 50 windows); it bounds the script's running time for extreme settings such as one email an hour.
 
-What the worker does with the result (wired in Task 9.4):
+What the worker does with the result:
 
 - `WAIT`: `job.moveToDelayed(now + waitMs)`. The job leaves the worker and sits in Redis until its time. If the wait was caused by a full window, the worker also writes `deferredUntil` on the row and logs `EMAIL_RESCHEDULED`.
-- `GO`: pause for `startIn` (usually zero), claim the row, send.
-- `limitReached`: enqueue the Slack alert job for that sender and window.
+- `GO`: pause for `startIn` (usually zero), claim the row, send. Each release is logged (`EMAIL_SEND_RELEASED`) with its time and window on Redis's clock.
+- `limitReached`: logged as `SENDER_LIMIT_REACHED`; from Phase 10 it also enqueues the Slack alert job for that sender and window.
 
 ## 7. Worked examples
 
@@ -166,8 +166,8 @@ Strict global order would need a single consumer per sender, which gives up the 
 
 ## 10. Failure behavior
 
-- Redis unavailable: the limiter cannot answer, and BullMQ cannot run either. Nothing is sent. The limiter fails closed by construction.
-- Worker dies after reserving and before sending: the retry gets the same reservation back if it is still current, or a fresh one if it went stale. At worst one slot goes unused.
+- Redis unavailable: the limiter cannot answer, and BullMQ cannot run either. Nothing is sent. The limiter fails closed by construction: the worker sends only on an explicit GO, and if asking fails for any reason the job is postponed, not sent and not failed.
+- Worker dies while its email waits for a place: the next worker to ask gets the same place. Worker dies after being told GO and before sending: that place was used and is not given back; the email takes a new one. At worst one slot goes unused, which errs toward sending less.
 - Limits changed while emails are queued: new reservations use the new values. Existing reservations keep their slots.
 
 ## 11. Slack alert trigger

@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 to 9.3 complete, Task 9.4 next.
+Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 to 9.4 complete, Task 9.5 next.
 
 ## Rules
 
@@ -621,13 +621,13 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Done when:** tests pass.
 - **Found along the way, fixed separately (`fix(worker)`):** one full test run failed in `worker process > exits 0 on SIGINT`, unrelated to the limiter, and did not recur in 3 more full runs, 23 runs of that file, or 48 start-and-signal cycles under load. Cause: `src/worker.ts` logged `WORKER_STARTED` before installing its signal handlers, so a signal sent the instant that line appeared killed the process with no graceful shutdown. An 80 ms stall between the two steps made the signal tests fail every time; with the handlers registered first, the same stall passes. The API was already in the right order.
 
-### TASK 9.4 — Distributed slot reservation · NOT STARTED
+### TASK 9.4 — Distributed slot reservation · COMPLETED
 - **Purpose:** Wire the limiter into the worker.
 - **Depends on:** 9.3, 6.6.
-- **Files:** worker, limiter.
-- **Notes:** Idempotent reservation per email and attempt; stale-reservation handling; bounded inline wait.
+- **Files:** `backend/src/workers/email-send.processor.ts`, `backend/src/worker.ts`, `backend/src/lib/log-events.ts`, `backend/test/integration/worker/rate-limited-worker.test.ts`, `backend/test/acceptance/at-06-07-rate-limit-across-workers.test.ts`, `backend/test/helpers/{limiter,worker}.ts`, `docs/{QUEUE_DESIGN,RATE_LIMITING,ARCHITECTURE,PRD}.md`.
+- **Notes:** The worker asks the limiter before the claim, with the limits from `emailLimits` (the strictest of system, sender, and campaign). On WAIT the job is put back as a delayed job for the duration given: it holds no worker slot and uses no attempt. On GO it pauses the fraction of a second it is told to, claims, and sends. Each release is logged with its time and window on Redis's clock (`EMAIL_SEND_RELEASED`), which is what the multi-process tests measure; the send that reaches the limit is logged as `SENDER_LIMIT_REACHED` (Phase 10 hangs the Slack alert on it). Emails that will not be sent (inactive sender, already sent, abandoned job) are settled before the limiter is asked and take no place. Idempotent pending reservations and overdue ones are covered by the limiter's own tests (9.2 and 9.3); reservations are per email, not per email and attempt, for the reason given in D-41. Found and fixed here: an error before the claim (the database or the limiter not answering) used one of the email's SMTP attempts, and after the last one the job was failed with its email still `SCHEDULED` for good. Such a job is now postponed as a delayed job and tried again, however long the outage (D-42). The worker's limiter has its own Redis connection.
 - **Acceptance (AT-6, AT-7):** Three worker processes: no duplicate sends, no window above the limit, spacing at least the gap.
-- **Tests:** AT-6 and AT-7 with child processes and the stream transport; idempotent and stale reservation tests.
+- **Tests:** AT-6 and AT-7 with child processes and the stream transport; the worker with the real limiter in-process (gap, per-sender pacing, a waiting email holds no worker slot and uses no attempt, limits per window, a retried attempt counts again, nothing is sent without the limiter's answer). Giving each process its own counters makes AT-6 fail.
 - **Done when:** AT-6 and AT-7 pass.
 
 ### TASK 9.5 — Rescheduling when the limit is reached · NOT STARTED

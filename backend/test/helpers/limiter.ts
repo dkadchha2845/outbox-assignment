@@ -82,3 +82,28 @@ export function perWindow(releases: { windowStart: number }[]): number[] {
   }
   return [...counts.entries()].sort(([a], [b]) => a - b).map(([, count]) => count);
 }
+
+/**
+ * A limiter that always says "go, now". For tests whose subject is something
+ * other than pacing: with the real one, several emails from one sender would
+ * be sent two seconds apart and those tests would take minutes. Tests about
+ * pacing use the real limiter.
+ */
+export function noLimit(): SendLimiter {
+  let released = 0;
+  return {
+    acquire() {
+      released += 1;
+      const now = Date.now();
+      return Promise.resolve({
+        kind: 'go',
+        startInMs: 0,
+        releasedAt: now,
+        windowStart: now - (now % 3_600_000),
+        sentInWindow: released,
+        limitReached: false,
+        wasDeferred: false,
+      });
+    },
+  };
+}

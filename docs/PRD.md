@@ -194,7 +194,7 @@ Each maps to an automated acceptance test in [QA_CHECKLIST.md](QA_CHECKLIST.md).
 | SMTP 5xx | Marked `FAILED` with the response. No retry. |
 | Redis restarts | AOF restores delayed jobs. Workers reconnect. |
 | Redis unavailable | API returns `503` for scheduling. Workers pause. No sends happen without the limiter. |
-| PostgreSQL unavailable | API returns `503`. Workers fail the attempt and retry. |
+| PostgreSQL unavailable | API returns `503`. Workers put each job back to try again shortly; no email's attempt is used and none is given up on. |
 | Elasticsearch unavailable | Scheduling and sending continue. Search returns `503 SEARCH_UNAVAILABLE`. Index jobs retry and catch up. |
 | Slack unavailable or token revoked | Alert job retries or marks the connection revoked. Email jobs are untouched. |
 
