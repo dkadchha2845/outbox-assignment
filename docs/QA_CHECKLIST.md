@@ -11,7 +11,7 @@ A box is ticked only with evidence: the command that was run and its output, or 
 | AT-1 | Schedule an email for a future time | Row is `SCHEDULED`; delayed job `email-{id}` exists with the right delay | Automated | **Passes** (2026-10-06): `backend/test/acceptance/at-01-schedule-future-email.test.ts`. Each row is `SCHEDULED` with `enqueued_at` set; each job is `delayed`, carries only IDs, and is due within 50 ms of the planned time. |
 | AT-2 | Worker sends the email | Job completes; SMTP send occurs; row is `SENT` with `sentAt` and `messageId` | Automated, plus one Ethereal send | **Passes** (2026-10-06). Automated: `backend/test/acceptance/at-02-worker-sends-email.test.ts` schedules through the API and a real worker sends over a real SMTP conversation to a local server; the job completes, the server holds the message with our Message-ID and both parts, and the row is `SENT`. Live: `at-02-ethereal.live.test.ts` does the same against Ethereal, in-process and with the API and worker as separate processes, and reads the message back from Ethereal's inbox. See the live log. |
 | AT-3 | Kill API and worker, restart before the scheduled time | Email sends once at the scheduled time | Automated with child processes | |
-| AT-4 | Submit the same request twice with one `Idempotency-Key`; add the same job twice | One campaign, one job per email, one send per email | Automated | |
+| AT-4 | Submit the same request twice with one `Idempotency-Key`; add the same job twice | One campaign, one job per email, one send per email | Automated | **Passes** (2026-10-07): `backend/test/acceptance/at-04-idempotency.test.ts`. One campaign of six emails is attacked at every layer: the request sent seven times (five at once), every job re-added three ways, two extra jobs per email under other IDs, three workers, and two attempts turned away by the mail server so retries happen. Result: one campaign, six rows, six jobs unchanged, and the local SMTP server holds exactly one message per recipient. Removing the API's key check, the deterministic job ID, or the worker's claim each makes it fail. |
 | AT-5 | Limit 2 per window, 5 emails | 2 in the first window, 2 in the second, 1 in the third; none lost | Automated, short windows | |
 | AT-6 | Three worker processes, many emails | No email sent twice; no window above the limit | Automated with child processes | |
 | AT-7 | Gap of 2 seconds | Every pair of consecutive sends for a sender is at least 2 s apart | Automated | |
@@ -45,7 +45,7 @@ A box is ticked only with evidence: the command that was run and its output, or 
 - [x] Worker processes jobs — in-process and as a real separate process, with the stream transport and with SMTP
 - [x] Ethereal send works (live), preview link opens — 2026-10-06, see the live verification log
 - [ ] Restart persistence tested
-- [ ] Idempotency tested
+- [x] Idempotency tested — AT-4, plus per-layer tests (`schedule.test.ts`, `job-ids.test.ts`, `claim.test.ts`)
 
 ### Throughput
 - [x] Concurrency configurable through `WORKER_CONCURRENCY` — read from the environment; peak-concurrency test in Task 9.1

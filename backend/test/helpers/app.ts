@@ -36,11 +36,13 @@ export function useTestApp(
   options: {
     configure?: (config: Config) => Config;
     overrides?: Partial<AppDependencies>;
+    /** Attempts per job and the first backoff, for tests that need retries to happen quickly. */
+    queue?: { attempts?: number; backoffMs?: number };
   } = {},
 ): TestApp {
   const db = useTestDatabase();
   const redis = useTestRedis();
-  const { queue } = useTestQueue();
+  const { queue } = useTestQueue(options.queue);
   const logs = captureLogs();
   const config = options.configure ? options.configure(testConfig()) : testConfig();
 

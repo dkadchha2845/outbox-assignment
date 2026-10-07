@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-06 · Phases 0 to 7 complete. Next: Phase 8 (Reliability), awaiting approval.
+Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Task 8.1 complete, Task 8.2 next.
 
 ## Rules
 
@@ -33,7 +33,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 5 | Email domain | 6 | COMPLETED |
 | 6 | BullMQ | 6 | COMPLETED |
 | 7 | SMTP | 5 | COMPLETED |
-| 8 | Reliability | 5 | NOT STARTED |
+| 8 | Reliability | 5 | IN PROGRESS |
 | 9 | Rate limiting | 6 | NOT STARTED |
 | 10 | Slack | 6 | NOT STARTED |
 | 11 | Elasticsearch | 6 | NOT STARTED |
@@ -540,11 +540,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 8 — Reliability
 
-### TASK 8.1 — Idempotency across layers · NOT STARTED
+### TASK 8.1 — Idempotency across layers · COMPLETED
 - **Purpose:** Prove the four layers together.
 - **Depends on:** 7.5.
-- **Files:** `backend/test/acceptance/idempotency.test.ts`; fixes as found.
-- **Notes:** Exercise all four layers in one test: replayed request, re-added job, two workers on one email, and a retried attempt.
+- **Files:** `backend/test/acceptance/at-04-idempotency.test.ts`, `backend/test/helpers/app.ts` (queue options for the test app).
+- **Notes:** One test attacks all four layers on the same campaign: the request replayed and sent five times at once (API), one row per recipient (database), every job re-added directly, through `enqueuePending`, and as the startup repair would (queue), then two extra jobs per email under other IDs, three workers, and two attempts turned away by the mail server so retried attempts are in the mix (worker). The count is taken at the mail server, a local SMTP server reached over the real transport: exactly one accepted message per recipient, and the message body left the system exactly six times. No fix was needed. The test passed at once, so each guard was removed in turn to check the test depends on it: ignoring the key, dropping the deterministic job ID, and loosening the claim each make it fail. The database layer's unique constraint cannot be switched off from code and is covered by `constraints.test.ts`. The fifth layer in `QUEUE_DESIGN.md` section 9 (a retried attempt must not use a second rate-limit slot) does not exist until Phase 9.
 - **Acceptance (AT-4):** Same request twice → one campaign, one job per email, one send per email.
 - **Tests:** AT-4; concurrent identical requests.
 - **Done when:** AT-4 passes.
