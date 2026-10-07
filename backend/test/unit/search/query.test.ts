@@ -134,6 +134,12 @@ describe('the search request', () => {
       });
     });
 
+    it('with only an end, the range has only an end', () => {
+      expect(filtersOf({ ...page, to: new Date('2026-11-02T00:00:00Z') })[1]).toEqual({
+        range: { scheduledAt: { lte: '2026-11-02T00:00:00.000Z' } },
+      });
+    });
+
     it('turns a page into an offset', () => {
       const request = buildSearchRequest(USER, { q: 'x', page: 4, pageSize: 20 });
 

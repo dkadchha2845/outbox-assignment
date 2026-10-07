@@ -116,6 +116,8 @@ Run from the repository root.
 | `docker compose down` | Stop; data stays in volumes. `-v` also deletes the data. |
 | `npm test` | All tests. Integration tests need the Compose services running. |
 | `npm run test:unit -w backend` / `npm run test:integration -w backend` | One test project. |
+| `npm run test:acceptance -w backend` | Only the acceptance tests (`test/acceptance`, AT-1 to AT-10 and their companions). They are part of the integration project and need the same services. |
+| `npm run test:coverage -w backend` | The whole backend suite with a coverage report (summary on the terminal, HTML in `backend/coverage/`). `npm run test:unit -w backend -- --coverage` does the unit tests alone. Code that only runs in a child process (`server.ts`, `worker.ts`) shows as 0%. |
 | `npm run test:live -w backend` | The tests that talk to the real Ethereal service (`*.live.test.ts`). They need the network and create throwaway mailboxes; a plain `npm test` skips them. |
 | `npm run db:generate -w backend` | Regenerate the Prisma client (also runs on `npm install`). |
 | `npm run db:deploy -w backend` | Apply migrations to `DATABASE_URL`. |

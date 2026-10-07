@@ -2,6 +2,18 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // `--coverage` on any of the test scripts. Everything under src/ is
+    // counted, also files no test loads, so that an untested module shows as
+    // 0% and not as absent. Processes a test starts (src/server.ts and
+    // src/worker.ts, run as children) are not instrumented: what they execute
+    // is counted only where an in-process test executes it too.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/generated/**'],
+      reporter: ['text-summary', 'json-summary', 'html'],
+      reportsDirectory: 'coverage',
+    },
     projects: [
       {
         test: {

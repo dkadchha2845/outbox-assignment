@@ -17,6 +17,15 @@ const email = {
 const sender = { id: 's-1', ...email.sender } as MailSender;
 
 describe('messageIdFor', () => {
+  it('uses "localhost" for an address with no domain, so that the ID is still well formed', () => {
+    expect(messageIdFor(EMAIL_ID, 'postmaster@')).toBe(`<${EMAIL_ID}@localhost>`);
+    expect(messageIdFor(EMAIL_ID, '')).toBe(`<${EMAIL_ID}@localhost>`);
+  });
+
+  it('takes what follows the last @, as a quoted local part may contain one', () => {
+    expect(messageIdFor(EMAIL_ID, '"odd@local"@example.com')).toBe(`<${EMAIL_ID}@example.com>`);
+  });
+
   it("is the email's ID at the sender's domain", () => {
     expect(messageIdFor(EMAIL_ID, 'oliver.brown@ethereal.email')).toBe(
       `<${EMAIL_ID}@ethereal.email>`,

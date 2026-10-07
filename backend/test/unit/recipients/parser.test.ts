@@ -204,6 +204,20 @@ describe('extractCandidates, CSV', () => {
 
   describe('files it refuses, with a message for the user', () => {
     it.each([
+      ['a quoted value that is never closed', 'email\n"ada@example.com'],
+      ['a quotation mark alone', '"'],
+      ['a quote closed in the middle of a value', 'email,name\n"ada"@example.com",Ada'],
+    ])('%s: says what to look for, in its own words and not the CSV library’s', (_label, text) => {
+      const message = refusalOf(() => csv(text));
+
+      expect(message).toBe(
+        'The file could not be read as CSV. Check for an unclosed quotation mark.',
+      );
+      // The library's message names its internals: a code, a line, a column.
+      expect(message).not.toMatch(/CSV_|line \d|Quote Not Closed/i);
+    });
+
+    it.each([
       ['an empty file', '', /empty/],
       ['only a header', 'name,email\n', /No email addresses/],
       ['only blank lines', '\n\n\n', /no rows|No email addresses/],

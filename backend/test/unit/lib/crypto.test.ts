@@ -95,6 +95,18 @@ describe('secret box', () => {
     });
   });
 
+  it.each([
+    ['a nonce that is too short', 1, 8],
+    ['a nonce that is too long', 1, 16],
+    ['a tag that is too short', 2, 8],
+    ['a tag that is too long', 2, 32],
+  ])('refuses %s before trying to decrypt', (_label, part, bytes) => {
+    const parts = box.encrypt(SECRET, CONTEXT).split(':');
+    parts[part] = randomBytes(bytes).toString('base64url');
+
+    expect(() => box.decrypt(parts.join(':'), CONTEXT)).toThrow(DecryptionError);
+  });
+
   it('gives the same error whatever went wrong, with nothing about the cause in it', () => {
     const stored = box.encrypt(SECRET, CONTEXT);
     const messages = [

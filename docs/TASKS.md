@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task). Next: Phase 20, on `GO PHASE 20`.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 done.
 
 ## Rules
 
@@ -45,7 +45,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 17 | Search UI | 4 | COMPLETED |
 | 18 | Slack UI | 4 | COMPLETED |
 | 19 | UX polish | 3 | COMPLETED |
-| 20 | Testing | 9 | NOT STARTED |
+| 20 | Testing | 9 | IN PROGRESS |
 | 21 | Load and reliability validation | 7 | NOT STARTED |
 | 22 | Security review | 1 | NOT STARTED |
 | 23 | Performance review | 1 | NOT STARTED |
@@ -1156,14 +1156,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 20 — Testing
 
-### TASK 20.1 — Backend unit test audit · NOT STARTED
+### TASK 20.1 — Backend unit test audit · COMPLETED
 - **Purpose:** Fill unit gaps.
 - **Depends on:** Phases 5 to 11.
-- **Files:** `backend/test/unit/*`.
-- **Notes:** Most of these tests were written with their features. This task reads the coverage report and fills what is thin.
-- **Acceptance:** Address validation, parser, planner, limit resolver, error classifier, crypto, status transitions, and query builder are covered; coverage report generated.
-- **Tests:** `npm run test:unit -- --coverage`.
-- **Done when:** gaps found are closed and coverage is recorded.
+- **Files:** `backend/test/unit/lib/{shutdown,timeout,secure-compare,ids,errors}.test.ts`, `test/unit/db/errors.test.ts`, `test/unit/queues/names.test.ts`, `test/unit/search/document.test.ts`, `test/unit/mail/smtp-failure.test.ts` (new); additions to `crypto`, `query`, `message`, and `parser` tests; `backend/vitest.config.ts`, `backend/package.json`.
+- **Notes:** Most of these tests were written with their features. This task reads the coverage report and fills what is thin. There was no coverage provider; `@vitest/coverage-v8` was added (D-62), with every file under `src/` counted and no threshold. The eight modules the task names were already at 98% of lines or more, except status transitions, which are conditional `UPDATE` statements and are tested against PostgreSQL, where they belong (26 tests). The report's real finding was elsewhere: `lib/shutdown.ts`, which orders the release of connections on SIGTERM, was at 0% in every suite, because it only runs in child processes and V8 does not instrument a child. It has unit tests now. Seven more pure modules had only ever been reached through integration tests and are now stated on their own, among them the job ID formats and the database error classifier.
+- **Acceptance:** Address validation, parser, planner, limit resolver, error classifier, crypto, status transitions, and query builder are covered; coverage report generated. The table is in QA_CHECKLIST.md, section 4.
+- **Tests:** `npm run test:unit -- --coverage`. 110 new unit tests (558 to 668). Twenty deliberate breaks: seventeen failed a test; the three that did not were shown to change nothing observable (Node closes idle connections on `close()` itself since version 19; a nonce of the wrong length fails in the decipher anyway; and a comparison's timing cannot be asserted).
+- **Done when:** gaps found are closed and coverage is recorded. Recorded 2026-10-08. Unit only: 25.0% to 28.3% of lines, which is low by design (most of the application is database, Redis, and queue code). The whole suite, measured before the new tests: 1,494 tests, 90.5% of lines, 88.4% of branches; it is measured again at the end of the phase. Still 0%: `server.ts` and `worker.ts`, the entry points, which the process-level tests run for real. Also noted, not acted on here: `npm audit` reports four high-severity advisories in `mysql2`, a transitive dependency of Prisma's tooling that this application does not load; it is a Phase 22 item.
 
 ### TASK 20.2 — Queue integration tests · NOT STARTED
 - **Purpose:** One suite for API → database → queue → worker.

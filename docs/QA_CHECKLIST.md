@@ -1,6 +1,6 @@
 # QA Checklist
 
-Status: in progress · 2026-10-07
+Status: in progress · 2026-10-08
 
 A box is ticked only with evidence: the command that was run and its output, or a note of what was done by hand and when. "Automated" means a test in the repository. "Live" means exercised by hand against the real external service.
 
@@ -129,3 +129,46 @@ A box is ticked only with evidence: the command that was run and its output, or 
 | 2026-10-08 | axe in a real browser | **One rule reported, as expected** | axe-core 4.14.0 run on the whole document in the built-in browser, in the same test-mode stack, on Scheduled (43 rows), Sent, a search with results, an email, and Compose. The only rule reported on any of them was `color-contrast` (serious), on: initials on the green avatar (2.2:1), the labels of "Compose", "Send" and "Upload List" (3.2:1), and "CORE" and "INTEGRATIONS" (2.1:1). Those are the Figma's colors (DESIGN.md, section 3). Two more were reported and fixed: the count on the active sidebar entry (4.4:1, now 6.5:1) and the "DELIVERY" label (2.1:1, now 4.9:1). The login page was not run in the browser; the tests cover its structure, and its colors are the same tokens. |
 | 2026-10-08 | Keyboard walkthrough | **Passed** | Real key presses in the built-in browser. Scheduled: Tab goes logo, account menu, Compose, Scheduled, Sent, "Connect Slack", then the top bar and rows; the sixth stop showed the 2 px `primary` ring. Compose: Back, Send later, Send, From, To, Upload List, Subject, the two number boxes, the ten toolbar buttons, Message, and round to Back again; every stop had a name and matched `:focus-visible`, and the editor did not hold Tab. Dialog: "Disconnect" opened by keyboard, Escape closed it with the focus back on the button; confirming moved the focus to "Connect". |
 | | Slack disconnect and reconnect | Not done | Covered against the stand-in only (revoke called, row deleted, alerts stop; reconnect replaces the channel). Doing it live revokes the installation and needs the owner to approve again. |
+
+## 4. Test suites and coverage
+
+| Suite | Command | Needs | What it is |
+| --- | --- | --- | --- |
+| Backend, unit | `npm run test:unit -w backend` | Nothing | Pure logic: parsing, validation, planning, limits, SMTP classification, encryption, query building, shutdown ordering. |
+| Backend, integration | `npm run test:integration -w backend` | The Compose services | The real application on the test database, Redis database 1, and the `emails-test` alias; real worker processes where a test says so. Includes `test/acceptance`. |
+| Backend, acceptance only | `npm run test:acceptance -w backend` | The Compose services | AT-1 to AT-10 of section 1 and their companions. |
+| Backend, live | `npm run test:live -w backend` | The network | The tests that talk to Ethereal itself. Skipped by a plain `npm test`. |
+| Backend, outage | `npm run test:outage -w backend` | Docker control | The Elasticsearch outage with the container really stopped. Skipped by a plain `npm test`, which runs the same scenario with the network cut. |
+| Frontend | `npm test -w frontend` | Nothing | Screens through the real routes, guards, and API client over a replaced `fetch`; axe; contrast; keyboard. |
+
+### Backend coverage (Task 20.1, 2026-10-08)
+
+Measured with V8 over every file under `backend/src` (D-62). `npm run test:coverage -w backend`.
+
+| Run | Tests | Statements | Branches | Functions | Lines |
+| --- | --- | --- | --- | --- | --- |
+| Unit only, before Task 20.1 | 558 | 25.4% | 31.7% | 22.1% | 25.0% |
+| Unit only, after | 668 | 28.9% | 35.0% | 27.3% | 28.3% |
+| Whole suite, before Task 20.1 | 1,494 | 90.0% | 88.4% | 88.2% | 90.5% |
+
+The modules Task 20.1 names, in the unit tests alone unless noted:
+
+| Module | File | Lines | Branches | What is not covered |
+| --- | --- | --- | --- | --- |
+| Address validation | `recipients/validator.ts` | 100% | 95.5% | One `?? ''` on a capture group that always exists. |
+| Parser | `recipients/parser.ts` | 100% | 95.7% | Two `??` fallbacks the compiler asks for on an index that is always present. The refusal of an unreadable CSV was the one uncovered line, and has three tests now. |
+| Planner | `campaigns/planner.ts` | 100% | 100% | |
+| Limit resolver | `rate-limit/effective-limits.ts` | 100% | 100% | |
+| Error classifier | `mail/classify-error.ts`, `mail/smtp-failure.ts` | 100% | 96%, 100% | A fallback sentence for a code that the table beside it always has. |
+| Crypto | `lib/crypto.ts` | 100% | 100% | |
+| Status transitions | `emails/email.repository.ts` | 100% | 85.7% | Each is one conditional `UPDATE`, so they are tested against PostgreSQL (`test/integration/emails/transitions.test.ts`, 26 tests), not as units: a unit test of SQL would test a stand-in. |
+| Query builder | `search/query.ts` | 100% | 100% | |
+
+What the report found that nothing covered, and what was done:
+
+| Found | Done |
+| --- | --- |
+| `lib/shutdown.ts`, 0%: it only ever ran in child processes, which V8 does not instrument. | 10 unit tests: steps in order, each awaited; a failing step reported, the rest still run, exit 1; a second signal ignored; the time limit exits 1 and does not fire after a clean finish; `closeHttpServer`; the log events. |
+| `lib/timeout.ts`, `lib/secure-compare.ts`, `lib/ids.ts`, `queues/names.ts`, `db/errors.ts`, `search/document.ts`, `lib/errors.ts`, `mail/smtp-failure.ts`: reached only through integration tests, never stated on their own. | Unit tests for each (110 new in all, with the ten above): the job ID formats and that they contain no colon; the database error kinds by code and never by message; that a document never carries a null or a highlight mark; `Retry-After` never under one second. |
+| Still at 0% in the report: `server.ts`, `worker.ts`. | Nothing: they are the entry points, run for real by every process-level test (restart, crash, three workers), and are wiring. |
+
