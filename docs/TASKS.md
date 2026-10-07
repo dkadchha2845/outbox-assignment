@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 and 20.2 done.
 
 ## Rules
 
@@ -1165,14 +1165,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run test:unit -- --coverage`. 110 new unit tests (558 to 668). Twenty deliberate breaks: seventeen failed a test; the three that did not were shown to change nothing observable (Node closes idle connections on `close()` itself since version 19; a nonce of the wrong length fails in the decipher anyway; and a comparison's timing cannot be asserted).
 - **Done when:** gaps found are closed and coverage is recorded. Recorded 2026-10-08. Unit only: 25.0% to 28.3% of lines, which is low by design (most of the application is database, Redis, and queue code). The whole suite, measured before the new tests: 1,494 tests, 90.5% of lines, 88.4% of branches; it is measured again at the end of the phase. Still 0%: `server.ts` and `worker.ts`, the entry points, which the process-level tests run for real. Also noted, not acted on here: `npm audit` reports four high-severity advisories in `mysql2`, a transitive dependency of Prisma's tooling that this application does not load; it is a Phase 22 item.
 
-### TASK 20.2 — Queue integration tests · NOT STARTED
+### TASK 20.2 — Queue integration tests · COMPLETED
 - **Purpose:** One suite for API → database → queue → worker.
 - **Depends on:** Phase 8.
-- **Files:** `backend/test/integration/queue.*`.
-- **Notes:** Runs against the Compose services using the test database, a separate Redis database number, and a test index prefix.
-- **Acceptance:** AT-1 and AT-2 in the acceptance suite.
-- **Tests:** `npm run test:integration`.
-- **Done when:** suite passes three times in a row.
+- **Files:** `backend/test/integration/queue/pipeline.test.ts` (new), beside `email-queue`, `enqueue`, and `job-ids` there and AT-1 and AT-2 in `test/acceptance`.
+- **Notes:** Runs against the Compose services using the test database, a separate Redis database number, and a test index prefix. Each link already had its tests, written with it: the queue's settings and what a job carries, enqueueing from database rows and its repair after an interrupted request, deterministic job IDs, AT-1 (row and delayed job), and AT-2 (a real worker over a real SMTP conversation). What no test did was follow one campaign across every hand-over and compare the three places that hold its state. `pipeline.test.ts` does: four emails scheduled through the API, of which one is refused once and then accepted and one is refused for good. At each stage (scheduled, a worker waiting before the start time, finished) it asserts that the API's lists and counts, the rows in PostgreSQL, and the jobs in Redis say the same thing; that nothing was sent before its time; and that each accepted email was handed to the transport exactly once. A second test sends 150 emails through three workers and accounts for every one.
+- **Acceptance:** AT-1 and AT-2 in the acceptance suite. Both there, and passing.
+- **Tests:** `npm run test:integration`. 2 new (37 in the queue suite with AT-1 and AT-2). Three deliberate breaks (jobs enqueued with no delay; a permanent failure not recorded; a transient failure not retried), each failing the first test.
+- **Done when:** suite passes three times in a row. 2026-10-08: the queue suite with AT-1 and AT-2, 37 tests, three consecutive runs, 8.0 s, 8.4 s, 8.4 s. The whole integration project is run again at the end of the phase.
 
 ### TASK 20.3 — Rate-limit tests · NOT STARTED
 - **Purpose:** The limiter's guarantees as a suite.
