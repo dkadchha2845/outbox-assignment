@@ -1,11 +1,11 @@
 import type { User } from '../types/api';
-import { api, ApiError } from './api';
+import { api, API_BASE_URL, ApiError } from './api';
 
 /**
  * Where the browser goes to sign in. A navigation, not a request: the API
  * answers with a redirect to Google and, afterwards, back to this application.
  */
-export const GOOGLE_LOGIN_URL = '/auth/google';
+export const GOOGLE_LOGIN_URL = `${API_BASE_URL}/auth/google`;
 
 /**
  * Who is signed in, or null if nobody is. "Nobody" is an answer, not a

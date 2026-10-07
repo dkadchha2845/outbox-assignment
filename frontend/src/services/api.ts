@@ -98,7 +98,7 @@ export interface RequestOptions {
  * where `/api` is this origin (see vite.config.ts); set at build time for a
  * deployment that serves the API from another origin.
  */
-const BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+export const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
 function urlFor(path: string, query?: QueryParams): string {
   const params = new URLSearchParams();
@@ -107,7 +107,7 @@ function urlFor(path: string, query?: QueryParams): string {
     if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
   }
   const search = params.toString();
-  return `${BASE_URL}${path}${search ? `?${search}` : ''}`;
+  return `${API_BASE_URL}${path}${search ? `?${search}` : ''}`;
 }
 
 const isEnvelope = (body: unknown): body is SuccessEnvelope<unknown> | ErrorEnvelope =>
