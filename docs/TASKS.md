@@ -48,7 +48,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 20 | Testing | 9 | COMPLETED |
 | 21 | Load and reliability validation | 7 | COMPLETED |
 | 22 | Security review | 1 | COMPLETED |
-| 23 | Performance review | 1 | NOT STARTED |
+| 23 | Performance review | 1 | COMPLETED |
 | 24 | Final review and submission | 4 | NOT STARTED |
 
 Tests are written inside the task that introduces the behavior. Phase 20 fills gaps, adds the acceptance and end-to-end suites, and measures coverage; it is not where testing begins.
@@ -1329,7 +1329,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 
 ## Phase 23 — Performance review
 
-### TASK 23.1 — Performance audit · NOT STARTED
+### TASK 23.1 — Performance audit · COMPLETED
 - **Purpose:** Fix meaningful problems, ignore the rest.
 - **Depends on:** Phase 22.
 - **Files:** `docs/PERFORMANCE_REVIEW.md`; fixes as approved.
