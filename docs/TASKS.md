@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Task 10.2 next.
+Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Task 10.2 complete; Task 10.3 in progress.
 
 ## Rules
 
@@ -664,16 +664,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** stubbed Slack: each state failure, user cancel, success; **live connect by hand**. 27 tests pass against the stand-in; five deliberate breaks each failed a test. These prove the request shapes and the control flow, not that Slack accepts them.
 - **Done when:** a real workspace has been connected and recorded.
 
-### TASK 10.2 — Secure credential storage · NOT STARTED
+### TASK 10.2 — Secure credential storage · COMPLETED
 - **Purpose:** No plaintext tokens.
 - **Depends on:** 10.1, 5.1.
-- **Files:** `backend/src/modules/slack/slack.repository.ts`.
-- **Notes:** Uses the crypto helper from 5.1 with the row ID as additional authenticated data. The webhook host check runs before encryption.
+- **Files:** `backend/src/modules/slack/slack.repository.ts` (written in 10.1), `backend/test/integration/slack/storage.test.ts`, `backend/test/unit/slack/webhook-host.test.ts`.
+- **Notes:** Uses the crypto helper from 5.1 with the row ID and the field name as additional authenticated data. The webhook host check runs before encryption, and again after decryption at the moment of posting. The tests read the raw row from PostgreSQL, move a ciphertext into another user's row and into the other column (both must fail to decrypt), alter a stored value, try a wrong key, and feed the client thirteen addresses that are not Slack's webhook host, including look-alike hosts, another port, and Slack's name used as a URL username. Only `readSecrets` returns a secret; the other repository methods return a connection type that has none. No production change was needed in this task. Six deliberate breaks each failed a test.
 - **Acceptance:** Database columns hold ciphertext; webhook host is validated; nothing secret is logged or returned.
 - **Tests:** read the raw row and assert it is not the plaintext; non-Slack webhook host rejected; log capture contains no secret.
 - **Done when:** tests pass.
 
-### TASK 10.3 — Connection state · NOT STARTED
+### TASK 10.3 — Connection state · IN PROGRESS
 - **Purpose:** Let the UI show status.
 - **Depends on:** 10.2.
 - **Files:** controller, routes.

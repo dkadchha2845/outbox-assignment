@@ -56,7 +56,11 @@ The state is checked first, and nothing else in the request is believed until it
 
 Stored in `SlackConnection`, one row per user: team ID and name, channel ID and name, scope, status, and two secrets.
 
-Both secrets, the webhook URL and the access token, are encrypted with AES-256-GCM before they reach the database. The key is `ENCRYPTION_KEY` (32 random bytes, base64), validated at startup. Each value is stored as `v1:<iv>:<tag>:<ciphertext>` with a fresh random IV; the `v1` prefix names the key version so the key can be rotated. The row ID is bound in as additional authenticated data, so a ciphertext copied to another row will not decrypt.
+Both secrets, the webhook URL and the access token, are encrypted with AES-256-GCM before they reach the database. The key is `ENCRYPTION_KEY` (32 random bytes, base64), validated at startup. Each value is stored as `v1:<iv>:<tag>:<ciphertext>` with a fresh random IV; the `v1` prefix names the key version so the key can be rotated. The row ID and the field name are bound in as additional authenticated data (`slack:<rowId>:webhook-url`, `slack:<rowId>:access-token`), so a ciphertext copied to another user's row, or into the other column, will not decrypt. Tests do exactly that and expect a failure.
+
+Only one repository method, `readSecrets`, returns them. Every other method returns a connection with no secret in it, so code that only shows status cannot leak one.
+
+The webhook address is checked twice: when Slack returns it, before it is encrypted, and again at the moment of posting, after it is decrypted. It must be on `https://hooks.slack.com` exactly (compared as a parsed origin, so a look-alike host, another port, or Slack's name used as a URL username does not pass).
 
 Secrets are decrypted only at the moment of the HTTP call, never logged, and never returned by any endpoint.
 
