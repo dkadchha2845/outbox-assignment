@@ -32,7 +32,7 @@ export function createLocalSmtpSender(
     displayName: 'Oliver Brown',
     smtpHost: server.host,
     smtpPort: server.port,
-    smtpSecure: false,
+    smtpSecure: server.secure,
     smtpUser: TEST_SMTP_CREDENTIALS.user,
     smtpPassEncrypted: createSecretBox(config.encryptionKey).encrypt(
       TEST_SMTP_CREDENTIALS.pass,

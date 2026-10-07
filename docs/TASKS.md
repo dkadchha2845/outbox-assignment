@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Tasks 8.1 and 8.2 complete, Task 8.3 next.
+Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Tasks 8.1 to 8.3 complete, Task 8.4 next.
 
 ## Rules
 
@@ -558,14 +558,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** remove the completed job, re-add, process, assert the transport was not called.
 - **Done when:** test passes.
 
-### TASK 8.3 — Restart persistence · NOT STARTED
+### TASK 8.3 — Restart persistence · COMPLETED
 - **Purpose:** The brief's central requirement.
 - **Depends on:** 7.4.
-- **Files:** `backend/test/acceptance/restart.test.ts`, `backend/test/helpers/processes.ts`.
-- **Notes:** Spawn API and worker as child processes; schedule; `SIGKILL` both; restart; wait.
+- **Files:** `backend/test/acceptance/at-03-restart-persistence.test.ts`, `backend/test/helpers/{process,smtp-server,smtp-sender,test-certificate}.ts`, `backend/test/integration/worker/worker-process.test.ts`. No production code changed.
+- **Notes:** Spawn API and worker as child processes; schedule; `SIGKILL` both; restart; wait. The processes are the real entry points configured as in production (SMTP, TLS required). So that sends can be counted at a mail server without a test-only switch in the application, the scripted SMTP server gained a TLS mode with a certificate generated for the test run, which a child process trusts through `NODE_EXTRA_CA_CERTS` (D-38); a new test shows the worker refusing that server, before any SMTP is spoken, when it has not been told to trust it. AT-3 asserts, after the kill, that the delayed job and the row are unchanged, and after the restart that the job is the same one (same creation time and due time), that the API logged no `QUEUE_REPAIRED`, and that the email is sent once within 1.5 s of its scheduled time. The helper file is `process.ts` (it already existed), not `processes.ts`. A kill that lands in the middle of a send is Task 8.4.
 - **Acceptance (AT-3):** The email sends once, at its scheduled time, after the restart; nothing is re-enqueued on startup.
-- **Tests:** AT-3; variant where the due time passes while down (sends once on restart).
+- **Tests:** AT-3; variant where the due time passes while down (sends once on restart, by the worker alone, with the API still down); three kill-and-restart rounds before the due time; a 20-email campaign across a restart.
 - **Done when:** both variants pass.
+- **Verified by hand (2026-10-07):** a delayed job survived `docker compose restart redis` unchanged (AOF on). Details in the QA live log.
 
 ### TASK 8.4 — Crash and stalled-job behavior · NOT STARTED
 - **Purpose:** Defined behavior when a worker dies mid-job.

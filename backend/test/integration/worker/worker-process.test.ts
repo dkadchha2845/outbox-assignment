@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createEmailRepository } from '../../../src/modules/emails/email.repository.js';
 import { createEmailEnqueuer } from '../../../src/queues/enqueue.js';
 import { emailJobId } from '../../../src/queues/names.js';
-import { testEnv } from '../../helpers/config.js';
 import { useTestDatabase } from '../../helpers/db.js';
-import { createEmail } from '../../helpers/factories.js';
+import { testConfig, testEnv } from '../../helpers/config.js';
+import { createCampaign, createEmail } from '../../helpers/factories.js';
 import { startProcess, type RunningProcess } from '../../helpers/process.js';
 import { useTestQueue, waitFor } from '../../helpers/queue.js';
 import { useTestRedis } from '../../helpers/redis.js';
+import { createLocalSmtpSender } from '../../helpers/smtp-sender.js';
+import { TEST_SMTP_CREDENTIALS, useSmtpServer } from '../../helpers/smtp-server.js';
 
 /**
  * The real worker entry point, `src/worker.ts`, as its own operating-system
@@ -139,5 +141,52 @@ describe('worker process', () => {
     expect(await worker.exited).toBe(1);
     expect(worker.output()).toContain('"event":"WORKER_START_FAILED"');
     expect(worker.output()).not.toContain('secret-password');
+  });
+
+  describe('with a mail server that speaks TLS', () => {
+    const server = useSmtpServer({ tls: true });
+
+    const dueEmailOnLocalServer = async () => {
+      const sender = await createLocalSmtpSender(db, testConfig(), server());
+      const campaign = await createCampaign(db, { senderId: sender.id });
+      const email = await createEmail(db, {
+        campaignId: campaign.id,
+        scheduledAt: new Date(Date.now() - 1000),
+      });
+      await enqueuer.enqueuePending();
+      return email;
+    };
+
+    it('sends over TLS, exactly as configured for production, when it trusts the server', async () => {
+      const email = await dueEmailOnLocalServer();
+
+      const worker = startWorker({
+        MAIL_TRANSPORT: 'smtp',
+        NODE_EXTRA_CA_CERTS: server().caFile ?? '',
+      });
+      await worker.waitForOutput('"event":"EMAIL_SENT"');
+
+      expect(server().accepted).toHaveLength(1);
+      expect(server().sessions[0]?.auth).toEqual(TEST_SMTP_CREDENTIALS);
+      expect((await db.email.findUniqueOrThrow({ where: { id: email.id } })).status).toBe('SENT');
+    });
+
+    it('refuses a mail server whose certificate it cannot verify, and sends it nothing', async () => {
+      const email = await dueEmailOnLocalServer();
+
+      // The same server, but the worker has not been told to trust its certificate.
+      const worker = startWorker({ MAIL_TRANSPORT: 'smtp' });
+      await worker.waitForOutput('"event":"EMAIL_RETRY_SCHEDULED"');
+
+      // The TLS handshake was abandoned: no SMTP was spoken, so no password was sent.
+      expect(server().sessions.every((session) => session.commands.length === 0)).toBe(true);
+      expect(server().sessions.every((session) => session.auth === null)).toBe(true);
+      expect(server().accepted).toHaveLength(0);
+      const row = await db.email.findUniqueOrThrow({ where: { id: email.id } });
+      expect(row).toMatchObject({
+        status: 'SCHEDULED',
+        failureReason: 'Could not connect to the mail server (ESOCKET).',
+      });
+    });
   });
 });

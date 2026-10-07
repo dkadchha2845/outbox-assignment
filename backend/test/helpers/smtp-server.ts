@@ -1,6 +1,7 @@
-import { createServer, type Server, type Socket } from 'node:net';
-import type { AddressInfo } from 'node:net';
+import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
+import { createServer as createTlsServer } from 'node:tls';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { testCertificate } from './test-certificate.js';
 
 /**
  * A small SMTP server for tests, on a local port, that can be told to
@@ -13,8 +14,14 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
  *
  * It speaks enough of SMTP for one client, Nodemailer, to hold a normal
  * conversation: greeting, EHLO, AUTH PLAIN, MAIL FROM, RCPT TO, DATA, RSET,
- * QUIT. It offers no TLS. That the real server behaves the way this one does
- * on the success path is what the live Ethereal tests show.
+ * QUIT. That the real server behaves the way this one does on the success
+ * path is what the live Ethereal tests show.
+ *
+ * By default it speaks plain text, and the tests that use it in-process allow
+ * the transport to log in without TLS. Started with `{ tls: true }` it speaks
+ * TLS from the first byte (as port 465 does), with a certificate made for the
+ * test run. That is for tests that start the real worker process, which will
+ * not send a password without TLS and has no switch to make it.
  */
 
 /** A point in the conversation where the server's behavior can be changed. */
@@ -56,6 +63,13 @@ export interface ReceivedMessage {
 export interface ScriptedSmtpServer {
   host: string;
   port: number;
+  /** True when the server speaks TLS from the first byte. Goes in the sender's `smtpSecure`. */
+  secure: boolean;
+  /**
+   * The server's certificate file, when it speaks TLS. A process started with
+   * `NODE_EXTRA_CA_CERTS` set to this path trusts the server.
+   */
+  caFile: string | null;
   /** One per connection the server has accepted, in order. */
   sessions: SmtpSession[];
   /** Messages the server accepted (replied 250 to). */
@@ -86,7 +100,9 @@ const NORMAL: Record<SmtpStage, string> = {
 
 export const TEST_SMTP_CREDENTIALS = { user: 'sender@test.local', pass: 'correct-smtp-password' };
 
-export async function startSmtpServer(): Promise<ScriptedSmtpServer> {
+export async function startSmtpServer(
+  options: { tls?: boolean } = {},
+): Promise<ScriptedSmtpServer> {
   const sessions: SmtpSession[] = [];
   const accepted: ReceivedMessage[] = [];
   const sockets = new Set<Socket>();
@@ -102,7 +118,7 @@ export async function startSmtpServer(): Promise<ScriptedSmtpServer> {
     return override.behavior;
   };
 
-  const server: Server = createServer((socket) => {
+  const onConnection = (socket: Socket): void => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => {});
@@ -193,13 +209,22 @@ export async function startSmtpServer(): Promise<ScriptedSmtpServer> {
     });
 
     respond('greeting');
-  });
+  };
+
+  const certificate = options.tls ? testCertificate() : null;
+  const server: Server = certificate
+    ? createTlsServer({ key: certificate.key, cert: certificate.cert }, onConnection)
+    : createServer(onConnection);
+  // A client that gives up during the TLS handshake is not this server's problem.
+  server.on('tlsClientError', () => {});
 
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 
   const api: ScriptedSmtpServer = {
     host: '127.0.0.1',
     port: (server.address() as AddressInfo).port,
+    secure: certificate !== null,
+    caFile: certificate?.certFile ?? null,
     sessions,
     accepted,
     bodiesReceived: () => bodies,
@@ -230,11 +255,11 @@ export async function startSmtpServer(): Promise<ScriptedSmtpServer> {
  * Starts the scripted server for a test file and resets it before each test.
  * The server starts asynchronously, so it is handed out through a function.
  */
-export function useSmtpServer(): () => ScriptedSmtpServer {
+export function useSmtpServer(options: { tls?: boolean } = {}): () => ScriptedSmtpServer {
   let server: ScriptedSmtpServer | undefined;
 
   beforeAll(async () => {
-    server = await startSmtpServer();
+    server = await startSmtpServer(options);
   });
   beforeEach(() => {
     server?.reset();

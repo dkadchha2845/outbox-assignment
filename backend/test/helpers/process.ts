@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { afterEach } from 'vitest';
 
 const backendRoot = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -80,4 +81,52 @@ export function startProcess(entry: string, env: Record<string, string>): Runnin
     });
 
   return { child, output: () => buffer, waitForOutput, exited };
+}
+
+/** Whether the process is still running. */
+export const isRunning = (running: RunningProcess): boolean =>
+  running.child.exitCode === null && running.child.signalCode === null;
+
+/**
+ * Sends a signal and waits for the process to be gone. With the default,
+ * SIGKILL, the process gets no chance to clean up: this is a crash, or a
+ * machine losing power, not a shutdown.
+ */
+export async function kill(
+  running: RunningProcess,
+  signal: NodeJS.Signals = 'SIGKILL',
+): Promise<number | string> {
+  if (isRunning(running)) running.child.kill(signal);
+  return running.exited;
+}
+
+/** The lines a process has logged with the given event. */
+export function loggedEvents(running: RunningProcess, event: string): Record<string, unknown>[] {
+  return running
+    .output()
+    .split('\n')
+    .filter((line) => line.includes(`"event":"${event}"`))
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+/**
+ * Starts processes for a test and guarantees none of them outlives it,
+ * whatever the test did or however it failed.
+ */
+export function useProcesses(): {
+  start: (entry: string, env: Record<string, string>) => RunningProcess;
+} {
+  const started: RunningProcess[] = [];
+
+  afterEach(async () => {
+    await Promise.all(started.splice(0).map((running) => kill(running)));
+  });
+
+  return {
+    start(entry, env) {
+      const running = startProcess(entry, env);
+      started.push(running);
+      return running;
+    },
+  };
 }
