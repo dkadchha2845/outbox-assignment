@@ -40,7 +40,8 @@ export function SenderSelect({
   const chosen = usable.find((sender) => sender.id === value);
 
   const addSender = () => {
-    if (auth.status !== 'authenticated' || create.isPending) return;
+    // While one is being made the menu item is disabled, so this cannot be reached twice.
+    if (auth.status !== 'authenticated') return;
     create.mutate(
       { displayName: auth.user.name },
       {

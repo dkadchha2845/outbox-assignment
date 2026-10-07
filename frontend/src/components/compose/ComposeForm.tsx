@@ -8,6 +8,7 @@ import { composeSchema, emptyCompose, hasWork, type ComposeValues } from './comp
 import { FieldError, FieldRow } from './Field';
 import { LeaveGuard } from './LeaveGuard';
 import { NumberField } from './NumberField';
+import { RecipientsField } from './RecipientsField';
 import { RichTextEditor } from './RichTextEditor';
 import { SenderSelect } from './SenderSelect';
 
@@ -99,16 +100,7 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
         </div>
 
         <div className="mt-[0.5625rem]">
-          <FieldRow label="To" htmlFor="to" errorId="to-error">
-            <input
-              id="to"
-              type="text"
-              disabled
-              title={NOT_YET}
-              placeholder="recipient@example.com"
-              className="h-[3.4375rem] w-full bg-transparent px-2.5 text-base text-ink outline-none disabled:cursor-not-allowed"
-            />
-          </FieldRow>
+          <RecipientsField control={form.control} />
 
           <FieldRow
             label="Subject"
