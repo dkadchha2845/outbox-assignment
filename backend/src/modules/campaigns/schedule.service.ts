@@ -278,7 +278,12 @@ export function createScheduleService(deps: {
           violatedConstraint(error) === IDEMPOTENCY_CONSTRAINT
         ) {
           const winner = await campaigns.findByIdempotencyKey(userId, idempotencyKey);
-          if (winner) return replayOf(winner, requestHash, duplicates.length);
+          if (winner) {
+            // Worth a line: it is the one moment the constraint, and not the
+            // lookup, is what kept a campaign from being scheduled twice.
+            logger.info({ event: 'CAMPAIGN_DUPLICATE_REQUEST', campaignId: winner.id, userId });
+            return replayOf(winner, requestHash, duplicates.length);
+          }
         }
         throw error;
       }

@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.4 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.5 done.
 
 ## Rules
 
@@ -1192,14 +1192,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** run five times. 4 new from the compiled output and 3 new behind `npm run test:outage` for Redis. One deliberate break: with the `cp acquire.lua` step removed from the build, all four compiled tests fail (and a `dist/` left over from an earlier build would have hidden that, which is why the helper builds from nothing).
 - **Done when:** five consecutive passes. 2026-10-08: AT-3 from source and compiled, 8 tests, five consecutive runs, 46 to 48 s. The Redis restart test, three runs, 40 s each, no container left behind. Not covered: a Redis killed within a second of the schedule request, inside the append-only file's fsync interval; that loss is by design and is what the startup repair is for.
 
-### TASK 20.5 — Idempotency test · NOT STARTED
+### TASK 20.5 — Idempotency test · COMPLETED
 - **Purpose:** AT-4 hardened.
 - **Depends on:** 8.1.
-- **Files:** `backend/test/acceptance/idempotency.*`.
-- **Notes:** Fires identical requests in parallel to hit the unique-constraint race, not only the sequential replay.
+- **Files:** `backend/test/acceptance/at-04-across-processes.test.ts` (new), beside `at-04-idempotency.test.ts`, `duplicate-job-after-removal.test.ts`, and `test/integration/worker/claim.test.ts`; `backend/src/modules/campaigns/schedule.service.ts` and `src/lib/log-events.ts` (one log line).
+- **Notes:** Fires identical requests in parallel to hit the unique-constraint race, not only the sequential replay. AT-4 already did that against one instance of the application (eight at once, with three workers running), and `claim.test.ts` runs twenty-five processors at one email. What was not tested was the case the constraint exists for: two API processes. The new file starts two APIs and three workers on one database and Redis, and sends the same request to both APIs at the same moment, ten at a time for five rounds: one `201` and nine replays each round, one campaign, and each email sent once across the three workers, also after every job was offered to the queue twice more. So that the test can say the race really happened, the service now logs `CAMPAIGN_DUPLICATE_REQUEST` when an insert loses to the constraint, which is also the one line an operator would want about a double submit; the test requires at least one, naming a campaign that exists. A second test sends two different requests under one key to the two APIs at once: one `201`, one `409 IDEMPOTENCY_KEY_REUSED`, and nothing of the refused one stored. **Found while writing it:** the API's own limit of ten schedule requests a minute per user stopped the first version with `429`. That limit is counted in Redis for all instances, which a third test now shows: twelve requests at once, six to each API, ten accepted and two refused.
 - **Acceptance:** AT-4 including concurrent requests and concurrent workers.
-- **Tests:** run five times.
-- **Done when:** five consecutive passes.
+- **Tests:** run five times. 3 new (98 in the idempotency suite: AT-4 in one process and across processes, the schedule endpoint, the claim, and re-added jobs). Two deliberate breaks: without the handling of the constraint violation the losing request answers 500 and two tests fail; without the comparison of the request with the stored one, the second request is taken for a replay and one fails.
+- **Done when:** five consecutive passes. 2026-10-08: 5 files, 98 tests, five consecutive runs, 14.1 to 14.4 s.
 
 ### TASK 20.6 — Elasticsearch tests · NOT STARTED
 - **Purpose:** AT-9 and the outage case.
