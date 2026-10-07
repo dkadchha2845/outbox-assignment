@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { getEmail, listScheduledEmails, listSentEmails, type EmailPage, type SentStatus } from '../services/emails';
+import { getEmail, listScheduledEmails, listSentEmails, type SentStatus } from '../services/emails';
 import { emailKeys } from './useEmailCounts';
 
 /** Rows per page. The server pages; the browser never holds more than this. */
@@ -28,19 +28,22 @@ export function usePageParam(): number {
 /** What every list query shares. */
 const listOptions = {
   // While the next page is on its way, the current one stays on screen.
-  placeholderData: keepPreviousData as any,
+  placeholderData: keepPreviousData,
   // Not while the tab is hidden: TanStack Query pauses the interval then.
   refetchInterval: LIST_REFRESH_MS,
 } as const;
 
-/** One page of the Scheduled list. */
-export function useScheduledEmails(page: number, options?: { enabled?: boolean }) {
+/**
+ * One page of the Scheduled list. `enabled: false` leaves the server alone:
+ * while a search is shown in the list's place, the list is not also fetched.
+ */
+export function useScheduledEmails(page: number, { enabled = true } = {}) {
   const params = { page, pageSize: PAGE_SIZE };
-  return useQuery<EmailPage>({
+  return useQuery({
     queryKey: emailKeys.scheduled(params),
     queryFn: ({ signal }) => listScheduledEmails(params, signal),
     ...listOptions,
-    ...(options?.enabled !== undefined ? { enabled: options.enabled } : {}),
+    enabled,
   });
 }
 
@@ -55,13 +58,13 @@ export function useStatusParam(): SentStatus | undefined {
 }
 
 /** One page of the Sent list: everything that was sent or failed, or one of the two. */
-export function useSentEmails(page: number, status?: SentStatus, options?: { enabled?: boolean }) {
+export function useSentEmails(page: number, status?: SentStatus, { enabled = true } = {}) {
   const params = { page, pageSize: PAGE_SIZE, status };
-  return useQuery<EmailPage>({
+  return useQuery({
     queryKey: emailKeys.sent(params),
     queryFn: ({ signal }) => listSentEmails(params, signal),
     ...listOptions,
-    ...(options?.enabled !== undefined ? { enabled: options.enabled } : {}),
+    enabled,
   });
 }
 

@@ -87,7 +87,13 @@ function HighlightedText({ segments }: { segments: HighlightSegment[] }) {
  * keyboard and opened in a new tab. A click anywhere else on the row opens it
  * too, as a mail client's rows do.
  */
-export function EmailRow({ email, view }: { email: EmailListItem | SearchResultItem; view: EmailView }) {
+export function EmailRow({
+  email,
+  view,
+}: {
+  email: EmailListItem | SearchResultItem;
+  view: EmailView;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const to = paths.email(email.id);
@@ -119,21 +125,23 @@ export function EmailRow({ email, view }: { email: EmailListItem | SearchResultI
             state={state}
             className="max-w-[70%] shrink-0 truncate rounded-sm font-medium text-ink"
           >
-            {highlights?.subject ? <HighlightedText segments={highlights.subject} /> : email.subject}
+            {highlights?.subject ? (
+              <HighlightedText segments={highlights.subject} />
+            ) : (
+              email.subject
+            )}
           </Link>
-          {(highlights?.body?.length || email.preview) ? (
+          {highlights?.body?.length || email.preview ? (
             <span className="min-w-0 truncate whitespace-pre text-placeholder">
               {' - '}
-              {highlights?.body?.length ? (
-                highlights.body.map((excerpt, i) => (
-                  <span key={i}>
-                    {i > 0 ? ' … ' : ''}
-                    <HighlightedText segments={excerpt} />
-                  </span>
-                ))
-              ) : (
-                email.preview
-              )}
+              {highlights?.body?.length
+                ? highlights.body.map((excerpt, i) => (
+                    <span key={i}>
+                      {i > 0 ? ' … ' : ''}
+                      <HighlightedText segments={excerpt} />
+                    </span>
+                  ))
+                : email.preview}
             </span>
           ) : null}
         </div>

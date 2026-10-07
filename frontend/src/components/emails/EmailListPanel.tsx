@@ -68,7 +68,11 @@ export function EmailListPanel({
 
     return query.isError ? (
       <ErrorState
-        title={isSearchError ? 'Search is temporarily unavailable' : `Could not load ${caption.toLowerCase()}`}
+        title={
+          isSearchError
+            ? 'Search is temporarily unavailable'
+            : `Could not load ${caption.toLowerCase()}`
+        }
         error={query.error}
         onRetry={() => void query.refetch()}
         {...(isSearchError && onClearSearch ? { onClearSearch } : {})}

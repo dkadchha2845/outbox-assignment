@@ -121,8 +121,7 @@ export function createGoogleIdentity(
       try {
         const { tokens } = await client.getToken({ code, codeVerifier });
         idToken = tokens.id_token;
-      } catch (error) {
-        console.error('GOOGLE_TOKEN_EXCHANGE_ERROR:', error);
+      } catch {
         throw new GoogleLoginError('token_exchange_failed');
       }
       if (!idToken) throw new GoogleLoginError('id_token_missing');
@@ -133,8 +132,7 @@ export function createGoogleIdentity(
         // the expiry, and that the token was issued to this client.
         const ticket = await client.verifyIdToken({ idToken, audience: credentials.clientId });
         claims = ticket.getPayload();
-      } catch (error) {
-        console.error('GOOGLE_ID_TOKEN_VERIFY_ERROR:', error);
+      } catch {
         throw new GoogleLoginError('id_token_invalid');
       }
       if (!claims) throw new GoogleLoginError('id_token_invalid');

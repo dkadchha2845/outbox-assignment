@@ -22,8 +22,16 @@ export function Sidebar({ user }: { user: User }) {
 
   return (
     <aside className="w-(--size-sidebar) shrink-0 px-2 pt-5 pb-4" aria-label="Sidebar">
-      <Link to={paths.home} className="ml-3 mb-6 block w-fit rounded-sm" aria-label="ONB home">
-        <img src="/reachinbox-full-logo.png" alt="ReachInbox" className="block h-[1.5rem] w-auto object-contain" />
+      <Link
+        to={paths.home}
+        className="ml-3 mb-6 block w-fit rounded-sm"
+        aria-label="ReachInbox home"
+      >
+        <img
+          src="/reachinbox-full-logo.png"
+          alt="ReachInbox"
+          className="block h-[1.5rem] w-auto object-contain"
+        />
       </Link>
 
       <div className="mt-[0.5625rem]">

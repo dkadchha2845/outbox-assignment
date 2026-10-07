@@ -34,7 +34,7 @@ describe('the sidebar', () => {
   it('shows the wordmark, the user, Compose, and the Core section', async () => {
     const { sidebar } = await open();
 
-    expect(within(sidebar).getByRole('img', { name: 'ONB' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('img', { name: 'ReachInbox' })).toBeInTheDocument();
     expect(within(sidebar).getByText('Oliver Brown')).toBeInTheDocument();
     expect(within(sidebar).getByText('oliver.brown@domain.io')).toBeInTheDocument();
     expect(within(sidebar).getByRole('link', { name: 'Compose' })).toHaveAttribute(

@@ -17,7 +17,10 @@ export function SentPage() {
   const isSearch = Boolean(filters.q || filters.senderId || filters.from || filters.to);
 
   const listQuery = useSentEmails(page, status, { enabled: !isSearch });
-  const searchQuery = useEmailSearch({ ...filters, status: status ?? 'sent,failed', page, pageSize: 25 }, { enabled: isSearch });
+  const searchQuery = useEmailSearch(
+    { ...filters, status: status ?? 'sent,failed', page, pageSize: 25 },
+    { enabled: isSearch },
+  );
   const query = isSearch ? searchQuery : listQuery;
   const counts = useEmailCounts().data;
   // Nothing has failed and nothing is filtered: the view is the Figma's, with no filter row.
@@ -31,7 +34,9 @@ export function SentPage() {
       {showFilter ? <StatusFilter active={status} counts={counts} /> : null}
       <EmailListPanel
         view="sent"
-        onClearSearch={() => setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })}
+        onClearSearch={() =>
+          setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })
+        }
         isSearch={isSearch}
         caption={
           status === 'failed'

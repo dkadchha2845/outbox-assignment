@@ -14,7 +14,10 @@ export function ScheduledPage() {
   const isSearch = Boolean(filters.q || filters.senderId || filters.from || filters.to);
 
   const listQuery = useScheduledEmails(page, { enabled: !isSearch });
-  const searchQuery = useEmailSearch({ ...filters, status: 'scheduled,processing', page, pageSize: 25 }, { enabled: isSearch });
+  const searchQuery = useEmailSearch(
+    { ...filters, status: 'scheduled,processing', page, pageSize: 25 },
+    { enabled: isSearch },
+  );
   const query = isSearch ? searchQuery : listQuery;
   const { set: setFilters } = useListFilters();
 
@@ -28,7 +31,9 @@ export function ScheduledPage() {
         caption="Scheduled emails"
         query={query}
         isSearch={isSearch}
-        onClearSearch={() => setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })}
+        onClearSearch={() =>
+          setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })
+        }
         empty={
           <EmptyState
             icon={Clock}

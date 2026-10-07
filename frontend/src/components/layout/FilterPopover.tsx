@@ -45,7 +45,9 @@ export function FilterPopover() {
           aria-label="Filter"
           className={cn(
             'flex size-8 items-center justify-center rounded-full transition-colors',
-            hasActiveFilters ? 'bg-primary-tint text-primary' : 'text-icon hover:bg-surface hover:text-ink-soft',
+            hasActiveFilters
+              ? 'bg-primary-tint text-primary'
+              : 'text-icon hover:bg-surface hover:text-ink-soft',
           )}
         >
           <ListFilter className="size-[1.125rem]" aria-hidden />
@@ -89,7 +91,10 @@ export function FilterPopover() {
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-icon" aria-hidden />
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-icon"
+                  aria-hidden
+                />
               </div>
             </div>
 
