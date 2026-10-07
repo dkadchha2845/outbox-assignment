@@ -162,6 +162,12 @@ Run from the repository root.
   - To make a running job wait, use `deferJob` (`src/workers/defer.ts`). Never sleep in the worker to wait for a time. The one exception is the limiter's `startInMs`, which is at most half a second and is what makes the gap exact (`INLINE_WAIT_MAX_MS`).
   - Anything started at process startup that uses the database or Redis must be registered as a shutdown step and awaited before those connections close.
   - `docker compose exec -T ...` reads stdin; in a shell loop give it `</dev/null` or it eats the loop's input.
+- Slack (Phase 10):
+  - Everything said to Slack goes through `createSlackClient` (`src/modules/slack/client.ts`). Act on the `WebhookOutcome` it returns (`sent`, `retry`, `revoked`, `rejected`), never on a status code.
+  - A webhook URL or token is read only with `connections.readSecrets(userId)`, at the moment it is used. Never cache a connection, put a webhook URL in a job, or log one.
+  - The email worker never calls Slack. It calls `alerts.limitReached(...)`, which adds a job to the `notifications` queue; a failure there must not stop the email.
+  - The only place the alert job ID format is written is `rateLimitAlertJobId` (`src/queues/names.ts`).
+  - Tests use `useSlackStub()` (`test/helpers/slack-stub.ts`): the real client over real HTTP against a local stand-in. Passing them shows what we send, not that Slack accepts it; say so in reports.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

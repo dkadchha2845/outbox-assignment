@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Tasks 10.2 to 10.4 complete; Task 10.5 in progress.
+Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 10 (Slack) was verified live on 2026-10-07: a real workspace connected, a test message and a real rate-limit alert accepted by Slack. Waiting for `GO PHASE 11`.
 
 ## Rules
 
@@ -35,7 +35,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 7 | SMTP | 5 | COMPLETED |
 | 8 | Reliability | 5 | COMPLETED |
 | 9 | Rate limiting | 6 | COMPLETED |
-| 10 | Slack | 6 | IN PROGRESS |
+| 10 | Slack | 6 | COMPLETED |
 | 11 | Elasticsearch | 6 | NOT STARTED |
 | 12 | Bull Board | 3 | NOT STARTED |
 | 13 | Frontend foundation | 6 | NOT STARTED |
@@ -654,15 +654,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 10 — Slack
 
-### TASK 10.1 — Slack OAuth · BLOCKED
+### TASK 10.1 — Slack OAuth · COMPLETED
 - **Purpose:** Real connect flow.
 - **Depends on:** 4.6; Slack app credentials and an HTTPS redirect for live verification.
-- **Blocked on:** the live connect. The code is written and passes its tests against a local stand-in for Slack, but this task is done only when a real workspace has been connected, and that needs `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, and `SLACK_REDIRECT_URI` (an HTTPS address, so a tunnel) in the root `.env`. None is set yet. The steps were given to the user on 2026-10-07.
+- **Live (2026-10-07):** the user put a real Slack app's credentials and a `trycloudflare.com` redirect address in the root `.env`, signed in with Google, and approved the app on Slack's screen for a channel of their choosing. The callback arrived through the tunnel, the state was consumed, and the connection was stored `ACTIVE` with both secrets encrypted. Evidence in `QA_CHECKLIST.md`, live log.
 - **Files:** `backend/src/modules/slack/{client,slack.service,slack.repository}.ts`, `backend/src/http/controllers/slack.controller.ts`, `backend/src/http/routes/api.ts`, `backend/src/http/app.ts`, `backend/test/helpers/slack-stub.ts`, `backend/test/integration/slack/connect.test.ts`.
 - **Notes:** Single-use state in Redis bound to the user: 32 random bytes, ten minutes, read and deleted in one step (`GETDEL`). Slack's HTTPS redirect requirement is confirmed in its documentation (quoted in `SLACK.md`). The callback is public and authenticated by the state, because through a tunnel the session cookie does not arrive; if a session is present it must be the user who started the flow, or an attacker could get a signed-in victim to finish the attacker's flow. The state is checked before anything else in the request is believed. The client secret goes to Slack in an `Authorization` header. The webhook address in Slack's answer is accepted only on Slack's webhook host, since a background worker will later POST to it. The file is `slack.service.ts`, not `oauth.service.ts`: status, disconnect, and the test message join it in later tasks. The repository encrypts both secrets from the first commit; proving that is Task 10.2.
 - **Acceptance:** Connect redirects to Slack; the callback rejects bad, expired, and reused state.
 - **Tests:** stubbed Slack: each state failure, user cancel, success; **live connect by hand**. 27 tests pass against the stand-in; five deliberate breaks each failed a test. These prove the request shapes and the control flow, not that Slack accepts them.
-- **Done when:** a real workspace has been connected and recorded.
+- **Done when:** a real workspace has been connected and recorded. Done 2026-10-07.
 
 ### TASK 10.2 — Secure credential storage · COMPLETED
 - **Purpose:** No plaintext tokens.
@@ -691,23 +691,23 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** disconnect twice; reconnect replaces the channel; revoke failure still deletes.
 - **Done when:** tests pass.
 
-### TASK 10.5 — Rate-limit notification · IN PROGRESS
+### TASK 10.5 — Rate-limit notification · COMPLETED
 - **Purpose:** The required alert.
 - **Depends on:** 10.2, 9.5.
-- **Files:** `backend/src/queues/notifications.ts`, `backend/src/workers/notifications.worker.ts`, `backend/src/modules/slack/alert.ts`, limiter (`limitReached`).
-- **Notes:** The email worker only enqueues; the notifications worker reads the connection from the database on every alert, so a new connection applies immediately.
+- **Files:** `backend/src/queues/{names,notifications}.ts`, `backend/src/workers/{notifications.processor,notifications.worker,email-send.processor}.ts`, `backend/src/worker.ts`, `backend/src/modules/slack/{alert,slack.service,slack.repository}.ts`, `backend/src/modules/rate-limit/rate-limit-event.repository.ts`, `backend/src/modules/emails/email.repository.ts`, `backend/src/http/{controllers/slack.controller,routes/api}.ts`; tests `backend/test/acceptance/at-08-slack-alert.test.ts`, `backend/test/integration/slack/test-message.test.ts`, `backend/test/integration/worker/notifications-processor.test.ts`, `backend/test/unit/slack/{alert,webhook-outcomes}.test.ts`.
+- **Notes:** The email worker only enqueues, with a two-second limit on the add, and sends the email whether or not the add worked (D-43). The notifications worker is a second BullMQ worker in the same process; it reads the connection from the database on every alert, so a new connection, a disconnect, or a new channel applies from the next alert with nothing restarted. A Slack answer is classified once, in the client, as sent, retry, revoked, or rejected (D-44). A `429` with `Retry-After` moves the job to delayed for that long and uses no attempt; `5xx` and network failures get three attempts with backoff and are then recorded `FAILED`; a webhook that is gone marks the connection `REVOKED` and later alerts are skipped without a call. Alerts are at-least-once: a crash between Slack accepting and `SENT` being written repeats the message, which for an alert is the right way round. `POST /api/slack/test` makes one try and answers `200`, `409 SLACK_NOT_CONNECTED`, or `502 SLACK_ERROR`.
 - **Acceptance (AT-8):** Connected: one webhook request with the documented content. Not connected: no request, emails continue. Slack failing: emails continue.
-- **Tests:** AT-8a and AT-8c against the stub; 429 retry; revoked webhook marks the connection; **AT-8b live by hand**, plus `POST /api/slack/test`.
-- **Done when:** a real alert has arrived in a real channel and is recorded.
+- **Tests:** AT-8a and AT-8c against the stand-in, 11 tests; the test endpoint, 10; the processor called directly, 12; message and outcome classification, unit. Twelve deliberate breaks (eight in the alert path, four in the test endpoint), each failing a test. **AT-8b live, 2026-10-07:** a test message and a real rate-limit alert, triggered by real sends through Ethereal, were each answered `200` by Slack's webhook for the channel the user connected; the alert was accepted 370 ms after the limit was reached, before either email had finished sending. What was not checked from here is the sight of the two messages in the channel. Disconnect and reconnect were not exercised against the real Slack.
+- **Done when:** a real alert has arrived in a real channel and is recorded. Done 2026-10-07, on the evidence above.
 
-### TASK 10.6 — Notification de-duplication · NOT STARTED
+### TASK 10.6 — Notification de-duplication · COMPLETED
 - **Purpose:** One alert per sender per window.
 - **Depends on:** 10.5.
-- **Files:** limiter script, notifications queue, `RateLimitEvent` repository.
-- **Notes:** Three layers: `SET NX` in the limiter script, deterministic job ID, unique `(senderId, windowStart)`.
+- **Files:** `backend/src/modules/rate-limit/{acquire.lua,limiter.ts,rate-limit-event.repository.ts}`, `backend/src/workers/notifications.processor.ts`, `backend/test/acceptance/slack-alert-deduplication.test.ts`, `backend/test/integration/rate-limit/limiter.test.ts`, `backend/test/helpers/config.ts`.
+- **Notes:** Three layers: `HSETNX alerted` on the window's hash in the limiter script (not a separate `SET NX` key, as first planned), the deterministic job ID, and the unique `(senderId, windowStart)`. Two faults were found by the three-process test and fixed. (1) The alert's "emails deferred" number was wrong with several workers: 12 reported, 9 true, because an email the limiter has released is still `SCHEDULED` until claimed. The limiter script now records which emails each window released and the count leaves them out (D-45). (2) The database layer guaranteed one row but not one message: two different jobs for a window, running at once, both posted. A job running for the first time now stops when it finds a record it did not make (D-46). Also: a process under test no longer picks up a developer's own Slack app from the root `.env`.
 - **Acceptance:** Reaching the limit from three workers produces one request; the next window produces a new one.
-- **Tests:** multi-process test counting stub requests across two windows.
-- **Done when:** test passes.
+- **Tests:** three `src/worker.ts` processes pointed at the stand-in: 15 emails with a limit of 6 give two requests for two consecutive windows, reporting 9 and then 3 deferred; two senders at once get two each on their own webhooks; the same alert raised twenty times is one job; ten different jobs for one window, raced across the three processes, post once. The processor called directly covers a job that runs again and a job that finds another's record. Ten deliberate breaks; nine failed a test at once, and one (ignoring a record that is already finished) survived until the processor-level tests were written for it.
+- **Done when:** test passes. Full suite: 1301 passed, 6 skipped (the live Ethereal tests).
 
 **STOP.**
 

@@ -49,6 +49,7 @@ All keys for a sender share a hash tag (`{senderId}`) so they live in one Redis 
 | Key | Type | Holds | Expiry |
 | --- | --- | --- | --- |
 | `rl:{senderId}:win:{windowStart}` | hash | `reserved`: places handed out in that window, used or not. `sent`: sends released in it. `tail`: the latest place handed out, or send released, in it. `alerted`: set by the send that reached the limit. | two windows after the window ends |
+| `rl:{senderId}:rel:{windowStart}` | set | The IDs of the emails released in that window. Read by the Slack alert to tell an email that is on its way from one that is held back (section 11). At most `limit` members. | two windows after the window ends |
 | `rl:{senderId}:last` | string | When the last released send starts. | a gap and three windows later |
 | `rl:{senderId}:res:{emailId}` | string | The place kept for an email that was told to wait: its time, and whether it was moved past a full window. | three windows after its time; deleted when used |
 
@@ -194,7 +195,9 @@ Strict global order would need a single consumer per sender, which gives up the 
 
 ## 11. Slack alert trigger
 
-The alert fires when the send that brings a window's released count up to the effective limit is released: the moment the hourly limit is reached. `SET ... NX` on the alert key inside the same script makes that decision once per sender per window, however many workers are running. The alert job's ID is also deterministic (`rl-alert-{senderId}-{windowStart}`), and `RateLimitEvent` has a unique `(senderId, windowStart)`, so the message is sent once even if Redis keys are lost. Details in [SLACK.md](SLACK.md).
+The alert fires when the send that brings a window's released count up to the effective limit is released: the moment the hourly limit is reached. `HSETNX ... alerted` on the window's hash inside the same script makes that decision once per sender per window, however many workers are running, and whatever mix of limits the sender's campaigns have. The alert job's ID is also deterministic (`rl-alert-{senderId}-{windowStart}`), and `RateLimitEvent` has a unique `(senderId, windowStart)`, so the message is sent once even if Redis keys are lost. Details in [SLACK.md](SLACK.md).
+
+The alert says how many emails the limit is holding back. The database alone cannot say: an email the limiter has just released is still `SCHEDULED` there until its worker claims it, a few milliseconds to half a second later, and with several workers a window's last few sends are all in that state at the moment the limit is reached. So the script also adds each released email's ID to a set for its window (`rel`), and the count leaves those out. Found by the three-process test, which reported 12 emails deferred when 9 were (D-45).
 
 ## 12. Test plan
 

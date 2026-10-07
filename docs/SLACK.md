@@ -70,15 +70,17 @@ Trade-off: a single application-held key protects against a database dump or bac
 
 Trigger: the rate limiter reports that a sender has just reached its limit for a window ([RATE_LIMITING.md](RATE_LIMITING.md#11-slack-alert-trigger)). The email worker then adds one job to the `notifications` queue and continues with the email. It does not call Slack itself.
 
-The notification worker:
+The email worker's part is one call, `alerts.limitReached(...)`, with a two-second limit on it. If the job cannot be added (Redis slow, queue unavailable), that is logged as `SLACK_ALERT_FAILED` with reason `could_not_enqueue` and the email is sent regardless.
 
-1. Inserts a `RateLimitEvent` for `(senderId, windowStart)`. If the row already exists, the alert was already handled and the job ends.
-2. Counts that sender's emails still scheduled before the window ends. This is the "deferred" number.
-3. Loads the user's Slack connection. If there is none, or it is not active, records `SKIPPED_NOT_CONNECTED` and ends.
+The job carries identifiers only: user, sender, the email that reached the limit, the window, and the limit. The notifications worker (`createNotificationProcessor`, in the same process as the email worker, on its own queue) then:
+
+1. Counts that sender's emails that are still `SCHEDULED`, were planned for before the window ends, and are not among the emails the limiter released in this window (`ReleaseLog.releasedIn`, a set kept by the limiter script). This is the "deferred" number: emails that wanted this window and will go in a later one. The last condition is what makes it exact with several workers: a released email stays `SCHEDULED` until its worker claims it.
+2. Opens a `RateLimitEvent` for `(senderId, windowStart)` holding that count. If one is already there, section 6 says what happens. A job that is run again uses the count on the record, so a retry reports what was true when the limit was reached.
+3. Loads the user's Slack connection. If there is none, or it is not `ACTIVE`, or this server has no Slack credentials, records `SKIPPED_NOT_CONNECTED` and ends. This is a normal outcome, logged at `info`.
 4. Decrypts the webhook URL and posts the message.
-5. Records `SENT` and `lastNotifiedAt`, or the failure.
+5. Records `SENT` and `lastNotifiedAt`, or the failure (section 7).
 
-Because the connection is read from the database on every alert, a user who connects Slack at 10:05 gets the alert for a limit reached at 10:06 without anything being restarted.
+Because the connection is read from the database on every alert and never cached, a user who connects Slack at 10:05 gets the alert for a limit reached at 10:06 without anything being restarted, and a user who disconnects gets no more.
 
 Message:
 
@@ -93,27 +95,49 @@ Emails deferred: 57
 Sending resumes automatically at 11:00 UTC. No emails were dropped.
 ```
 
-Sent as Block Kit with a plain-text fallback.
+Sent as Block Kit (a header, a section with the four fields, a context line) with the text above as the plain-text fallback, which is what notifications and screen readers show. Times are UTC. A window that crosses midnight is written with its dates. The sender's address is the only text in the message that a user controls, and Slack's three control characters (`&`, `<`, `>`) are escaped in it. The message is built in `rateLimitAlertMessage` (`src/modules/slack/alert.ts`).
+
+`POST /api/slack/test` posts a different, one-line message that says it is a test (`testMessage`). It makes one try and answers at once: `200`, `409 SLACK_NOT_CONNECTED`, or `502 SLACK_ERROR`. It records the outcome on the connection the same way an alert does.
 
 ## 6. De-duplication
 
-One alert per sender per window, enforced three times over:
+One alert per sender per window, enforced three times over. Each layer is enough by itself, and each has a test in which the other two are taken away.
 
-| Layer | Mechanism |
-| --- | --- |
-| Redis | `SET rl:{senderId}:alert:{windowStart} NX` inside the limiter script: only one caller sees `limitReached`. |
-| Queue | Job ID `rl-alert-{senderId}-{windowStart}`: a second add is ignored. |
-| Database | Unique `(senderId, windowStart)` on `RateLimitEvent`: a second insert fails and the worker stops. |
+| Layer | Mechanism | What it survives |
+| --- | --- | --- |
+| Redis | `HSETNX rl:{senderId}:win:{windowStart} alerted 1` inside the limiter script: only one caller is told `limitReached`. | Any number of workers reaching the limit together. |
+| Queue | Job ID `rl-alert-{senderId}-{windowStart}`: a second add is not a second job. Finished jobs are kept for a week, far longer than a window. | The limiter's mark being lost (Redis restarted without its data), so that several workers are told. |
+| Database | Unique `(senderId, windowStart)` on `RateLimitEvent`. | The queue being emptied, or a job added under another ID. |
+
+What the database layer does with a record that is already there:
+
+| The record is | The job is | Then |
+| --- | --- | --- |
+| `SENT`, `FAILED`, or `SKIPPED_NOT_CONNECTED` | any | Stop: `already_handled`. This is also what stops a job that is run a second time after it had finished its work but before the queue heard. |
+| `PENDING` | running for the first time | Stop: another job for this window made the record and is posting now. |
+| `PENDING` | running again (`attemptsStarted > 1`) | Carry on: it is this job's own record, from a run that did not finish. |
+
+The middle row is what makes the layer hold under a race, and not only one after another: ten different jobs for one window, taken at the same moment by three processes, post once.
 
 ## 7. Failure handling
 
-| Situation | Behavior |
-| --- | --- |
-| Slack not connected | Event recorded as skipped. Nothing is sent. Emails unaffected. |
-| Slack returns 429 | Retry after the `Retry-After` interval. |
-| Slack returns 5xx, or the network fails | Retry with backoff, three attempts, then record `FAILED`. |
-| Webhook revoked, app uninstalled, channel archived or deleted (`404 no_service`, `410`, `403`) | Mark the connection `REVOKED` with the reason. No further retries. The UI shows "Reconnect Slack". |
-| Any of the above | Email jobs are on a different queue and are never affected. |
+The Slack client turns every answer into one of four outcomes (`WebhookOutcome`), and the worker acts on the outcome, never on a status code:
+
+| Situation | Outcome | Behavior |
+| --- | --- | --- |
+| Slack not connected, or connection not active | none | Event recorded as `SKIPPED_NOT_CONNECTED`. No call to Slack. |
+| `200` | `sent` | Event `SENT`; `lastNotifiedAt` set and `lastError` cleared on the connection. |
+| `429` with `Retry-After` | `retry` | The job is moved to delayed for that long (at most five minutes at a time, at most five times). This uses up no attempt. |
+| `5xx`, timeout (10 s), network failure, `429` without `Retry-After` | `retry` | BullMQ retries with exponential backoff from 10 s: three attempts in all, over about half a minute. After the last, the event is `FAILED` and the reason is put on the connection, which stays `ACTIVE`. |
+| Webhook gone: `403`, `404`, `410`, or a body such as `no_service`, `channel_is_archived`, `action_prohibited` | `revoked` | The connection is marked `REVOKED` with the reason; event `FAILED`. No retry, and later alerts are skipped without a call. The status endpoint reports `revoked` so the UI can show "Reconnect Slack". |
+| Slack refuses the message itself (`400 invalid_payload`) | `rejected` | Event `FAILED`; the reason is put on the connection, which stays `ACTIVE`. No retry: the same message would be refused again. |
+| The stored webhook URL cannot be decrypted | none | Event `FAILED` with `stored_webhook_unreadable`. No call. |
+| The alert job cannot be added | none | Logged. The email is sent. |
+| Any of the above | | Email jobs are on a different queue, are never retried or delayed because of Slack, and are never failed by it. |
+
+What is recorded as the reason is Slack's own short error code when the answer is one (`no_service`), and otherwise `http_<status>`. Text from Slack that is not a plain code is not stored, logged, or returned.
+
+**At-least-once.** If the process dies after Slack accepted the message and before `SENT` is written, the job is retried and finds its own `PENDING` event, so the message is posted a second time. That is the same gap that exists for SMTP (QUEUE_DESIGN.md, section 8), with the opposite choice made: a repeated alert in a channel is harmless and a lost one is not, so an alert is retried where an email would not be.
 
 ## 8. Disconnect and reconnect
 
@@ -131,5 +155,5 @@ Slack requires redirect URLs to use HTTPS. Confirmed in Slack's documentation on
 
 ## 10. Tests and verification
 
-- Automated: the real client code runs against a local HTTP stub standing in for Slack. Covered: state mismatch, expired state, reused state, user cancel, non-Slack webhook host, successful connect, alert when connected, no call when disconnected, 429 with retry, revoked webhook marking the connection, and exactly one alert for a window reached from several workers. These prove the request shapes and the control flow. They do not prove that Slack accepts them.
-- Live: a real workspace is connected, `POST /api/slack/test` is called, and a real rate-limit alert is triggered. This is done by hand, recorded in [QA_CHECKLIST.md](QA_CHECKLIST.md), and is the only basis on which the integration will be reported as working.
+- Automated: the real client code runs against a local HTTP stub standing in for Slack. Covered: state mismatch, expired state, reused state, user cancel, non-Slack webhook host, successful connect, alert when connected (AT-8a), no call when disconnected (AT-8c), connecting and disconnecting between two windows, Slack down, 429 with retry, revoked webhook marking the connection, the test message, and exactly one alert per window from three worker processes. These prove the request shapes and the control flow. They do not prove that Slack accepts them.
+- Live (2026-10-07): a real workspace was connected through the OAuth flow over a tunnel, `POST /api/slack/test` was called, and a real rate-limit alert was triggered by real sends (AT-8b). Slack answered `200` to both posts. Recorded in [QA_CHECKLIST.md](QA_CHECKLIST.md). Disconnect and reconnect have not been exercised against the real Slack, only against the stub.

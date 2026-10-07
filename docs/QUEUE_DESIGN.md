@@ -1,6 +1,6 @@
 # Queue Design
 
-Status: sections 1 to 5 implemented (Phases 6 and 7) · 2026-10-06 · BullMQ 6 on Redis 7
+Status: `email-send` and `notifications` implemented (Phases 6 to 10); `search-index` is Phase 11 · 2026-10-07 · BullMQ 6 on Redis 7
 
 ## 1. Queues
 
@@ -202,6 +202,33 @@ A job waiting for a rate-limit slot is in the delayed set, not held by a worker,
 | `search:reindex` | Rebuilds the Elasticsearch index from PostgreSQL. |
 | `demo:load` | Schedules N emails with the stream transport and reports spacing, per-window counts, and duplicates. |
 
-## 13. What this design does not use
+## 13. The `notifications` queue
+
+```ts
+// jobId: `rl-alert-${senderId}-${windowStart}`   (windowStart in epoch milliseconds)
+interface RateLimitAlertJobData {
+  userId: string;
+  senderId: string;
+  emailId: string; // the send that reached the limit
+  windowStart: number;
+  windowEnd: number;
+  limit: number;
+}
+```
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Producer | the `email-send` processor, through `createRateLimitAlerts` | One call with a two-second limit. A failure to add is logged and the email goes ahead. |
+| Consumer | `createNotificationsWorker`, in the worker process, concurrency 2 | Alerts are rare (at most one per sender per window) and each is one HTTP request. |
+| Attempts | 3, exponential backoff from 10 s | Enough to ride out a brief Slack outage; an alert that is minutes late is still useful, one that is an hour late is not. |
+| `removeOnComplete` / `removeOnFail` | kept for a week (completed: at most 10,000) | The job ID is what makes a second add a no-op, so a finished job must outlive its window. The `RateLimitEvent` row is the permanent record. |
+
+The job carries no webhook URL and no message. Both are produced when the job runs, from the database, so nothing secret is in Redis or on the Bull Board, and the connection used is the one that exists at that moment.
+
+The notifications worker is a second BullMQ `Worker` in the same process as the email worker, not a separate process. They share nothing but the process: different queue, different connections for blocking reads, different processor. Slack being slow or down holds up at most two notification jobs and no email job. What it does when a job runs is in [SLACK.md](SLACK.md#5-sending-the-alert).
+
+A `429` from Slack with `Retry-After` moves the job to delayed with `deferJob`, the same helper the email worker uses for the rate limiter, so no worker sleeps and no attempt is used.
+
+## 14. What this design does not use
 
 No cron library, no BullMQ cron patterns or repeatable jobs, no `setInterval`, no database polling for due emails, and no in-process timers holding the schedule.

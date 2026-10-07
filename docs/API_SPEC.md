@@ -330,7 +330,15 @@ Revokes the token at Slack on a best-effort basis and deletes the stored connect
 
 ### `POST /api/slack/test`
 
-Sends a test message to the connected channel. `200` on success, `409 SLACK_NOT_CONNECTED` when there is no active connection, or `502 SLACK_ERROR` when Slack rejects the message. Used for live verification and the demo.
+Sends a test message, which says that it is one, to the connected channel. No body. One try: the caller is waiting.
+
+| Status | When | Body |
+| --- | --- | --- |
+| `200` | Slack accepted the message. | `{ "sent": true }` |
+| `409 SLACK_NOT_CONNECTED` | No connection, a connection that Slack has revoked, one that can no longer be decrypted, or a server with no Slack credentials. The message says whether to connect or reconnect. | error envelope |
+| `502 SLACK_ERROR` | Slack refused the message or could not be reached. If Slack said the webhook is gone, the connection becomes `revoked`. | error envelope |
+
+The outcome is recorded on the connection (`lastNotifiedAt`, or `lastError` and `status`), so `GET /api/slack/status` shows it. Nothing from Slack's answer but its short error code is stored, and none of it is returned. Used for live verification and the demo.
 
 ## 10. Queue dashboard
 

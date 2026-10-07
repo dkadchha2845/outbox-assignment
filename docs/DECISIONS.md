@@ -302,3 +302,30 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Reason:** The attempts are the budget for SMTP: four tries at delivering to a mail server. Spending them on our own database or Redis being away is a category error, and it loses email: with the default backoff the four attempts are over in three and a half minutes, after which the job is failed while its email is still `SCHEDULED`, and nothing would ever send it. Found when writing the test for "the limiter cannot be asked". Before the claim nothing has happened to the email, so trying again later is always safe.
 - **Trade-off:** An email whose row can never be read (a bug, not an outage) would be retried every 15 seconds indefinitely instead of ending as a failed job. That is visible as a repeating error in the log, and is preferable to the opposite mistake of silently dropping email during an outage.
 
+## D-43 Slack alerts go through their own queue, worked in the same process
+
+- **Options:** (a) Post to Slack from the email worker when the limiter reports the limit. (b) A `notifications` queue with a separate worker process. (c) A `notifications` queue whose worker runs inside the existing worker process.
+- **Chosen:** (c). The email processor adds one small job, with a two-second limit on the add, and goes on with the email whether or not the add worked. A second BullMQ `Worker` in the same process posts to Slack.
+- **Reason:** (a) puts an HTTP call to a third party, with its ten-second timeout and its retries, in the middle of sending an email, so that a Slack outage slows email down for exactly the senders that are busiest. With a queue the two cannot affect each other: different jobs, different retries, different failure records. A separate process as in (b) would add a third thing to start and to explain for a job that runs at most once per sender per hour; the isolation that matters is between the queues, and that is the same in (c). Splitting it out later is moving two lines of `worker.ts`.
+- **Trade-off:** The alert is delivered at least once, not exactly once: a crash between Slack accepting the message and the event being marked `SENT` repeats it on the retry. For an alert that is the right way round. A job that fails to be added is lost, and the limiter's `alerted` mark means no other send in that window will raise it again; the failure is logged, and the window is still visibly full in the email log.
+
+## D-44 A Slack answer is classified once, in the client, into four outcomes
+
+- **Options:** Let each caller look at the status code and body; or have `postWebhook` return `sent`, `retry`, `revoked`, or `rejected`.
+- **Chosen:** The second, mirroring how SMTP failures are classified in one place (D-37). `revoked` is `403`, `404`, `410`, or a body from the list of codes that Slack documents for a webhook that no longer exists. `retry` is `429`, any `5xx`, a timeout, or a network failure. Everything else that is not `2xx` is `rejected`.
+- **Reason:** There are two callers (the alert worker and the test endpoint), and the distinction that matters to both is the same: whether to try again, and whether the connection is still any good. A wrong guess in one direction retries for ever against a deleted webhook; in the other it tells a user to reconnect because Slack was briefly down.
+- **Trade-off:** A `404` is taken as "the webhook is gone" even though a misrouted request could in principle produce one. The cost of being wrong is that the user is asked to reconnect, which also fixes it.
+
+## D-45 The limiter records which emails each window released
+
+- **Options:** For the "emails deferred" number in the alert: (a) count the sender's `SCHEDULED` rows due before the window ends; (b) delay the alert a second or two so that sends in flight have been claimed; (c) have the limiter script keep, per window, the set of email IDs it released, and leave those out of the count.
+- **Chosen:** (c). One `SADD` and one `PEXPIREAT` in the branch of `acquire.lua` that releases a send; the set expires with the window's hash.
+- **Reason:** (a) was the first implementation and is wrong with more than one worker: a released email is still `SCHEDULED` until its worker claims it, and when a window fills, its last few sends are all in that state. Three processes reported 12 deferred when 9 were. (b) makes the wrong number unlikely, not impossible, and makes the alert late. The limiter is the only component that knows what was released, and it already runs atomically, so the record is exact whatever the timing.
+- **Trade-off:** A second key per sender per window, with at most `limit` IDs in it (about 8 KB for a limit of 200), for the sake of one number in one message. And an email released in the last instant of the previous window and not yet claimed can still be miscounted by one; that needs the limit to be reached within milliseconds of a window opening.
+
+## D-46 A second job for the same window stops, even if the first has not finished
+
+- **Options:** When the alert's record already exists and is still `PENDING`: (a) carry on and post, on the reasoning that it must be this job's earlier try; (b) stop if the job is running for the first time, carry on only if it has run before.
+- **Chosen:** (b), using BullMQ's `attemptsStarted`.
+- **Reason:** With (a) the unique constraint guaranteed one row and not one message: two jobs for a window running at the same moment both found `PENDING` and both posted. That cannot happen while the job ID layer holds, but each layer is meant to be enough alone. Found by breaking the job ID on purpose.
+- **Trade-off:** If the job that made the record is lost for good before posting (removed by hand, say), no other job will take the alert over. It stays `PENDING`, which is visible, and nothing is posted.
