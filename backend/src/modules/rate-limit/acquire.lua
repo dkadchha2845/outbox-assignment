@@ -36,6 +36,7 @@
         sent       sends released in this window
         alerted    set once, by the send that reached the limit
         tail       the latest place handed out, or send released, in this window
+    <prefix>:rel:<windowStart>    set of the email IDs released in this window
     <prefix>:res:<emailId>        "<slot>:<deferred>", the place kept for an email
     <prefix>:last                 when the last released send starts
 
@@ -86,6 +87,10 @@ end
 -- neither count going missing can let a send through.
 local function isFull(windowStart)
   return math.max(field(windowStart, 'reserved'), field(windowStart, 'sent')) >= limit
+end
+
+local function releasedKey(windowStart)
+  return prefix .. ':rel:' .. int(windowStart)
 end
 
 -- Keeps a window's counters until two windows after it ends, then lets them go.
@@ -199,6 +204,11 @@ for _ = 1, 2 do
       keepWindow(windowStart)
       redis.call('SET', lastKey, int(start), 'PXAT', int(start + gap + 3 * windowMs))
       redis.call('DEL', resKey)
+      -- Which emails this window released. A released email is still marked
+      -- as scheduled in the database for a moment, until its worker claims
+      -- it; this is how a reader tells it from one that is really waiting.
+      redis.call('SADD', releasedKey(windowStart), emailId)
+      redis.call('PEXPIREAT', releasedKey(windowStart), int(windowStart + 3 * windowMs))
 
       -- The send that brings the window up to the limit says so, once.
       local limitReached = 0

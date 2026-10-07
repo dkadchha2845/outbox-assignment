@@ -3,6 +3,7 @@ import {
   createSendLimiter,
   type AcquireRequest,
   type GoDecision,
+  type ReleaseLog,
   type SendLimiter,
 } from '../../src/modules/rate-limit/limiter.js';
 import { createQueueConnection, type RedisClient } from '../../src/redis/client.js';
@@ -15,7 +16,7 @@ import { testRedisUrl } from './env.js';
  */
 export function useTestLimiters(): {
   /** A limiter on a new connection. */
-  create: (options: { windowMs: number }) => SendLimiter;
+  create: (options: { windowMs: number }) => SendLimiter & ReleaseLog;
 } {
   const connections: RedisClient[] = [];
 
@@ -100,6 +101,7 @@ export function noLimit(): SendLimiter {
         startInMs: 0,
         releasedAt: now,
         windowStart: now - (now % 3_600_000),
+        windowEnd: now - (now % 3_600_000) + 3_600_000,
         sentInWindow: released,
         limitReached: false,
         wasDeferred: false,

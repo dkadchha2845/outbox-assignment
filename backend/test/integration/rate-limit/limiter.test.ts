@@ -400,6 +400,60 @@ describe('the send limiter: sends per window', () => {
     });
   });
 
+  describe('which emails a window released', () => {
+    it('remembers the emails it released in a window, and not the ones it told to wait', async () => {
+      const limiter = limiters.create({ windowMs: HOUR_MS });
+      const senderId = newId();
+      const [a, b, c] = [newId(), newId(), newId()];
+
+      const first = await limiter.acquire({ senderId, emailId: a, limit: 2, gapMs: 0 });
+      await limiter.acquire({ senderId, emailId: b, limit: 2, gapMs: 0 });
+      const third = await limiter.acquire({ senderId, emailId: c, limit: 2, gapMs: 0 });
+
+      expect(third.kind).toBe('wait');
+      const released = await limiter.releasedIn(senderId, first.windowStart);
+      expect(released.sort()).toEqual([a, b].sort());
+    });
+
+    it('keeps each window, and each sender, to itself', async () => {
+      const limiter = limiters.create({ windowMs: WINDOW_MS });
+      const [senderId, other] = [newId(), newId()];
+      await atStartOfNextWindow(redis, WINDOW_MS);
+      const [a, b] = [newId(), newId()];
+
+      const first = await acquireUntilReleased(limiter, {
+        senderId,
+        emailId: a,
+        limit: 1,
+        gapMs: 0,
+      });
+      const second = await acquireUntilReleased(limiter, {
+        senderId,
+        emailId: b,
+        limit: 1,
+        gapMs: 0,
+      });
+      await limiter.acquire({ senderId: other, emailId: newId(), limit: 1, gapMs: 0 });
+
+      expect(second.windowStart).toBe(first.windowStart + WINDOW_MS);
+      expect(await limiter.releasedIn(senderId, first.windowStart)).toEqual([a]);
+      expect(await limiter.releasedIn(senderId, second.windowStart)).toEqual([b]);
+      // A window nothing was released in.
+      expect(await limiter.releasedIn(senderId, first.windowStart - WINDOW_MS)).toEqual([]);
+    });
+
+    it('is forgotten when the window is', async () => {
+      const limiter = limiters.create({ windowMs: HOUR_MS });
+      const senderId = newId();
+      const first = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
+      const now = await redisNow(redis);
+
+      const ttl = await redis.pttl(`${senderKeyPrefix(senderId)}:rel:${first.windowStart}`);
+
+      expect(Math.abs(now + ttl - (first.windowStart + 3 * HOUR_MS))).toBeLessThan(1000);
+    });
+  });
+
   describe('housekeeping', () => {
     it('lets a window be forgotten two windows after it ends, and a kept place soon after its time', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
