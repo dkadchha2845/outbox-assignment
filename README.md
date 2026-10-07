@@ -60,7 +60,7 @@ docker compose up -d
 ### 3. Run Backend (API & Worker)
 ```bash
 cd backend
-npm install
+npm install --include=dev
 # Setup the database schema
 npm run db:deploy
 # Build the typescript files
