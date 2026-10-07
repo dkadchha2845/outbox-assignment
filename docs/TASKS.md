@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Task 13.1 complete, Task 13.2 in progress.
+Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 and 13.2 complete, Task 13.3 in progress.
 
 ## Rules
 
@@ -817,16 +817,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** build; one smoke test with Vitest and Testing Library. In a browser: the page renders on `localhost:5173`, `fetch('/api/auth/me')` from it gets the API's own `401` envelope, and `/auth/google` redirects.
 - **Done when:** both pass.
 
-### TASK 13.2 — Tailwind · IN PROGRESS
+### TASK 13.2 — Tailwind · COMPLETED
 - **Purpose:** Styling system.
 - **Depends on:** 13.1.
-- **Files:** Tailwind entry, config.
-- **Notes:** Tailwind through its Vite plugin. A `cn` helper for conditional classes.
+- **Files:** `frontend/src/styles/index.css`, `frontend/src/lib/cn.ts`, `frontend/src/lib/cn.test.ts`, `frontend/vite.config.ts`.
+- **Notes:** Tailwind 4 through its Vite plugin, configured in CSS; there is no `tailwind.config.js`. `cn` is `clsx` plus `tailwind-merge`, so that a `className` passed to a component overrides the component's own conflicting utility instead of depending on stylesheet order (D-52).
 - **Acceptance:** A utility class renders.
-- **Tests:** build.
-- **Done when:** verified in the browser.
+- **Tests:** build (6 kB of CSS generated from the classes in use); five unit tests of `cn`.
+- **Done when:** verified in the browser. Done: computed styles of the page on `localhost:5173` are `text-2xl` 24 px, `font-semibold` 600, `max-w-xl` 576 px, `p-8` 32 px.
 
-### TASK 13.3 — Design tokens · NOT STARTED
+### TASK 13.3 — Design tokens · IN PROGRESS
 - **Purpose:** The Figma's colors, type, radii, and spacing as tokens.
 - **Depends on:** 13.2; Figma (duplicated file for exact values, or measured from the browser).
 - **Files:** `frontend/src/styles/tokens.css`, token notes in the frontend README section.
