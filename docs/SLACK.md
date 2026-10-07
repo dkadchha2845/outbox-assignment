@@ -1,6 +1,6 @@
 # Slack Integration
 
-Status: the connect flow (sections 3, 4, 9) is built and tested against a local stand-in for Slack; not yet verified against Slack itself · 2026-10-07
+Status: backend verified against Slack itself on 2026-10-07 (connect, test message, alert); the dashboard's part (section 11) is built and verified against a local stand-in · 2026-10-08
 
 ## 1. What it does
 
@@ -157,3 +157,23 @@ Slack requires redirect URLs to use HTTPS. Confirmed in Slack's documentation on
 
 - Automated: the real client code runs against a local HTTP stub standing in for Slack. Covered: state mismatch, expired state, reused state, user cancel, non-Slack webhook host, successful connect, alert when connected (AT-8a), no call when disconnected (AT-8c), connecting and disconnecting between two windows, Slack down, 429 with retry, revoked webhook marking the connection, the test message, and exactly one alert per window from three worker processes. These prove the request shapes and the control flow. They do not prove that Slack accepts them.
 - Live (2026-10-07): a real workspace was connected through the OAuth flow over a tunnel, `POST /api/slack/test` was called, and a real rate-limit alert was triggered by real sends (AT-8b). Slack answered `200` to both posts. Recorded in [QA_CHECKLIST.md](QA_CHECKLIST.md). Disconnect and reconnect have not been exercised against the real Slack, only against the stub.
+
+## 11. In the dashboard
+
+The sidebar has an "INTEGRATIONS" section under "CORE" with one row, Slack (`frontend/src/components/layout/SlackSection.tsx`). What it shows comes from `GET /api/slack/status` and nothing else.
+
+| The server says | The section shows |
+| --- | --- |
+| Not answered yet | The row, and nothing to press. |
+| Could not be asked | "Could not check the Slack connection." and a retry. Not "Connect": there may be a connection. |
+| `configured: false`, not connected | "Slack is not set up on this server, so it cannot be connected." No control. |
+| Not connected | "Connect", a link to `GET /api/slack/connect`. |
+| Connected, `active` | "Connected"; workspace and channel; when Slack last took a message, or that none was sent; Slack's code if the last one failed; "Send test message"; "Disconnect". |
+| Connected, not `active` | "Slack no longer accepts messages for #channel in Workspace." and "Reconnect", the same link; "Disconnect". No test: the API would refuse it. |
+
+Coming back from Slack, the API's redirect lands on `/?slack=connected` or `/?slack=error&reason=<code>`. `/` hands those two parameters to the Scheduled view; the section reads them once and replaces the address without them (D-60). A connection is announced in a toast only after the status has been fetched again and agrees. A failure is shown in the section, in one of seven sentences chosen by the reason code, until dismissed. Nothing from the address is ever displayed.
+
+"Send test message" makes one `POST /api/slack/test` per press and shows the API's answer in place. "Disconnect" asks first, then makes one `POST /api/slack/disconnect`; if that fails the dialog stays open and says so.
+
+Verified in a browser on 2026-10-08 with the real API and a local stand-in for Slack that serves a consent page: connect, cancel, test message accepted, test message refused, a webhook that is gone (the section turned to "Reconnect"), reconnect, and disconnect. Against the real Slack, "Connect" was followed as far as `slack.com`'s workspace sign-in page with the real app's client ID. The rest has not been repeated against the real Slack from the dashboard.
+

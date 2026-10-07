@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 17 complete. Phases 18 and 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 18.1 to 18.3 done.
+Last updated: 2026-10-08 · Phases 0 to 18 complete. Phase 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task).
 
 ## Rules
 
@@ -43,8 +43,8 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 15 | Dashboard UI | 6 | COMPLETED |
 | 16 | Compose UI | 6 | COMPLETED |
 | 17 | Search UI | 4 | COMPLETED |
-| 18 | Slack UI | 4 | IN PROGRESS |
-| 19 | UX polish | 3 | NOT STARTED |
+| 18 | Slack UI | 4 | COMPLETED |
+| 19 | UX polish | 3 | IN PROGRESS |
 | 20 | Testing | 9 | NOT STARTED |
 | 21 | Load and reliability validation | 7 | NOT STARTED |
 | 22 | Security review | 1 | NOT STARTED |
@@ -1108,14 +1108,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 13: the names and tooltip; the time and its tooltip; no time; Slack's code for an undelivered message; a test that succeeds (one POST, the confirmation, the server's time after a second status request); two clicks in one tick send once and the button reads "Sending…", disabled; a refusal shown in the server's words exactly, then a second try that succeeds; a test that finds the connection revoked turns the section to "Reconnect"; a proxy's error page is not shown; `revoked` and `error` each offer "Reconnect" to the connect endpoint and nothing else, and not even that on a server without Slack credentials. Seventeen deliberate breaks; two found conditions that nothing needed, which were removed.
 - **Done when:** a test message arrives in Slack from the UI. Verified 2026-10-08 in a browser **against the local stand-in, not Slack**: the press produced one webhook post carrying the test text, and the section showed the confirmation and the time; with the stand-in answering `503`, the API's sentence and `http_503`; with it answering as a removed webhook, the section turned to "Reconnect". A message arriving in a real Slack channel from this button has not been seen: it needs a live connection made by the owner. `POST /api/slack/test` itself was accepted by the real Slack on 2026-10-07 (QA_CHECKLIST.md). 651 frontend tests; typecheck and lint clean.
 
-### TASK 18.4 — Disconnect · NOT STARTED
+### TASK 18.4 — Disconnect · COMPLETED
 - **Purpose:** Remove the connection from the UI.
 - **Depends on:** 18.3, backend 10.4.
-- **Files:** `SlackSection.tsx`.
-- **Notes:** Radix dialog for confirmation. Invalidate the status query on success.
+- **Files:** `components/layout/SlackDisconnect.tsx`, `SlackSection.tsx`, `SlackConnection.tsx`, `services/slack.ts`, `hooks/useSlack.ts`, `components/ui/Dialog.tsx`.
+- **Notes:** Radix dialog for confirmation (the shared `Dialog`, as an alert dialog: a click outside does not answer it). It names the channel that will stop getting alerts and says that emails are sent as before. On the server's `204` the dialog closes, the cached status is set to "not connected" at once (keeping what the server last said about `configured`) and then fetched again, a toast says "Slack disconnected", and the focus goes to "Connect", which is where the button was: the button that had the focus no longer exists. While the request is on its way both buttons are disabled and Escape does nothing. If it fails, the dialog stays open with "Not disconnected." and the server's reason and request ID, and the button reads "Try again"; closing would look like success. Offered for a revoked connection too, and on a server that has lost its Slack credentials, where the API still allows it. **Found here, fixed here:** the shared `Dialog` never returned the focus when it closed. Radix returns it to a dialog's `Trigger`, and none of this application's dialogs has one (they are opened by state), so the focus was left on the page body after "Schedule 3 emails?", "Discard this email?", and this one. The dialog now remembers what had the focus when it opened.
 - **Acceptance:** Confirmation, then the section returns to the not-connected state.
-- **Tests:** confirm and cancel paths.
-- **Done when:** verified in the browser.
+- **Tests:** 13: the question and nothing sent yet; Cancel and Escape (nothing sent, still connected, focus back on the button); confirm (one POST, "Connect" back, the toast, focus on "Connect", status asked again); not connected at once while the second status request hangs, with and without server credentials; pending (both buttons disabled, Escape ignored, one POST); failure (stays open, the reason and request ID, no toast, still connected, then "Try again" works); an earlier failure forgotten on reopening; closes on confirmation whatever the status says next; a revoked connection; a server without credentials; absent when nothing is connected. Sixteen deliberate breaks, each failing a test after one test was added.
+- **Done when:** verified in the browser. Verified 2026-10-08, against the local stand-in: "Reconnect" on a revoked connection replaced it; "Disconnect" opened the dialog; Escape closed it with the focus back on "Disconnect"; confirming called the stand-in's `auth.revoke` once, removed the row from `slack_connections`, and returned the section to "Connect" with the focus on it. Not done against the real Slack (it revokes the installation; see QA_CHECKLIST.md). 664 frontend tests; typecheck and lint clean.
 
 **STOP.**
 

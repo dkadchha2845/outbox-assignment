@@ -81,6 +81,10 @@ What differs, on purpose:
 - Under the To row, after an upload, is a summary the Figma has no counterpart for (FR-11): the file, the server's three counts, and the rows it left out.
 - The schedule summary (FR-12) and "Discard this email?" are dialogs in the popover's idiom: white, radius 12, the same shadow, a text button and an outlined one. The confirmation toast is `ink` with white text at the bottom of the window.
 
+**Integrations (Phase 18).** Not in the Figma (PRD, section 8). The section is made of what the Figma's sidebar already has: a label set exactly as "CORE" is (11 px medium, uppercase, `faint`), 24 px under the last entry; a row of the entries' height and inset (36 high, 16 from the left, a 16 px icon, 14 px `ink-soft`); and, where an entry has its count, a 24 px pill. "Connected" is the "Sent" pill. "Connect" and "Reconnect" are the Compose button at pill size: a 1 px `primary` border, with the text in `primary-strong` because it is 12 px and has to pass 4.5:1. Lines under the row start where the row's label starts (44 px) in 12 px `muted`; a failure is in `danger`, and the reason for a failed connection is on `danger-tint` with radius 10. The icon is lucide's `Hash`, in the row's color like the clock and the paper plane: the library has no brand marks, and a colored logo would be the only color in the sidebar besides the active entry.
+
+![The sidebar with Slack not connected, connected, and revoked](design/integrations.png)
+
 ## 3. Colors
 
 | Token | Value | Figma element | Notes |
