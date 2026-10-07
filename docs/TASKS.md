@@ -47,7 +47,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 19 | UX polish | 3 | COMPLETED |
 | 20 | Testing | 9 | COMPLETED |
 | 21 | Load and reliability validation | 7 | COMPLETED |
-| 22 | Security review | 1 | NOT STARTED |
+| 22 | Security review | 1 | COMPLETED |
 | 23 | Performance review | 1 | NOT STARTED |
 | 24 | Final review and submission | 4 | NOT STARTED |
 
@@ -1314,7 +1314,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 
 ## Phase 22 — Security review
 
-### TASK 22.1 — Security audit · NOT STARTED
+### TASK 22.1 — Security audit · COMPLETED
 - **Purpose:** Find what was missed.
 - **Depends on:** Phase 21.
 - **Files:** `docs/SECURITY_REVIEW.md`; fixes only as separately approved tasks.
