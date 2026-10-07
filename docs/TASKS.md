@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 11 (Elasticsearch) and Phase 12 (Bull Board) were done under one instruction. Waiting for `GO PHASE 13`.
+Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Task 13.1 complete, Task 13.2 in progress.
 
 ## Rules
 
@@ -38,7 +38,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 10 | Slack | 6 | COMPLETED |
 | 11 | Elasticsearch | 6 | COMPLETED |
 | 12 | Bull Board | 3 | COMPLETED |
-| 13 | Frontend foundation | 6 | NOT STARTED |
+| 13 | Frontend foundation | 6 | IN PROGRESS |
 | 14 | Auth UI | 5 | NOT STARTED |
 | 15 | Dashboard UI | 6 | NOT STARTED |
 | 16 | Compose UI | 6 | NOT STARTED |
@@ -808,16 +808,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 13 — Frontend foundation
 
-### TASK 13.1 — React application · NOT STARTED
+### TASK 13.1 — React application · COMPLETED
 - **Purpose:** The SPA skeleton.
 - **Depends on:** 1.3.
-- **Files:** `frontend/` (Vite, React, TypeScript), `vite.config.ts` with the proxy.
-- **Notes:** Vite with the React and TypeScript template. Development proxy for `/api` and `/auth` to port 4000.
+- **Files:** `frontend/{index.html,vite.config.ts,package.json,tsconfig.json}`, `frontend/src/{main.tsx,app/App.tsx,app/App.test.tsx,test/setup.ts}`, `eslint.config.mjs`, `.claude/launch.json`.
+- **Notes:** Vite 8 with the React plugin, React 19, strict TypeScript from the shared base. Development proxy for `/api` and `/auth` to port 4000, with the browser's `Origin` and `Host` left as they are, because the API's CSRF check reads the first and the session cookie is scoped to the host. `strictPort`: the API allows writes from one origin, so the dev server fails if 5173 is taken instead of moving to a port the API would refuse. Vitest is pinned to the backend's version, with jsdom and Testing Library; the root `npm test`, `npm run lint`, and `npm run typecheck` now cover both workspaces. ESLint gains the two `react-hooks` rules for the frontend (D-52).
 - **Acceptance:** `npm run dev` serves a page; `npm run build` succeeds.
-- **Tests:** build; one smoke test with Vitest and Testing Library.
+- **Tests:** build; one smoke test with Vitest and Testing Library. In a browser: the page renders on `localhost:5173`, `fetch('/api/auth/me')` from it gets the API's own `401` envelope, and `/auth/google` redirects.
 - **Done when:** both pass.
 
-### TASK 13.2 — Tailwind · NOT STARTED
+### TASK 13.2 — Tailwind · IN PROGRESS
 - **Purpose:** Styling system.
 - **Depends on:** 13.1.
 - **Files:** Tailwind entry, config.

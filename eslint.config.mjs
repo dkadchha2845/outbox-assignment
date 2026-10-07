@@ -2,6 +2,7 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -63,6 +64,20 @@ export default defineConfig(
   {
     files: ['frontend/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      // The two rules that catch real bugs: hooks called conditionally, and
+      // effects that read a value they do not list.
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      // The UI talks to the user, not to the console.
+      'no-console': 'error',
+    },
+  },
+  {
+    // The Vite configuration runs in Node, not in the browser.
+    files: ['frontend/vite.config.ts'],
+    languageOptions: { globals: globals.node },
   },
 
   {
