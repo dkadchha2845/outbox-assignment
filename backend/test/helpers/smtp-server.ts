@@ -40,6 +40,9 @@ export type SmtpStage =
  * What to do at a stage instead of the normal reply:
  *   'drop'       close the connection without replying;
  *   'silent'     say nothing and keep the connection open;
+ *   'accept-and-drop'  (at BODY only) keep the message, as a real server that
+ *                had just stored it would, and close the connection before
+ *                the confirmation can be read;
  *   other text   send it as the reply (for example '451 4.3.0 Try later') and carry on.
  */
 export type SmtpBehavior = string;
@@ -220,7 +223,14 @@ export async function startSmtpServer(
           readingBody = false;
           session.bodyReceived = true;
           bodies += 1;
-          // A message counts as accepted only if the server said so with a 2xx.
+          if (overrides.get('BODY')?.behavior === 'accept-and-drop') {
+            // The server has the message. The client will never be told.
+            overrideFor('BODY');
+            accepted.push({ ...envelope, raw });
+            socket.destroy();
+            return;
+          }
+          // Otherwise a message counts as accepted only if the server said so with a 2xx.
           if (respond('BODY')?.startsWith('2')) accepted.push({ ...envelope, raw });
           continue;
         }

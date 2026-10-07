@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Tasks 8.1 to 8.4 complete, Task 8.5 next.
+Last updated: 2026-10-07 · Phases 0 to 8 complete. Next: Phase 9 (Rate limiting), awaiting approval.
 
 ## Rules
 
@@ -33,7 +33,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 5 | Email domain | 6 | COMPLETED |
 | 6 | BullMQ | 6 | COMPLETED |
 | 7 | SMTP | 5 | COMPLETED |
-| 8 | Reliability | 5 | IN PROGRESS |
+| 8 | Reliability | 5 | COMPLETED |
 | 9 | Rate limiting | 6 | NOT STARTED |
 | 10 | Slack | 6 | NOT STARTED |
 | 11 | Elasticsearch | 6 | NOT STARTED |
@@ -578,11 +578,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Done when:** tests pass.
 - **Limit of the process-level evidence:** "killed before the claim" is shown with real processes for jobs that were waiting or delayed when the worker died (AT-3, and the seven unclaimed emails in the mid-campaign kill). The few milliseconds between a worker taking a job and claiming the email cannot be hit from outside a process; that case is covered in-process, by a worker that takes the job through BullMQ and is then dropped.
 
-### TASK 8.5 — Ambiguous SMTP result handling · NOT STARTED
+### TASK 8.5 — Ambiguous SMTP result handling · COMPLETED
 - **Purpose:** No resend when the outcome is unknown.
 - **Depends on:** 7.5, 8.4.
-- **Files:** worker, README trade-off section draft.
-- **Notes:** Uses the error's SMTP phase (`command`) to tell 'not accepted' from 'unknown'. Writes the README's exactly-once section while the reasoning is fresh.
+- **Files:** `backend/test/acceptance/ambiguous-smtp-outcome.test.ts`, `backend/test/helpers/smtp-server.ts` (an "accept and drop" behavior), `README.md` ("Delivery guarantees"). The worker needed no change.
+- **Notes:** The mechanism was built in Tasks 7.2 and 7.5. The original note said to use the error's SMTP phase (`command`) to tell "not accepted" from "unknown"; Nodemailer's `command` does not carry that (D-36), so the phase recorded by our own transport is used. This task proves the behavior from the API to the mail server and back to what the user is shown, on both sides of the line: a connection dropped after the message was transmitted fails the email as `AMBIGUOUS_SMTP_OUTCOME` after exactly one SMTP transaction, and a connection dropped one step earlier, at the `DATA` command, is retried and delivered once. It adds the case the rule exists for: the server kept the message and only its confirmation was lost; the recipient has it once and the system does not send a second copy. The README's exactly-once section is written and marked final: what is guaranteed, what cannot be, the choice and its reason, exactly when an email is retried, and which test backs each claim.
 - **Acceptance:** A connection dropped after DATA yields `FAILED` with the ambiguous code and exactly one SMTP transaction.
 - **Tests:** local SMTP server that accepts DATA then closes; assert one transaction and the final status.
 - **Done when:** test passes and the trade-off text is written.
