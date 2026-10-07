@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 10 (Slack) was verified live on 2026-10-07: a real workspace connected, a test message and a real rate-limit alert accepted by Slack. Waiting for `GO PHASE 11`.
+Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Task 11.1 complete, Task 11.2 in progress.
 
 ## Rules
 
@@ -36,7 +36,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 8 | Reliability | 5 | COMPLETED |
 | 9 | Rate limiting | 6 | COMPLETED |
 | 10 | Slack | 6 | COMPLETED |
-| 11 | Elasticsearch | 6 | NOT STARTED |
+| 11 | Elasticsearch | 6 | IN PROGRESS |
 | 12 | Bull Board | 3 | NOT STARTED |
 | 13 | Frontend foundation | 6 | NOT STARTED |
 | 14 | Auth UI | 5 | NOT STARTED |
@@ -715,16 +715,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 11 — Elasticsearch
 
-### TASK 11.1 — Index mapping · NOT STARTED
+### TASK 11.1 — Index mapping · COMPLETED
 - **Purpose:** A deliberate mapping.
 - **Depends on:** 1.7.
-- **Files:** `backend/src/modules/search/index-definition.ts`, `client.ts`.
-- **Notes:** `emails-v1` behind alias `emails`; strict dynamic; custom analyzers.
+- **Files:** `backend/src/modules/search/{client,index-definition}.ts`, `backend/test/helpers/search.ts`, `backend/test/integration/search/index-definition.test.ts`.
+- **Notes:** `emails-v1` behind alias `emails`; strict dynamic; routing by user required; custom analyzers `address_parts` (splits on `@ . + - _`, lowercases) and `address_prefixes` (the same, then the beginnings of each part from two letters; the search text is not cut up, so `smi` finds `smith` and `smithers` does not). `ensureIndex` is safe to call repeatedly and from several processes at once. The official client is pinned to 8.19.2 to match the 8.19 server (D-47). Tests have an index of their own, `emails-test`, deleted and recreated before each test; the helper refuses any name that does not end in `-test`. Two fields were added to the documented mapping so that a hit carries everything a list row shows: `deferredUntil` and `senderName` (stored, not searchable).
 - **Acceptance:** Index and alias are created idempotently; an unmapped field is rejected.
-- **Tests:** create twice; strictness; analyzer output for an address.
+- **Tests:** 33 against the real Elasticsearch: create once, twice, six times at once, with the alias lost, and with the name taken by an index; strictness, required routing, a bad date, `require_alias`; analyzer output; twelve queries that must find `john.smith@acme.com` and seven that must not. Eight deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 11.2 — Index service · NOT STARTED
+### TASK 11.2 — Index service · IN PROGRESS
 - **Purpose:** Bulk, versioned writes.
 - **Depends on:** 11.1.
 - **Files:** `backend/src/modules/search/indexer.ts`, `backend/src/queues/search-index.ts`, `backend/src/workers/search-index.worker.ts`.
