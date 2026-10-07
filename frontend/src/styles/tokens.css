@@ -120,6 +120,7 @@
 :root {
   --size-sidebar: 15.75rem; /* 252px: 8 + 236 + 8 */
   --size-row: 3.5rem; /* 56px: one email row */
+  --size-row-lead: 14.4375rem; /* 231px: from a row's left edge to its pill */
   --size-control: 2.25rem; /* 36px: sidebar items, outlined buttons */
   --size-search: 2.375rem; /* 38px: search field */
   --size-pill: 1.5rem; /* 24px: time and "Sent" pills */

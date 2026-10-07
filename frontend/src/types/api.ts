@@ -40,3 +40,24 @@ export interface User {
   name: string;
   avatarUrl: string | null;
 }
+
+/** An email's state, as the API spells it. */
+export type EmailStatus = 'scheduled' | 'processing' | 'sent' | 'failed' | 'cancelled';
+
+/** One row of `GET /api/emails/scheduled` or `/sent`. Times are ISO 8601 in UTC. */
+export interface EmailListItem {
+  id: string;
+  recipient: string;
+  subject: string;
+  /** The start of the message as plain text. */
+  preview: string;
+  status: EmailStatus;
+  scheduledAt: string;
+  /** Set when the sender's hourly limit moved the email into a later window. */
+  deferredUntil: string | null;
+  sentAt: string | null;
+  failedAt: string | null;
+  failureReason: string | null;
+  sender: { id: string; email: string; displayName: string };
+  campaignId: string;
+}

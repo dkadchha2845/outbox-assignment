@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RowSpecimens } from './RowSpecimens';
 import { Specimens } from './Specimens';
 import { COLOR_GROUPS, RADII, TYPE_SAMPLES } from './token-list';
 
@@ -112,6 +113,15 @@ export function TokenSheetPage() {
         </h2>
         <div className="mt-6">
           <Specimens />
+        </div>
+      </section>
+
+      <section aria-labelledby="rows">
+        <h2 id="rows" className="text-base font-semibold text-ink">
+          Email rows
+        </h2>
+        <div className="mt-6">
+          <RowSpecimens />
         </div>
       </section>
     </main>

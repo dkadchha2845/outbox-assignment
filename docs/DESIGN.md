@@ -54,6 +54,12 @@ What differs, on purpose: the avatar is whatever Google supplies (initials if th
 
 ![The Figma's login card beside the application's](design/login-comparison.png)
 
+**Email rows (Phase 15).** The application's own `EmailList`, given the Figma's sample rows at the Figma's width (1148 px), on the token sheet (`/tokens`). Measured in the browser: row 56 high with a 1 px `line-soft` divider, "To: …" 24 from the row's left, pill 231 from the left and 24 high with a 12 px clock, subject 6 px after the pill in 14 px medium, preview in `placeholder`. The time pill is 120.5 px wide against the Figma's 121 ± 1.
+
+![The Figma's rows above the application's, for both views](design/rows-comparison.png)
+
+What differs, on purpose: the star at the end of the Figma's row is left out (PRD, OQ-3), and its place holds the one required value the Figma's row does not show: the status on a scheduled row ("Scheduled", "Sending", "Rescheduled"), the time on a sent one. The Figma's rows name a person; the application has only the address, so that is what follows "To:". A failed email has a "Failed" pill in `danger` on `danger-tint`, which the Figma does not draw.
+
 ## 3. Colors
 
 | Token | Value | Figma element | Notes |
@@ -143,7 +149,7 @@ Frames are 1440 × 900. All values in design pixels, ±1.
 
 **Shell (Scheduled and Sent).** Sidebar content from x = 8 to 244 (236 wide); main content starts at x = 276. Wordmark "ONB" 73 × 30 at (20, 20). User card 236 × 56 at y = 59, radius 16, avatar 36. Compose button 236 × 36, 11 px below the card, 1 px `primary` border. "CORE" label 28 px below that. Sidebar items 236 × 36, radius 12, icon 16, count right-aligned. Search field height 38, full radius, starting 21 px from the top. Filter and refresh icons to its right.
 
-**Email row.** Height 56, divided by 1 px `line-soft`. "To: …" at x = 24 from the row's left. Pill 231 px from the row's left, height 24, 1 px border, clock icon 12. Subject 6 px after the pill, then the preview in `placeholder`. Star icon at the far right.
+**Email row.** Height 56, divided by 1 px `line-soft`. "To: …" at x = 24 from the row's left. Pill 231 px from the row's left (`--size-row-lead`), height 24, 1 px border, clock icon 12. Subject 6 px after the pill, then the preview in `placeholder`. Star icon at the far right.
 
 **Login.** Card 496 wide, about 493 high, 1 px `line` border, radius 12, centered. Inner width 380. From the card's top: title's cap top at 61; "Login with Google" (48 high, radius 10) 30 below the title; divider text 23 below; Email input (56 high, radius 10) 33 below; Password 12 below; Login button (48 high) 29 below; 52 to the card's bottom.
 

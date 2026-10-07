@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 14 complete. Waiting for `GO PHASE 15`.
+Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 done.
 
 ## Rules
 
@@ -40,7 +40,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 12 | Bull Board | 3 | COMPLETED |
 | 13 | Frontend foundation | 6 | COMPLETED |
 | 14 | Auth UI | 5 | COMPLETED |
-| 15 | Dashboard UI | 6 | NOT STARTED |
+| 15 | Dashboard UI | 6 | IN PROGRESS |
 | 16 | Compose UI | 6 | NOT STARTED |
 | 17 | Search UI | 4 | NOT STARTED |
 | 18 | Slack UI | 4 | NOT STARTED |
@@ -919,14 +919,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 15 — Dashboard UI
 
-### TASK 15.1 — List layout · NOT STARTED
+### TASK 15.1 — List layout · COMPLETED
 - **Purpose:** Shared list component for both views.
 - **Depends on:** 14.3.
-- **Files:** `EmailList.tsx`, `EmailRow.tsx`, `StatusPill.tsx`, `TimePill.tsx`, `lib/date.ts`.
-- **Notes:** Semantic table markup styled as the Figma rows.
+- **Files:** `frontend/src/components/emails/` (`EmailList.tsx`, `EmailRow.tsx`, `StatusPill.tsx`, `TimePill.tsx`), `frontend/src/lib/date.ts`, `frontend/src/pages/tokens/RowSpecimens.tsx`, `frontend/src/test/fixtures.ts`.
+- **Notes:** A native table with a caption and column headings that only assistive technology is given; the Figma draws rows without a header. The subject is a real link to the detail page and a click anywhere else on the row follows it. The star is left out (OQ-3); its place holds the status on a scheduled row and the time on a sent one, which are the two required values the Figma's row does not show. A scheduled email that the hourly limit has moved shows its new time and "Rescheduled", with the first plan in the tooltip. Every date goes through `lib/date.ts`: weekday and time within a week, as the Figma writes it, a date beyond that, and the full date with its zone in the tooltip. Tests run in a fixed zone (`TZ=UTC` in the Vitest configuration).
 - **Acceptance:** Row matches the Figma: recipient, pill, subject, preview.
-- **Tests:** render tests; date formatting unit tests.
-- **Done when:** comparison recorded.
+- **Tests:** 14 for the date formats (zones, the week boundary, another year, a value that is not a date); 16 for the rows and the list (cells and their order, column names, tooltips, the link, a click on the row and on the link, a moved email, a failed one, no preview). Ten deliberate breaks, each failing a test.
+- **Done when:** comparison recorded. Done 2026-10-07: `docs/design/rows-comparison.png`, with the measurements in `DESIGN.md`.
 
 ### TASK 15.2 — Scheduled view · NOT STARTED
 - **Purpose:** FR-24.

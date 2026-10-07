@@ -32,5 +32,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     restoreMocks: true,
+    // Dates are shown in the reader's zone. Tests fix it, so that what they
+    // expect does not depend on where they run.
+    env: { TZ: 'UTC' },
   },
 });
