@@ -1,6 +1,7 @@
-import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router';
 import { AppShell } from '../components/layout/AppShell';
 import { paths } from '../lib/paths';
+import { onlySlackOutcome } from '../lib/slack-outcome';
 import { RequireAnonymous, RequireAuth } from './guards';
 import { EmailDetailPage } from '../pages/EmailDetailPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -19,6 +20,16 @@ function RouteLoading() {
 }
 
 /**
+ * `/` is not a page; it sends a signed-in user to where they land. It is also
+ * where the API returns the browser after Slack, with the outcome in the
+ * query string, so that much of the address goes along.
+ */
+function HomeRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: paths.home, search: onlySlackOutcome(search) }} replace />;
+}
+
+/**
  * The route table. See docs/ARCHITECTURE.md, section 8.
  *
  *   /login          for visitors who are not signed in; others are sent on
@@ -26,7 +37,7 @@ function RouteLoading() {
  *   /sent            } inside the shell, with the sidebar
  *   /emails/:id     full page, as the Figma draws it
  *   /compose        full page; its code is fetched when first opened
- *   /               goes to /scheduled
+ *   /               goes to /scheduled, taking Slack's outcome with it
  *   anything else   not found, signed in or not
  *
  * Everything but /login and the not-found page needs a signed-in user
@@ -64,7 +75,7 @@ export const routes: RouteObject[] = [
               Component: (await import('../pages/ComposePage')).ComposePage,
             }),
           },
-          { path: '/', element: <Navigate to={paths.home} replace /> },
+          { path: '/', element: <HomeRedirect /> },
         ],
       },
       // A tool for comparing the tokens with the Figma. Not in a production build.

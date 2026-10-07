@@ -1,6 +1,7 @@
-import { Hash } from 'lucide-react';
+import { Hash, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useSlackStatus } from '../../hooks/useSlack';
+import { useSlackOutcome } from '../../hooks/useSlackOutcome';
 import { SLACK_CONNECT_URL } from '../../services/slack';
 
 /** The small outlined pill that starts the Slack flow: "Compose", at the size of a count. */
@@ -21,11 +22,13 @@ function Note({ children }: { children: ReactNode }) {
  * a 16 px icon, and a pill at the row's end where a count would be.
  *
  * "Connect" is a link, not a button with a click handler: connecting is the
- * browser going to the API, which sends it to Slack and, afterwards, back.
+ * browser going to the API, which sends it to Slack and, afterwards, back,
+ * with the outcome in the address (useSlackOutcome).
  */
 export function SlackSection() {
   const status = useSlackStatus();
   const slack = status.data;
+  const outcome = useSlackOutcome();
 
   return (
     <section aria-labelledby="integrations-title" className="mt-6">
@@ -50,6 +53,25 @@ export function SlackSection() {
           </span>
         ) : null}
       </div>
+
+      {outcome.error ? (
+        // Why the last attempt to connect did not end in a connection. It
+        // stays, beside the control that tries again, until it is dismissed.
+        <div
+          role="alert"
+          className="mt-1 mr-2 mb-1.5 ml-4 flex items-start gap-1 rounded-lg bg-danger-tint py-2 pr-1 pl-3 text-xs text-danger"
+        >
+          <p className="min-w-0 flex-1">{outcome.error}</p>
+          <button
+            type="button"
+            onClick={outcome.dismiss}
+            aria-label="Dismiss"
+            className="flex size-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-canvas"
+          >
+            <X className="size-3" aria-hidden />
+          </button>
+        </div>
+      ) : null}
 
       {slack === undefined ? (
         status.isError ? (

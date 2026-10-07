@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react';
+import { StrictMode, type ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { AppProviders } from '../app/providers';
@@ -89,8 +90,10 @@ export function fakeApiWithSession(user: User | null = TEST_USER): FakeApi {
  * the router, the query cache, and every address the application was at, in
  * order, so that a test can tell a redirect from a flash of the wrong page.
  */
-export function renderApp(path: string) {
+export function renderApp(path: string, { strict = false } = {}) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
+  // As the browser entry point mounts it in development: every effect runs twice.
+  const Mode = strict ? StrictMode : ({ children }: { children: ReactNode }) => children;
   const queryClient = createQueryClient({ retryDelayMs: 0 });
   const visited: string[] = [router.state.location.pathname];
   router.subscribe((state) => {
@@ -98,9 +101,11 @@ export function renderApp(path: string) {
   });
 
   const view = render(
-    <AppProviders queryClient={queryClient}>
-      <RouterProvider router={router} />
-    </AppProviders>,
+    <Mode>
+      <AppProviders queryClient={queryClient}>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </Mode>,
   );
 
   return { ...view, router, queryClient, visited };
