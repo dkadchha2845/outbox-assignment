@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, Clock } from 'lucide-react';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Clock } from 'lucide-react';
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
 import type { Sender } from '../../types/api';
 import { PAGE_COLUMN, PageHeader } from '../layout/PageHeader';
 import { initialSender } from '../../hooks/useSenders';
@@ -8,6 +8,8 @@ import { composeSchema, emptyCompose, hasWork, type ComposeValues } from './comp
 import { FieldError, FieldRow } from './Field';
 import { LeaveGuard } from './LeaveGuard';
 import { NumberField } from './NumberField';
+import { RichTextEditor } from './RichTextEditor';
+import { SenderSelect } from './SenderSelect';
 
 const NOT_YET = 'This part of the form is added in a later step';
 
@@ -32,9 +34,20 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
     // A field is checked when it is left, and from then on as it is typed in.
     mode: 'onTouched',
   });
-  const { errors } = form.formState;
+  const { errors, dirtyFields } = form.formState;
   const values = useWatch({ control: form.control });
-  const sender = senders.find((candidate) => candidate.id === values.senderId);
+
+  /**
+   * Choosing another sender changes what the two numbers may be. A number the
+   * user has not typed follows the new sender's own; one they have typed is
+   * kept, and checked again against the new limits.
+   */
+  const changeSender = (next: Sender) => {
+    form.setValue('senderId', next.id, { shouldValidate: true, shouldTouch: true });
+    if (!dirtyFields.delaySeconds) form.setValue('delaySeconds', next.limits.minDelayMs / 1000);
+    if (!dirtyFields.hourlyLimit) form.setValue('hourlyLimit', next.limits.hourlyLimit);
+    void form.trigger(['delaySeconds', 'hourlyLimit']);
+  };
 
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()} className="min-h-dvh pb-10">
@@ -65,16 +78,24 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
           <span id="from-label" className="w-[3.375rem] shrink-0 text-sm text-ink">
             From
           </span>
-          <button
-            type="button"
-            disabled
-            aria-labelledby="from-label"
-            title={NOT_YET}
-            className="flex h-[2.375rem] min-w-[13.8125rem] items-center justify-between gap-2 rounded-sm bg-surface-neutral px-2.5 text-base text-black disabled:cursor-not-allowed"
-          >
-            {sender?.email ?? 'No sender'}
-            <ChevronDown className="size-4 text-icon" aria-hidden />
-          </button>
+          <Controller
+            control={form.control}
+            name="senderId"
+            render={({ field }) => (
+              <SenderSelect
+                id="from"
+                labelledBy="from-label"
+                senders={senders}
+                value={field.value}
+                onChange={changeSender}
+                invalid={errors.senderId !== undefined}
+                describedBy="from-error"
+              />
+            )}
+          />
+        </div>
+        <div className="pl-[3.375rem]">
+          <FieldError id="from-error">{errors.senderId?.message}</FieldError>
         </div>
 
         <div className="mt-[0.5625rem]">
@@ -134,12 +155,21 @@ export function ComposeForm({ senders, back }: { senders: Sender[]; back: string
           </div>
         </div>
 
-        <div
-          aria-disabled
-          title={NOT_YET}
-          className="mt-4 min-h-[29.625rem] rounded-lg bg-surface-sunken p-4 text-body text-placeholder"
-        >
-          Type Your Reply...
+        <div className="mt-4">
+          <Controller
+            control={form.control}
+            name="bodyHtml"
+            render={({ field }) => (
+              <RichTextEditor
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                invalid={errors.bodyHtml !== undefined}
+                describedBy="body-error"
+              />
+            )}
+          />
+          <FieldError id="body-error">{errors.bodyHtml?.message}</FieldError>
         </div>
       </main>
     </form>

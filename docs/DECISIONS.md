@@ -428,3 +428,10 @@ Added later, each in the task that needs it: React Router, TanStack Query, and R
 - **Reason:** A reload, the Back button, a bookmark, and a link sent to someone else all keep the place. The detail view's back arrow returns to the page of the list it was opened from, because the row passes that address along. Nothing has to be synchronised: the address is the state.
 - **Trade-off:** An address can name a page that no longer exists, because the worker empties the Scheduled list while someone looks at it. The list corrects the address, in place, to the last page there is.
 
+## D-58 The editor writes only what the server keeps, and its toolbar is above the message
+
+- **Options:** For the formats: Tiptap's starter kit as it comes; the kit cut down to the server's allowlist. For the toolbar: under the first line of the message, where the Figma draws it; above the message.
+- **Chosen:** The kit without code, code blocks, horizontal rules, and the trailing empty paragraph, plus alignment for paragraphs and headings. The toolbar is above the message.
+- **Reason:** The server removes whatever is not on its allowlist (D-18). An editor that offered a code block would let the user format something that is then not sent as they saw it; so the editor offers exactly paragraphs, three headings, lists, quotes, bold, italic, underline, strikethrough, links, and alignment, and a test feeds it the rest and checks that nothing of it comes out. The Figma's frame shows an empty editor, with the placeholder above the toolbar; once there is text, a toolbar under the first line would either sit in the middle of the message or be pushed down the page by every new line. Above the message it stays where it is.
+- **Trade-off:** With an empty editor, the placeholder and the toolbar are in the opposite order to the Figma's, 26 px apart. Two of the Figma's toolbar icons have no counterpart: the attachment-style one (no attachments, OQ-2), and what looks like line spacing, which the allowlist has no way to carry; "Remove formatting" stands in that place.
+

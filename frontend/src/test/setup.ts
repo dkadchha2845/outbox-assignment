@@ -25,6 +25,22 @@ if (typeof window !== 'undefined') {
       Object.defineProperty(window.HTMLElement.prototype, name, { value: standIn, writable: true });
     }
   }
+  // The editor (ProseMirror) asks where the cursor is on screen in order to
+  // scroll to it. jsdom has no layout: there is nowhere, and nothing to scroll.
+  const nowhere = (): DOMRect => new DOMRect(0, 0, 0, 0);
+  const noRects = (): DOMRectList => Object.assign([] as DOMRect[], { item: () => null });
+  for (const prototype of [window.Range.prototype, window.Element.prototype]) {
+    if (!('getClientRects' in prototype)) {
+      Object.defineProperty(prototype, 'getClientRects', { value: noRects, writable: true });
+    }
+    if (!('getBoundingClientRect' in prototype)) {
+      Object.defineProperty(prototype, 'getBoundingClientRect', { value: nowhere, writable: true });
+    }
+  }
+  if (!('elementFromPoint' in document)) {
+    Object.defineProperty(document, 'elementFromPoint', { value: () => null, writable: true });
+  }
+
   if (!('ResizeObserver' in window)) {
     Object.defineProperty(window, 'ResizeObserver', {
       value: class {

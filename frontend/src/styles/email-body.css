@@ -90,3 +90,17 @@
     margin-top: 1.25rem;
   }
 }
+
+/*
+ * The editor only. Tiptap marks the first block of an empty document, and the
+ * placeholder is drawn from that mark: it is not text in the message.
+ */
+@layer components {
+  .email-body p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--color-placeholder);
+    pointer-events: none;
+  }
+}

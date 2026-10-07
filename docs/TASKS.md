@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 done.
+Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 and 16.2 done.
 
 ## Rules
 
@@ -988,14 +988,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 51: every rule of the schema at its boundary (29), the starting values, what counts as work; the page's fields and labels, the starting sender and numbers, loading, a failed load with Retry; messages on leaving a field and their removal; the leave question by the arrow, by Back, with Escape, "Keep writing", "Discard", and `beforeunload`. Nineteen deliberate breaks, each failing a test.
 - **Done when:** comparison recorded. Done 2026-10-07: `docs/design/compose-comparison.png`, with the measurements in `DESIGN.md`. Two spacings were corrected after the first measurement (rows were 57 px high, not 56; the number boxes sat 3 px to the left).
 
-### TASK 16.2 — Subject, body, and sender inputs · NOT STARTED
+### TASK 16.2 — Subject, body, and sender inputs · COMPLETED
 - **Purpose:** Content entry.
 - **Depends on:** 16.1, backend 5.1.
-- **Files:** `RichTextEditor.tsx`, `SenderSelect.tsx`, UI inputs.
-- **Notes:** Tiptap with the toolbar from the Figma; From dropdown with "Add sender".
+- **Files:** `frontend/src/components/compose/RichTextEditor.tsx`, `EditorToolbar.tsx`, `SenderSelect.tsx`; `frontend/src/test/editor.ts`.
+- **Notes:** Tiptap, cut down to what the server's allowlist keeps, with the toolbar in the Figma's order and above the message (D-58). Text size and alignment are two small menus; the other tools are toggles that show as pressed where the cursor is. An empty editor gives the form an empty string, not an empty paragraph. From is a menu of the senders that can send, with each one's name, and "Add sender", which has the server make an Ethereal mailbox in the user's name and chooses it. Choosing a sender sets the two numbers to that sender's own limits unless the user has typed their own, which are kept and checked against the new limits. jsdom cannot turn key presses into text in a `contenteditable`, so tests write through the editor's commands (`test/editor.ts`) and press the toolbar's real buttons; the layout calls ProseMirror makes are given stand-ins in the test setup.
 - **Acceptance:** Formatting works by toolbar and by keyboard; sender list loads; labels are associated.
-- **Tests:** validation messages; editor produces HTML; sender selection.
-- **Done when:** verified in the browser.
+- **Tests:** 45: every tool and what it writes, a second press, the two menus, indent, remove formatting, undo and redo, Ctrl+B, I, U, Z, the field's label and description, what the editor refuses (code, rules, images, tables, scripts, handlers, a `javascript:` link); the From field's name, its list, a change of sender with untouched and with typed numbers, the keyboard, "Add sender" succeeding, pending, and failing three ways, a user with no usable sender; the message's error and its counting as work. Twenty-four deliberate breaks, each failing a test. The tests found one fault: a sender that had just been added was not in the list the form looked its limits up in, so the numbers stayed the old sender's.
+- **Done when:** verified in the browser. Done 2026-10-07 by typing in the real page: "Hi Ada, " then Cmd+B, "thank you", Cmd+B, the rest, Enter, the bulleted-list button, and two items gave `<p>Hi Ada, <strong>thank you</strong> for your time.</p><ul><li><p>First point</p></li><li><p>Second point</p></li></ul>`, with the list button shown pressed. The From menu listed the one active sender and not the deactivated one; "Add sender" answered `201`, the new mailbox was chosen, the menu closed, and the message was still there.
 
 ### TASK 16.3 — CSV upload · NOT STARTED
 - **Purpose:** FR-10.

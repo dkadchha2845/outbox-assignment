@@ -40,7 +40,7 @@ describe('the Compose page', () => {
   it('has every field of the Figma, each with its label', async () => {
     await open();
 
-    expect(screen.getByRole('button', { name: 'From' })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: /^From/ })).toHaveTextContent(
       'maud.kessler@ethereal.email',
     );
     expect(screen.getByRole('textbox', { name: 'To' })).toHaveAttribute(
@@ -50,7 +50,10 @@ describe('the Compose page', () => {
     expect(subject()).toHaveAttribute('placeholder', 'Subject');
     expect(delay()).toHaveAttribute('placeholder', '00');
     expect(hourlyLimit()).toHaveAttribute('placeholder', '00');
-    expect(screen.getByText('Type Your Reply...')).toBeInTheDocument();
+    // Drawn by the stylesheet from this attribute: it is not text in the message.
+    expect(
+      screen.getByRole('textbox', { name: 'Message' }).querySelector('[data-placeholder]'),
+    ).toHaveAttribute('data-placeholder', 'Type Your Reply...');
   });
 
   it('starts the two numbers at the default sender’s own limits', async () => {
@@ -69,7 +72,9 @@ describe('the Compose page', () => {
       aSender({ id: 'second', email: 'second@ethereal.email', isDefault: false }),
     ]);
 
-    expect(screen.getByRole('button', { name: 'From' })).toHaveTextContent('second@ethereal.email');
+    expect(screen.getByRole('button', { name: /^From/ })).toHaveTextContent(
+      'second@ethereal.email',
+    );
   });
 
   it('shows grey shapes, and says it is loading, until the senders are here', async () => {
