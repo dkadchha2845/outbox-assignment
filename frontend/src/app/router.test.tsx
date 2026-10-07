@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { paths } from '../lib/paths';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
+import { accessibilityViolations } from '../test/a11y';
 import { fakeApiWithSession, renderApp, TEST_USER } from '../test/app';
 
 /** Opens the application at an address, signed in unless told otherwise. */
@@ -90,6 +91,51 @@ describe('the routes', () => {
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     // What went wrong is for the developer, not for the page.
     expect(document.body).not.toHaveTextContent('secret detail');
+    expect(await accessibilityViolations()).toEqual([]);
+  });
+
+  it('says "not found" when a loader answers 404, and something else for any other failure', async () => {
+    const missing = createMemoryRouter(
+      [
+        {
+          errorElement: <RouteErrorPage />,
+          children: [
+            {
+              path: '/gone',
+              loader: () => {
+                // eslint-disable-next-line @typescript-eslint/only-throw-error
+                throw new Response(null, { status: 404 });
+              },
+              element: null,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/gone'] },
+    );
+
+    render(<RouterProvider router={missing} />);
+
+    expect(await heading('Page not found')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('There is nothing at this address.');
+  });
+
+  it('reloads the page from the error page’s one button', async () => {
+    const Broken = (): never => {
+      throw new Error('x');
+    };
+    const broken = createMemoryRouter(
+      [{ errorElement: <RouteErrorPage />, children: [{ path: '/broken', Component: Broken }] }],
+      { initialEntries: ['/broken'] },
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    render(<RouterProvider router={broken} />);
+
+    (await screen.findByRole('button', { name: 'Reload' })).click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

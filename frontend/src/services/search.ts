@@ -23,20 +23,19 @@ export interface SearchEmailsParams {
   pageSize?: number | undefined;
 }
 
-function toStartOfDayISO(dateString: string | undefined): string | undefined {
-  if (!dateString) return undefined;
-  if (dateString.includes('T')) return dateString;
-  const d = new Date(`${dateString}T00:00:00`);
-  return isNaN(d.getTime()) ? dateString : d.toISOString();
+/**
+ * A day from the filter (`2026-10-07`) as an instant the API takes: that time
+ * of that day where the reader is. The filter means whole days, so a range is
+ * sent from the first millisecond of its first day to the last of its last.
+ * A value that is not a day is not sent at all.
+ */
+export function instantOn(day: string | undefined, time: '00:00:00' | '23:59:59.999') {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const at = new Date(`${day}T${time}`);
+  return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
 }
 
-function toEndOfDayISO(dateString: string | undefined): string | undefined {
-  if (!dateString) return undefined;
-  if (dateString.includes('T')) return dateString;
-  const d = new Date(`${dateString}T23:59:59.999`);
-  return isNaN(d.getTime()) ? dateString : d.toISOString();
-}
-
+/** `GET /api/search/emails`: one page of matches, each a list row with where it matched. */
 export async function searchEmails(
   params: SearchEmailsParams,
   options?: RequestOptions,
@@ -48,8 +47,8 @@ export async function searchEmails(
       q: params.q,
       status: params.status,
       senderId: params.senderId,
-      from: toStartOfDayISO(params.from),
-      to: toEndOfDayISO(params.to),
+      from: instantOn(params.from, '00:00:00'),
+      to: instantOn(params.to, '23:59:59.999'),
       page: params.page,
       pageSize: params.pageSize,
     },

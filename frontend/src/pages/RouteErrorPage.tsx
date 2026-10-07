@@ -10,18 +10,18 @@ export function RouteErrorPage() {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
 
   return (
-    <main
-      role="alert"
-      className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center p-8 text-center"
-    >
-      <h1 className="text-title text-ink">
-        {notFound ? 'Page not found' : 'Something went wrong'}
-      </h1>
-      <p className="mt-2 text-sm text-muted">
-        {notFound
-          ? 'There is nothing at this address.'
-          : 'This page could not be shown. Your emails are not affected. Reloading usually fixes it.'}
-      </p>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center p-8 text-center">
+      {/* The announcement is the message, not the page: a landmark keeps its own role. */}
+      <div role="alert">
+        <h1 className="text-title text-ink">
+          {notFound ? 'Page not found' : 'Something went wrong'}
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          {notFound
+            ? 'There is nothing at this address.'
+            : 'This page could not be shown. Your emails are not affected. Reloading usually fixes it.'}
+        </p>
+      </div>
       <button
         type="button"
         onClick={() => window.location.reload()}

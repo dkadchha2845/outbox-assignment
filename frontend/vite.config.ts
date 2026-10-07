@@ -35,5 +35,14 @@ export default defineConfig({
     // Dates are shown in the reader's zone. Tests fix it, so that what they
     // expect does not depend on where they run.
     env: { TZ: 'UTC' },
+    // `npm run test:coverage -w frontend`. Every source file is counted,
+    // also one no test loads; the tests and their helpers are not.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+      reporter: ['text-summary', 'json-summary', 'html'],
+      reportsDirectory: 'coverage',
+    },
   },
 });

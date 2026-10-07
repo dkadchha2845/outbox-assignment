@@ -127,6 +127,7 @@ Run from the repository root.
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 
 | `npm run dev -w frontend` | Start the dashboard on port 5173, proxying `/api` and `/auth` to the API on 4000. The token sheet is at `/tokens` (development only). |
+| `npm run test:coverage -w frontend` | The frontend suite with a coverage report (summary on the terminal, HTML in `frontend/coverage/`). |
 | `npm run build -w frontend` / `npm test -w frontend` | Type-check and build the dashboard / run its tests (Vitest, jsdom, Testing Library). |
 | `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
 | `npm run dev:worker -w backend` | Start a worker with reload. It sends through SMTP by default; `MAIL_TRANSPORT=stream` builds each message and transmits nothing. |
@@ -207,6 +208,8 @@ Run from the repository root.
   - Text taken from the address bar is never shown. A query parameter selects one of our own sentences (see `lib/login-errors.ts`) or is ignored.
   - To compare a screen with the Figma, capture it at one screenshot pixel per CSS pixel: set `document.documentElement.style.zoom = innerWidth / 800` first (the pane's width varies). Replace any real user's name, address, or data with the Figma's sample text before a capture that will be committed.
   - A class that names a color, text size, radius, or shadow must name a token: `tokens.test.ts` fails on `bg-hover` or `shadow-xl`, which Tailwind accepts and which draw nothing here. A new text-and-background pair goes into `styles/contrast.test.ts`.
+  - A new page that shows data gets a row in `pages/states.test.tsx`: loading, empty, error, populated.
+  - A list of codes that the API sends and the dashboard has sentences for (login errors, Slack reasons) is a runtime list in its backend service, and a backend unit test compares it with the frontend's table and the document's. Add the code in all three.
   - A new screen or state gets a scenario in `test/a11y.test.tsx` (axe over the whole document). Wait for the state itself, not for a control that is already there.
   - The sidebar is on the page from 1024 px and in `SidebarDrawer` below it; `fakeViewport(false)` (`test/app.tsx`) makes a test narrow. Anything that must happen whether or not the sidebar is open belongs in `AppShell`, not in a sidebar section.
   - A dialog opened by state uses `components/ui/Dialog.tsx`, which returns the focus to what opened it; Radix alone would not, without a `Trigger`.

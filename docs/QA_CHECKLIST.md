@@ -174,3 +174,35 @@ What the report found that nothing covered, and what was done:
 | `lib/timeout.ts`, `lib/secure-compare.ts`, `lib/ids.ts`, `queues/names.ts`, `db/errors.ts`, `search/document.ts`, `lib/errors.ts`, `mail/smtp-failure.ts`: reached only through integration tests, never stated on their own. | Unit tests for each (110 new in all, with the ten above): the job ID formats and that they contain no colon; the database error kinds by code and never by message; that a document never carries a null or a highlight mark; `Retry-After` never under one second. |
 | Still at 0% in the report: `server.ts`, `worker.ts`. | Nothing: they are the entry points, run for real by every process-level test (restart, crash, three workers), and are wiring. |
 
+### Frontend coverage (Task 20.8, 2026-10-08)
+
+Measured with V8 over every source file under `frontend/src`, tests and test helpers excluded. `npm run test:coverage -w frontend`.
+
+| Run | Tests | Statements | Branches | Functions | Lines |
+| --- | --- | --- | --- | --- | --- |
+| Before Task 20.8 | 743 | 94.9% | 93.8% | 93.2% | 96.2% |
+| After | 780 | 98.2% | 95.0% | 98.0% | 99.3% |
+
+Every page that shows data, in each state (`src/pages/states.test.tsx`, one test for each cell; each state also has fuller tests beside the component that draws it):
+
+| Page | Loading | Empty | Error | Populated |
+| --- | --- | --- | --- | --- |
+| Scheduled | "Loading scheduled emails…" | "Nothing scheduled" | "Could not load scheduled emails", Retry | the table and its rows |
+| Sent | "Loading sent and failed emails…" | "Nothing sent yet" | "Could not load sent and failed emails", Retry | the table and its rows |
+| An email | "Loading the email…" | "This email does not exist" (404) | "Could not load this email", Retry | the subject as the title |
+| Compose | "Loading the form…" | "Choose a sender", with "Add sender" | "Could not load your senders", Retry | the form, from the default sender |
+
+Forms: Compose's rules are in `compose-schema.test.ts` (each field's bounds, against the sender's limits) and shown per field in `ComposePage.test.tsx`, `RecipientsField.test.tsx`, `SendLaterPopover.test.tsx`, and `ComposeSubmit.test.tsx`; the filter's range in `FilterPopover.test.tsx`. Login has no form: it is a link.
+
+What the report found, and what was done:
+
+| Found | Done |
+| --- | --- |
+| `pages/PlaceholderPage.tsx`, 0%: used by nothing since Phase 15. | Removed. |
+| `pages/tokens/*`, 0%: the token sheet, a development page that a production build leaves out, so it breaks unseen. | Three tests: it opens without a session and names every token; its specimen rows draw; axe finds nothing. |
+| `pages/RouteErrorPage.tsx`: its 404 branch and its Reload button untested, and `role="alert"` on the `main` element, which the axe scenarios did not reach. | The alert moved inside the landmark; tests for both branches, the button, and axe. |
+| `services/search.ts`: two branches for inputs it is never given, and a value that is not a day passed on as it was. | One function, `instantOn`, tested: a day becomes its first or last millisecond in the reader's zone, and anything else is not sent. |
+| `services/schedule.ts`: the key made without `crypto.randomUUID` (a page served over plain http) never run. | Tested: 32 hexadecimal characters, accepted by the server's rule, never repeated. |
+| `components/ui/Toast.tsx`: no tests of its own. | Four: the second line, no empty second line, several at once, and the error outside its provider. |
+| Still uncovered: `main.tsx` (three lines that mount the application), and single branches in seven files, each a fallback for a value that TypeScript says may be absent and never is. | Nothing. |
+

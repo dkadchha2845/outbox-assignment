@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.7 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.8 done.
 
 ## Rules
 
@@ -1219,14 +1219,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run test:integration`. 5 new unit tests. Five deliberate breaks (a sentence removed from the dashboard, a reason added to the backend, a code renamed in each document, a sentence removed from the login page), each failing a test. The Slack integration and acceptance suite: 7 files, 89 tests, 62 s.
 - **Done when:** suite passes; the live log in `QA_CHECKLIST.md` is filled in. The suite passes. The live log holds what has been done against the real Slack: the OAuth connect, the test message, and a rate-limit alert, each accepted by Slack on 2026-10-07 through the API; and "Connect" from the dashboard as far as Slack's sign-in on 2026-10-08. It also says what has not: disconnect and reconnect against the real Slack, and a connect, test message, and disconnect made from the dashboard, which were verified against a stand-in only. Those need the owner signed in to Slack and a tunnel, and remain open.
 
-### TASK 20.8 — Frontend tests · NOT STARTED
+### TASK 20.8 — Frontend tests · COMPLETED
 - **Purpose:** Component and hook coverage.
 - **Depends on:** Phases 13 to 19.
-- **Files:** `frontend/src/**/*.test.tsx`.
-- **Notes:** Mock Service Worker for the API so tests exercise the real fetch client.
-- **Acceptance:** Every page has loading, empty, error, and populated tests; forms have validation tests.
-- **Tests:** `npm run test -w frontend`.
-- **Done when:** suite passes.
+- **Files:** `frontend/src/pages/states.test.tsx`, `src/services/{search,schedule}.test.ts`, `src/components/ui/Toast.test.tsx`, `src/pages/tokens/TokenSheetPage.test.tsx` (new); `src/app/router.test.tsx` (three tests added); `src/pages/RouteErrorPage.tsx`, `src/services/search.ts`; `src/pages/PlaceholderPage.tsx` (removed); `frontend/vite.config.ts`, `frontend/package.json`.
+- **Notes:** Mock Service Worker for the API so tests exercise the real fetch client. Not adopted (D-63): the tests have replaced `fetch` since Phase 13, which is the layer MSW would replace, and the real client runs in every one of them. Coverage was measured first: 96.2% of lines over 743 tests, the tests having been written with each screen. The task's own criterion, every page in every state, was true but spread over many files, so it is now one file with one test for each cell of the table (four pages, four states). What the report found beyond that: a page nothing had used since Phase 15 (removed); the development token sheet, never drawn by a test; the route error page, with an untested branch and the same `role="alert"` on a `main` that Task 19.2 fixed elsewhere; two dead branches in the search service; the fallback for making an idempotency key without `crypto.randomUUID`, never run; and the toast, with no tests of its own.
+- **Acceptance:** Every page has loading, empty, error, and populated tests; forms have validation tests. The table is in QA_CHECKLIST.md, section 4.
+- **Tests:** `npm run test -w frontend`. 37 new (743 to 780): the 16 of the matrix, 9 for the two services, 4 for the toast, 3 for the token sheet, 3 for the error page, and 2 backend-side contract tests are counted in Task 20.7. Nine deliberate breaks, eight failing a test; the ninth removes a format check that this JavaScript engine's own date parsing makes redundant, and is kept for the engines where it is not.
+- **Done when:** suite passes. 2026-10-08: 47 files, 780 tests; 99.3% of lines, 95.0% of branches, 98.0% of functions. Typecheck and lint clean.
 
 ### TASK 20.9 — End-to-end tests · NOT STARTED
 - **Purpose:** The whole journey in a browser.
