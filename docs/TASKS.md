@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 17 complete. Phases 18 and 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 18.1 done.
+Last updated: 2026-10-08 · Phases 0 to 17 complete. Phases 18 and 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 18.1 and 18.2 done.
 
 ## Rules
 
@@ -1090,14 +1090,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 7: the section's place in the sidebar; not connected (the link, its address, the explanation, one request); a server without Slack; loading; the status failing, tried three times, then recovering on Retry; the rest of the sidebar working meanwhile; connected. Six deliberate breaks, each failing a test.
 - **Done when:** the button reaches Slack's consent screen. Done 2026-10-08 as far as a browser that is not signed in to Slack can go: from the dashboard, with the real Slack app's client ID, "Connect" went through the API to `slack.com`, which accepted the request and asked which workspace to sign in to ("Sign in to your workspace"). The consent screen is the page after that sign-in and was not seen. Against a local stand-in for Slack the same click arrived at `/oauth/v2/authorize` with `client_id`, `scope=incoming-webhook`, `redirect_uri`, and a 43-character `state`. 596 frontend tests; typecheck and lint clean.
 
-### TASK 18.2 — OAuth result · NOT STARTED
+### TASK 18.2 — OAuth result · COMPLETED
 - **Purpose:** Feedback after returning from Slack.
 - **Depends on:** 18.1.
-- **Files:** app shell (query handling).
-- **Notes:** Read the parameter once on mount, show the toast, then replace the URL without it.
+- **Files:** `lib/slack-outcome.ts`, `hooks/useSlackOutcome.ts`, `app/router.tsx`, `components/layout/SlackSection.tsx`, `test/app.tsx`.
+- **Notes:** The API's redirect lands on `/`, which used to go to `/scheduled` and drop the query string; it now hands on `slack` and `reason`, and nothing else. The Slack section, which is in the shell on every mail view, reads them, and replaces the address without them, keeping whatever else was in it. `?slack=connected` is believed only after the status has been fetched again and says so: an address can be written by anyone, so the toast waits for the server and names the channel the server reports ("Rate-limit alerts go to #alerts in Outbox Labs"); if the server knows of no connection, or cannot be asked, nothing is announced. A failure is not a toast (the toast is for good news; a failure is shown where it happened and stays): its reason is an alert in the section, beside "Connect", until dismissed, and it survives moving between Scheduled and Sent. The `reason` code only selects one of seven sentences (`lib/slack-outcome.ts`), or a general one; it is never shown. `renderApp` takes `{ strict: true }` to mount the application as `main.tsx` does in development.
 - **Acceptance:** `?slack=connected` shows a success toast; `?slack=error` shows the reason; the parameter is removed from the URL.
-- **Tests:** both parameters.
-- **Done when:** verified with a real connect and a cancelled one.
+- **Tests:** 42. Unit (26): each of the seven reasons has its own sentence and none contains its code; unknown, empty, hostile, and prototype-named reasons get the general sentence; six addresses that carry no outcome; the address without the outcome, and with only it. Screen (16): the toast and its channel, the replaced history entry, once under StrictMode, not again when the status is refetched, the rest of the query kept, no toast when the server disagrees or cannot be asked, or on the strength of an answer held from before; the reason shown, never text from the address, kept across views until dismissed; an unreadable `slack` value cleaned without a word; an address that does not mention Slack left alone. Twenty deliberate breaks; three found code that nothing needed, which was removed, and one found a missing test.
+- **Done when:** verified with a real connect and a cancelled one. Verified 2026-10-08 in a browser **against a local stand-in for Slack, not Slack itself**: "Connect", then Cancel on the stand-in's consent page, returned to `/scheduled` with "Slack was not connected: the request was declined on Slack's screen." beside "Connect"; "Connect", then Allow, returned to `/scheduled` with the toast naming #alerts, the section reading "Connected", and no parameter left in the address. The API in between was the real one (state, code exchange, encrypted storage, redirect). A connect against the real Slack needs the owner signed in to Slack and a tunnel for the callback, and has not been repeated from the dashboard; the API's side of it was verified live on 2026-10-07 (QA_CHECKLIST.md). Found on the way: under StrictMode the first version never showed the toast, because it shared a fetch that React's second mount cancelled; a test with `strict: true` now covers it. 638 frontend tests; typecheck and lint clean.
 
 ### TASK 18.3 — Connected state · NOT STARTED
 - **Purpose:** Show where alerts go.
