@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 to 16.3 done.
+Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 to 16.4 done.
 
 ## Rules
 
@@ -1006,14 +1006,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 66: the address rule against 23 values and both length limits; splitting and de-duplicating typed text; every way of adding a typed address, a paste, an invalid one, its correction, removal, "+N"; the upload's request (a form field named `file`), its chips and count, merging with typed addresses, pending, the same file twice, capitals in the ending; refusals for ending, size (with the limit itself accepted), and emptiness, each without a request; five server refusals. Twenty-four deliberate breaks: twenty-two failed a test, and two tests were added for the two that did not (Backspace with text in the field; the message going when the text is deleted).
 - **Done when:** verified with real files. Done 2026-10-07 against the test-mode backend. The browser tool cannot work a file chooser, so each file was built in the page from real content and handed to the same input a chooser fills: a CSV with a header, 250 addresses, 8 bad values, and 12 repeats in other capitals (`200`; "Added 250 addresses from leads.csv."; three chips and "+247"); a `.txt` with three addresses separated by a semicolon and a line break, one of them already there (`200`; "Added 2 addresses"); a 1.4 MB file and a `.pdf` (refused in the browser, no request); and a UTF-16 file named `.csv` (`422`; the server's "The file is saved as UTF-16…" shown).
 
-### TASK 16.4 — Validation preview · NOT STARTED
+### TASK 16.4 — Validation preview · COMPLETED
 - **Purpose:** FR-11.
 - **Depends on:** 16.3.
-- **Files:** `RecipientSummary.tsx`.
-- **Notes:** Counts are the server's. Removing a chip updates the valid count locally; the server re-validates on submit regardless.
+- **Files:** `frontend/src/components/compose/RecipientSummary.tsx`.
+- **Notes:** Under the To row after an upload: the file's name, the rows read, the column the addresses came from, and three counts. The counts are the server's `counts`, which stay exact when its lists are cut to a hundred entries; "valid" alone is kept current here, going down when the user removes one of the file's addresses. A note says how many of the file's addresses were in the list already and how many the user has since removed. "Show the rows that were left out" opens two small tables, invalid rows with the reason and duplicates, each with the row's line in the file, and a note when the server sent only the first hundred. The summary can be dismissed, and goes when the next file is refused. The server validates the whole list again on submit.
 - **Acceptance:** Shows valid, invalid, and duplicate counts from the server and a way to see the invalid rows with reasons.
-- **Tests:** counts rendered; invalid list; truncated-list note.
-- **Done when:** verified with a file containing all three kinds.
+- **Tests:** 18: the file line, the counts (including ones larger than the lists sent), singulars, no column; the tables hidden, shown, their cells, the truncation note, hidden again, not offered, an empty value; "valid" after a removal, after a typed address, with addresses already in the list; dismissal; replacement by a refused file. Eighteen deliberate breaks: seventeen failed a test, and the one that did not was the correct code, where what was written was wrong: the count of removed addresses had the addresses that were there already subtracted from it a second time. Fixed, with a test.
+- **Done when:** verified with a file containing all three kinds. Done 2026-10-07 on the test-mode backend with the CSV of Task 16.3 (250 addresses, 8 bad values, 12 repeats): "leads.csv · 270 rows · addresses from the “email” column", "250 valid, 8 invalid, 12 duplicates"; the eight invalid rows at lines 252 to 259 with "Not an email address", the twelve duplicates from line 260; removing one chip made it "249 valid" with "1 removed by you".
 
 ### TASK 16.5 — Scheduling controls · NOT STARTED
 - **Purpose:** Start time, delay, hourly limit.

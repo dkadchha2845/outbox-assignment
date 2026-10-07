@@ -132,7 +132,7 @@ export function RecipientInput({
           if (draft.trim() !== '') enter(draft);
           onBlur();
         }}
-        className="h-7 min-w-48 flex-1 bg-transparent text-base text-ink outline-none"
+        className="h-7 min-w-24 flex-1 bg-transparent text-base text-ink outline-none"
       />
     </div>
   );

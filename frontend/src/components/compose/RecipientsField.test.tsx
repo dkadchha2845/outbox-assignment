@@ -255,7 +255,7 @@ describe('"Upload List"', () => {
       await screen.findByRole('button', { name: 'Show all 250 recipients' }),
     ).toHaveTextContent('+247');
     expect(chips()).toEqual(['lead1@example.com', 'lead2@example.com', 'lead3@example.com']);
-    expect(screen.getByRole('status')).toHaveTextContent('Added 250 addresses from leads.csv.');
+    expect(screen.getByRole('region', { name: 'Uploaded list' })).toHaveTextContent('leads.csv');
   });
 
   it('adds to what was typed, without repeating an address', async () => {
@@ -265,10 +265,7 @@ describe('"Upload List"', () => {
 
     await userEvent.upload(fileInput(), aFile());
 
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Added 2 addresses from leads.csv.'),
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Show all 4 recipients' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all 4 recipients' }));
     expect(chips()).toEqual([
       'lead2@example.com',
       'typed@example.com',
