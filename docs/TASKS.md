@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.6 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.7 done.
 
 ## Rules
 
@@ -1210,14 +1210,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run test:integration`. The search suite: 8 files, 125 tests (4 new), 19 s, with the outage as a network cut. `npm run test:outage -w backend`: the same outage with the Compose Elasticsearch container really stopped and started, passed, 57 s together with the Redis restart test; Elasticsearch was healthy again afterwards.
 - **Done when:** suite passes. 2026-10-08.
 
-### TASK 20.7 — Slack tests · NOT STARTED
+### TASK 20.7 — Slack tests · COMPLETED
 - **Purpose:** AT-8 automated parts.
 - **Depends on:** Phase 10.
-- **Files:** `backend/test/integration/slack.*`, `backend/test/helpers/slack-stub.ts`.
-- **Notes:** The stub records every request, so tests assert on exact payloads and counts.
+- **Files:** `backend/test/unit/slack/dashboard-contract.test.ts`, `backend/test/unit/auth/login-page-contract.test.ts` (new); `backend/src/modules/slack/slack.service.ts`, `src/modules/auth/auth.service.ts` and their controllers (the reason codes as lists that exist at run time); the Slack tests of Phase 10, unchanged.
+- **Notes:** The stub records every request, so tests assert on exact payloads and counts. Every item of SLACK.md, section 10, has a test: 68 in `test/integration/slack` (connect, storage, status, test message, disconnect), 15 in `test/acceptance` (AT-8a, AT-8c, and one alert per window from three worker processes with each de-duplication layer alone), and 21 unit tests of the message and the webhook outcomes. What had no test was where the backend and the Phase 18 dashboard meet: the API redirects with `?slack=error&reason=<code>`, the dashboard has a sentence for each code, and the two lists were written by hand in two workspaces and a third time in SLACK.md. They agreed; nothing would have said so if they stopped. The codes are now a list in the service, and a test reads the dashboard's table and the document's and compares all three. The login page has the same arrangement with `?error=<code>`, so it has the same test.
 - **Acceptance:** The list in `SLACK.md` section 10.
-- **Tests:** `npm run test:integration`.
-- **Done when:** suite passes; the live log in `QA_CHECKLIST.md` is filled in.
+- **Tests:** `npm run test:integration`. 5 new unit tests. Five deliberate breaks (a sentence removed from the dashboard, a reason added to the backend, a code renamed in each document, a sentence removed from the login page), each failing a test. The Slack integration and acceptance suite: 7 files, 89 tests, 62 s.
+- **Done when:** suite passes; the live log in `QA_CHECKLIST.md` is filled in. The suite passes. The live log holds what has been done against the real Slack: the OAuth connect, the test message, and a rate-limit alert, each accepted by Slack on 2026-10-07 through the API; and "Connect" from the dashboard as far as Slack's sign-in on 2026-10-08. It also says what has not: disconnect and reconnect against the real Slack, and a connect, test message, and disconnect made from the dashboard, which were verified against a stand-in only. Those need the owner signed in to Slack and a tunnel, and remain open.
 
 ### TASK 20.8 — Frontend tests · NOT STARTED
 - **Purpose:** Component and hook coverage.

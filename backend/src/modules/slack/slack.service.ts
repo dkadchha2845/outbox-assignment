@@ -20,14 +20,24 @@ import type { SlackRepository } from './slack.repository.js';
  * the browser does not send the dashboard's cookie to a different host.
  */
 
-/** Why a connection attempt ended without a connection. Each is safe to show and to log. */
-export type SlackConnectFailure =
-  | 'not_configured'
-  | 'access_denied'
-  | 'invalid_state'
-  | 'user_mismatch'
-  | 'exchange_failed'
-  | 'invalid_webhook';
+/**
+ * Why a connection attempt ended without a connection. Each is safe to show
+ * and to log, and each travels to the dashboard as `?slack=error&reason=...`,
+ * where it selects a sentence. A test keeps this list, the dashboard's
+ * sentences, and the table in docs/SLACK.md the same.
+ */
+export const SLACK_CONNECT_FAILURES = [
+  'not_configured',
+  'access_denied',
+  'invalid_state',
+  'user_mismatch',
+  'exchange_failed',
+  'invalid_webhook',
+] as const;
+export type SlackConnectFailure = (typeof SLACK_CONNECT_FAILURES)[number];
+
+/** The reason given when the failure was not one of those, but ours: the cause is in the log. */
+export const SLACK_SERVER_ERROR = 'server_error';
 
 export class SlackConnectError extends Error {
   constructor(

@@ -19,15 +19,25 @@ export interface PendingLogin {
   startedAt: number;
 }
 
-/** Why a login did not complete. Each is safe to show to the user and to log. */
-export type LoginRefusal =
-  | 'not_configured'
-  | 'access_denied'
-  | 'oauth_state_mismatch'
-  | 'login_expired'
-  | 'email_not_verified'
-  | 'account_conflict'
-  | 'oauth_failed';
+/**
+ * Why a login did not complete. Each is safe to show to the user and to log,
+ * and each travels to the login page as `?error=...`, where it selects a
+ * sentence. A test keeps this list, the login page's sentences, and the
+ * table in docs/AUTH.md the same.
+ */
+export const LOGIN_REFUSALS = [
+  'not_configured',
+  'access_denied',
+  'oauth_state_mismatch',
+  'login_expired',
+  'email_not_verified',
+  'account_conflict',
+  'oauth_failed',
+] as const;
+export type LoginRefusal = (typeof LOGIN_REFUSALS)[number];
+
+/** The code given when the failure was not one of those, but ours: the cause is in the log. */
+export const LOGIN_SERVER_ERROR = 'server_error';
 
 export class LoginRefusedError extends Error {
   constructor(

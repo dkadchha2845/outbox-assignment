@@ -2,9 +2,10 @@ import type { Request, Response } from 'express';
 import type { Config } from '../../config/index.js';
 import type { AppLogger } from '../../lib/logger.js';
 import {
+  type AuthService,
+  LOGIN_SERVER_ERROR,
   LoginRefusedError,
   PENDING_LOGIN_TTL_MS,
-  type AuthService,
 } from '../../modules/auth/auth.service.js';
 import { sendSuccess } from '../envelope.js';
 import { currentUser } from '../middleware/require-auth.js';
@@ -45,7 +46,7 @@ export function createAuthController(deps: AuthControllerDependencies) {
     // Anything else is ours: a dependency down, or a bug. The user gets a
     // generic code; the cause goes to the log.
     logger.error({ event: 'UNEXPECTED_ERROR', err: error, path: res.req.path });
-    res.redirect(loginPage('server_error'));
+    res.redirect(loginPage(LOGIN_SERVER_ERROR));
   };
 
   return {

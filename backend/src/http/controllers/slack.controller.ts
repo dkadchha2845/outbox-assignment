@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
 import type { Config } from '../../config/index.js';
 import type { AppLogger } from '../../lib/logger.js';
-import { SlackConnectError, type SlackService } from '../../modules/slack/slack.service.js';
+import {
+  SLACK_SERVER_ERROR,
+  SlackConnectError,
+  type SlackService,
+} from '../../modules/slack/slack.service.js';
 import { sendSuccess } from '../envelope.js';
 import { currentUser } from '../middleware/require-auth.js';
 import { validated } from '../middleware/validate.js';
@@ -37,7 +41,7 @@ export function createSlackController(deps: {
     // Anything else is ours: a dependency down, or a bug. The user gets a
     // generic code; the cause goes to the log.
     logger.error({ event: 'UNEXPECTED_ERROR', err: error, path: res.req.path });
-    res.redirect(dashboard('error&reason=server_error'));
+    res.redirect(dashboard(`error&reason=${SLACK_SERVER_ERROR}`));
   };
 
   return {
