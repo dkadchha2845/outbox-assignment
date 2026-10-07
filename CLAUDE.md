@@ -97,6 +97,7 @@ Conventional commits scoped by area: `feat(queue): ...`, `test(rate-limit): ...`
 | Search | [docs/ELASTICSEARCH.md](docs/ELASTICSEARCH.md) |
 | Slack | [docs/SLACK.md](docs/SLACK.md) |
 | Acceptance checklist | [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md) |
+| Design tokens and Figma measurements | [docs/DESIGN.md](docs/DESIGN.md) |
 | Decision log | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | Demo | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 
@@ -123,6 +124,8 @@ Run from the repository root.
 | `npm run test:outage -w backend` | The Elasticsearch outage test with the container really stopped and started. Takes Elasticsearch away from everything else for about half a minute; a plain `npm test` runs the same scenario with the network cut instead. |
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 
+| `npm run dev -w frontend` | Start the dashboard on port 5173, proxying `/api` and `/auth` to the API on 4000. The token sheet is at `/tokens` (development only). |
+| `npm run build -w frontend` / `npm test -w frontend` | Type-check and build the dashboard / run its tests (Vitest, jsdom, Testing Library). |
 | `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
 | `npm run dev:worker -w backend` | Start a worker with reload. It sends through SMTP by default; `MAIL_TRANSPORT=stream` builds each message and transmits nothing. |
 | `npm run build -w backend` then `npm run start -w backend` / `npm run start:worker -w backend` | Compile and run the API / a worker as in production. |
@@ -184,6 +187,12 @@ Run from the repository root.
   - It sits before the access log and the API's origin check on purpose. Anything added to that router needs its own answer to "what if another site makes the browser send this?".
   - Whatever a job stores (data, return value, failure reason) is shown on the dashboard. Keep jobs to IDs.
   - A new queue goes into `QueueSet` (`src/queues/queue-set.ts`); the dashboard and `/ready` then show it.
+- Frontend (Phase 13):
+  - A color, font size, radius, or shadow is written only in `frontend/src/styles/tokens.css`, each traced to a Figma element in `docs/DESIGN.md`. Tailwind's own palette is switched off; `tokens.test.ts` fails on a hex value, a palette class, or an arbitrary color class anywhere else.
+  - Join class names with `cn()` (`frontend/src/lib/cn.ts`). A new `--text-*` size must be added to its list.
+  - Colors read from a screenshot are not the page's colors: captures here are color-managed. To match a Figma color, render a candidate and compare captures (the method is in `docs/DESIGN.md`, section 1).
+  - Imports in the frontend have no file extension (bundler resolution); the backend keeps `.js`.
+  - Installing a package while the Vite dev server runs leaves its dependency cache stale ("Outdated Optimize Dep"): restart the `web` preview.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

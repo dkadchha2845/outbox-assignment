@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 and 13.2 complete, Task 13.3 in progress.
+Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 to 13.3 complete, Task 13.4 in progress.
 
 ## Rules
 
@@ -826,16 +826,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** build (6 kB of CSS generated from the classes in use); five unit tests of `cn`.
 - **Done when:** verified in the browser. Done: computed styles of the page on `localhost:5173` are `text-2xl` 24 px, `font-semibold` 600, `max-w-xl` 576 px, `p-8` 32 px.
 
-### TASK 13.3 — Design tokens · IN PROGRESS
+### TASK 13.3 — Design tokens · COMPLETED
 - **Purpose:** The Figma's colors, type, radii, and spacing as tokens.
 - **Depends on:** 13.2; Figma (duplicated file for exact values, or measured from the browser).
-- **Files:** `frontend/src/styles/tokens.css`, token notes in the frontend README section.
-- **Notes:** Every token traced to a Figma element. No colors outside the token set.
+- **Files:** `frontend/src/styles/{tokens.css,tokens.test.ts,index.css}`, `frontend/src/pages/tokens/{TokenSheetPage,Specimens}.tsx`, `frontend/src/pages/tokens/token-list.ts`, `frontend/src/lib/cn.ts`, `docs/DESIGN.md`, `docs/design/token-comparison.png`.
+- **Notes:** Measured from the browser: the file is view-only and a signed-out viewer has no inspect panel. Sizes from 1:1 and 4× captures; the typeface (Inter) and each size and weight by matching rendered text widths, to a fraction of a pixel; colors by rendering candidates and comparing captures, because a screenshot is color-managed and does not hold the values a page set. The first set of colors was read straight from captures and was wrong (the green came out as `#30993C`, the design's is `#0AA63D`); it was caught because the application's green did not look like the Figma's, and corrected in three rounds to within one step. Tailwind's palette, text scale, radii, and shadows are switched off in the theme, so only tokens exist (D-53). Three colors are additions for states the Figma does not show (hover, failure), listed as such. The Figma's contrast is kept where it fails AA for small text (green on white is 3.2:1), with limits recorded.
 - **Acceptance:** Tokens cover green primary, tints, greys, the orange time pill, text sizes and weights, radii, shadows.
-- **Tests:** visual comparison of a token sheet against the Figma.
-- **Done when:** the comparison is recorded.
+- **Tests:** visual comparison of a token sheet against the Figma: `docs/design/token-comparison.png`, with the sidebar, both row types, and the login card side by side at the same scale, and the captured colors of five elements equal to the Figma's within one step. `tokens.test.ts`: no hex value, `rgb()`, Tailwind palette class, or arbitrary color class outside `tokens.css`; every token is on the sheet; no token is defined twice. It failed on its first run, on a palette class in an example in `cn.ts`. Seven deliberate breaks, each failing a test. `cn()` was taught the project's text sizes after a test showed it dropping `text-body` beside `text-ink`.
+- **Done when:** the comparison is recorded. Recorded in `docs/DESIGN.md`, section 2.
 
-### TASK 13.4 — Routing · NOT STARTED
+### TASK 13.4 — Routing · IN PROGRESS
 - **Purpose:** Pages and guards.
 - **Depends on:** 13.1.
 - **Files:** `frontend/src/app/router.tsx`, route guard, placeholder pages.

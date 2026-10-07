@@ -1,0 +1,146 @@
+# Design
+
+Status: tokens implemented (Task 13.3) · 2026-10-07 · source: the Figma file linked in `CLAUDE.md`
+
+This document is the bridge from the Figma to the code: what each design token is, which Figma element it was measured from, how it was measured, and how sure the measurement is. The tokens themselves are in [`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css). Section 6 holds component measurements that later phases build from.
+
+## 1. How the values were obtained
+
+The Figma file is view-only. A viewer who is not signed in gets no inspect panel, and the Figma API refuses the file, so nothing could be read off as a number. Everything was measured from the rendered design in a browser.
+
+| What | Method | Precision |
+| --- | --- | --- |
+| Sizes | Screenshots with the canvas zoomed so that one screenshot pixel is one design pixel (the browser pane scales pages by 0.78125, so that is Figma's 128%). Edges found by color run-lengths. | ±1 px |
+| Small elements | The same at four times that (512%), where a 1 px border is four pixels wide and the inside of a text stroke is flat. | ±0.25 px |
+| Type | Inter was loaded locally and each sample text measured on a canvas at every size from 9 to 42 px and every weight; the size and weight whose ink width and height equal the Figma's were taken. | Size exact; weight ±100 on short words |
+| Colors | See below. | ±1 per channel, ±6 on the red channel of the two greens |
+| Radii | The inset of an element's left edge on each row from its top corner. | ±2 px |
+
+**The typeface is Inter.** That is not read from the file; it follows from the measurements. "To: John Smith" is 97 px wide in the Figma and 96.9 px in Inter at 14 px regular; the 39-character title of the detail view is 480 px in the Figma and 480.1 px in Inter at 24 px regular.
+
+**Colors needed a correction.** A screenshot does not contain the values a page asked for: the capture is color-managed. A page that sets `#30993C` is captured as `#3A8C3A`, and mid greys come out about ten steps darker. So the values sampled from the Figma were not the design's values either. They were recovered by search: draw a candidate color in this application, capture it the same way, add the difference between what was captured and what the Figma's capture showed, and repeat. Three rounds brought every color to within one step. The check at the end is direct: the application, drawing the token, is captured as the same value the Figma is.
+
+| Element | Figma, captured | This application, captured |
+| --- | --- | --- |
+| Login button fill (`primary`) | `#30993c` | `#31983c` |
+| "Login with Google" fill (`primary-tint`) | `#e3f5e9` | `#e3f5e9` |
+| Login input fill (`surface`) | `#f4f6f5` | `#f4f6f5` |
+| Active sidebar item (`primary-tint`) | `#e3f5e9` | `#e3f5e9` |
+| Search field (`surface`) | `#f4f6f5` | `#f4f6f5` |
+
+The corrected values also explain themselves: most of them are Tailwind's standard palette, which a designer would plausibly have used (the time pill is orange-100 with an orange-200 border; the Sent pill is gray-100 with a gray-200 border; body text is within one step of gray-900). The green is not from that palette.
+
+## 2. Comparison with the Figma
+
+![Figma on the left, the same pieces rebuilt from tokens on the right](design/token-comparison.png)
+
+Left: crops of the Figma at 1:1. Right: the same pieces built with nothing but the tokens, on the token sheet (`/tokens` on the development server, `frontend/src/pages/tokens/`), captured at the same scale. Differences that remain, all deliberate or outside the tokens:
+
+- The avatar and the Google "G" are images in the Figma; the sheet shows a plain circle and no logo.
+- The login card on the sheet is shorter because it has one input, not two. The real page is Phase 14, from the measurements in section 6.
+- Text is rendered by the browser, not by Figma's rasterizer. With the platform's default smoothing it is as heavy as the Figma's; with `-webkit-font-smoothing: antialiased` it was visibly thinner, so that override is not used.
+
+## 3. Colors
+
+| Token | Value | Figma element | Notes |
+| --- | --- | --- | --- |
+| `canvas` | `#ffffff` | Background of every frame | |
+| `surface` | `#f5f7f6` | User card, search field, inputs on the login card | A grey with a trace of green. |
+| `surface-neutral` | `#f5f5f5` | "From" select in Compose | Neutral, unlike `surface`. |
+| `surface-sunken` | `#fafafa` | Editor area in Compose | |
+| `line` | `#e8e8e8` | Underlines of the To and Subject fields, login card border, number boxes | |
+| `line-soft` | `#f5f5f5` | Dividers between email rows | |
+| `ink` | `#121726` | Subjects, names, titles, labels | Within one step of Tailwind gray-900. Chips and the From value are pure black in the Figma and use `black`. |
+| `ink-soft` | `#4b5563` | "Sent" pill text, popover items | Tailwind gray-600. |
+| `muted` | `#6c717a` | Email under the user's name, "to me", sender address, dates | Sampled from thin text, which reads lighter than it is; the true value may be Tailwind gray-500. |
+| `placeholder` | `#a1a1a1` | Placeholders, the body preview in a row | |
+| `faint` | `#b5b5b5` | "CORE", "or sign up through email" | |
+| `icon` | `#9ba0a8` | Chevrons, filter, refresh, star | |
+| `primary` | `#0aa63d` | Login button fill; borders and text of Compose, Send, Done; chip borders; "Upload List" | The red channel is poorly determined (anything from `06` to `16` captures the same), because the display cannot show a green this pure. |
+| `primary-tint` | `#e5f7eb` | Active sidebar item, "Login with Google", recipient chips | |
+| `avatar` | `#13c94e` | Initial avatar in the detail view | Same caveat on the red channel. |
+| `time` | `#c3370f` | Text and clock of the time pill | Close to Tailwind orange-700, but measurably redder. |
+| `time-tint` | `#ffedd5` | Fill of the time pill | Tailwind orange-100. |
+| `time-line` | `#fed7aa` | Border of the time pill | Tailwind orange-200. |
+| `sent-tint` | `#f3f4f6` | Fill of the "Sent" pill | Tailwind gray-100. |
+| `sent-line` | `#e5e7eb` | Border of the "Sent" pill | Tailwind gray-200. |
+
+### Added: not in the Figma
+
+The Figma shows no hover, focus, disabled, or error state, and no failed email. These are derived from the tokens above and are the only colors without a Figma element behind them.
+
+| Token | Value | For | Derivation |
+| --- | --- | --- | --- |
+| `primary-strong` | `#088531` | Hover and pressed states of green controls | `primary`, darkened. |
+| `danger` | `#c3370f` | Failed emails, validation errors | The time pill's red: the only red in the design. |
+| `danger-tint` | `#fdece7` | Background of an error message | `danger` at low strength. |
+
+Focus is shown with a 2 px `primary` outline on keyboard focus only.
+
+**Contrast** (WCAG 2.1; AA needs 4.5:1 for text of this size, 3:1 for large text and for the parts of a control):
+
+| Pair | Ratio | Where | AA for small text |
+| --- | --- | --- | --- |
+| `ink` on white | 17.9:1 | Almost everything | Passes |
+| `ink-soft` on `sent-tint` | 6.9:1 | "Sent" pill | Passes |
+| `muted` on white / on `surface` | 4.9:1 / 4.6:1 | Secondary text | Passes |
+| `time` on `time-tint` | 4.7:1 | Time pill | Passes |
+| `primary-strong` on white | 4.8:1 | Green text the application adds | Passes |
+| `primary` on white, white on `primary` | 3.2:1 | "Compose", "Send", the Login button's label | Fails; passes for large text and for control outlines |
+| `placeholder` on white | 2.6:1 | Placeholders, the body preview in a row | Fails |
+| `faint` on white | 2.1:1 | "CORE", the login divider text | Fails |
+
+The last three are the Figma's own choices and are followed as drawn, with two limits: nothing a user needs in order to act is shown only in `placeholder` or `faint` (a placeholder never stands in for a label, and the preview repeats what the detail view shows in `ink`), and green text that the application adds itself uses `primary-strong`.
+
+## 4. Type
+
+Inter, self-hosted through `@fontsource-variable/inter`, so no request leaves for a font service.
+
+| Token | Size / line | Weight in the Figma | Figma element | Measured |
+| --- | --- | --- | --- | --- |
+| `text-display` | 38 / 48 | 700, tracking −0.01em | "Login" | 97 × 37 px; Inter gives 96.7 × 37.4 |
+| `text-title` | 24 / 32 | 400 | "Compose New Email", the subject in the detail view | 480 px; Inter gives 480.1 |
+| `text-base` | 16 / 24 | 400; 600 for the sender's name | From value, To placeholder, "Upload List", "Login with Google" (tracking −0.02em), "Amanda Clark" | 180 px; Inter gives 179.8 |
+| `text-body` | 15 / 24 | 400 | Body of an email, editor placeholder | 125 px; Inter gives 126 |
+| `text-sm` | 14 / 20 | 400; 500 for subjects; 600 for the active sidebar item | Nearly all interface text: rows, labels, buttons, popover, search | 97 px; Inter gives 96.9 |
+| `text-xs` | 12 / 16 | 500 in pills; 400 for counts | Time pill, "Sent" pill, sidebar counts | 87 px; Inter gives 86.3 at 600, 85.0 at 500 |
+| `text-label` | 11 / 16 | 500, uppercase, tracking 0.02em | "CORE" | 29 px; Inter gives 29.0 |
+| `text-2xs` | 10 / 14 | 400 | Email address under the user's name | 112 px; Inter gives 112.5 |
+
+Uncertain: on a short word, one weight step changes the width by about half a pixel, which is the limit of the measurement. Pill text measures nearer 600 and looks nearer 500 beside the Figma; 500 is used. Outlined buttons ("Compose", "Send") measure 400.
+
+## 5. Shape
+
+| Token | Value | Figma element |
+| --- | --- | --- |
+| `rounded-sm` | 6 px | "From" select |
+| `rounded-md` | 8 px | Number boxes ("Delay between 2 emails", "Hourly Limit") |
+| `rounded-lg` | 10 px | Buttons and inputs on the login card, editor area |
+| `rounded-xl` | 12 px | Sidebar items, login card, popover |
+| `rounded-2xl` | 16 px | User card |
+| `rounded-full` | pill | Time and Sent pills, chips, search field, Compose, Send, Done |
+| `shadow-popover` | `0 0 0 1px rgb(0 0 0 / 6%), 0 4px 16px rgb(0 0 0 / 10%)` | "Send Later" popover: a hairline, and a shadow that reaches about 8 px below it and 4 px to the sides |
+
+Borders are 1 px throughout. Nothing else in the Figma has a shadow.
+
+## 6. Measurements for the screens to come
+
+Frames are 1440 × 900. All values in design pixels, ±1.
+
+**Shell (Scheduled and Sent).** Sidebar content from x = 8 to 244 (236 wide); main content starts at x = 276. Wordmark "ONB" 73 × 30 at (20, 20). User card 236 × 56 at y = 59, radius 16, avatar 36. Compose button 236 × 36, 11 px below the card, 1 px `primary` border. "CORE" label 28 px below that. Sidebar items 236 × 36, radius 12, icon 16, count right-aligned. Search field height 38, full radius, starting 21 px from the top. Filter and refresh icons to its right.
+
+**Email row.** Height 56, divided by 1 px `line-soft`. "To: …" at x = 24 from the row's left. Pill 231 px from the row's left, height 24, 1 px border, clock icon 12. Subject 6 px after the pill, then the preview in `placeholder`. Star icon at the far right.
+
+**Login.** Card 496 wide, about 493 high, 1 px `line` border, radius 12, centered. Inner width 380. From the card's top: title's cap top at 61; "Login with Google" (48 high, radius 10) 30 below the title; divider text 23 below; Email input (56 high, radius 10) 33 below; Password 12 below; Login button (48 high) 29 below; 52 to the card's bottom.
+
+**Compose.** Full page, no sidebar. Back arrow at x = 17, title at x = 51 with its cap top at y = 27. Label column at x = 200; fields at x = 255. "From" select 221 × 38, radius 6. To and Subject are underlined fields, 56 px apart. Number boxes 71 × 40, radius 8. Editor area from x = 200, radius 10, `surface-sunken`; toolbar a white pill 42 high inside it. Top right: paperclip, clock, then Send (101 × 36, outlined, full radius). Chips 28 high, `primary` border, `primary-tint` fill, 14 px black text, 4 px apart.
+
+**Send Later popover.** 320 wide, radius 12, `shadow-popover`. Title 16 px. "Pick date & time" underlined. Four presets 35 px apart. Cancel (text) and Done (86 × 34, outlined) at the bottom right.
+
+**Detail.** Full page, no sidebar. Title 24 px with a back arrow. Initial avatar 40, `avatar` fill. Sender name 16 px semibold, address and date in `muted`. Body 15 px. Star, archive, delete icons and the user's avatar at the top right.
+
+## 7. Rules
+
+- A color, a font size, a radius, or a shadow is written in `tokens.css` and nowhere else. The theme switches Tailwind's own palette and scales off, and `tokens.test.ts` fails on a hex value, an `rgb()`, a Tailwind palette class, or an arbitrary color class anywhere else in `frontend/src`.
+- A token is added only with a Figma element to point to, or in the "added" table above with its derivation.
+- `cn()` (`frontend/src/lib/cn.ts`) knows the project's text sizes. A new `--text-*` token must be added to its list, or a size and a color in the same `className` will be taken for a conflict.

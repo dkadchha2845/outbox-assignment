@@ -366,3 +366,28 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Consequences that had to be handled:** a browser sends Basic credentials with every request to the site, including one made by a page on another site, so writes are accepted only from the board's own origin; failed logins are rate limited per address while successful requests are not counted, because the page polls; and the router sits before the API's own origin check, which allows only the React dashboard.
 - **Trade-off:** A fresh checkout shows no dashboard until two lines are added to `.env`. The example file explains how and cannot contain a default password, by the same test that keeps every other secret out of it.
 
+## D-52 Frontend dependencies
+
+The rule is that no dependency arrives without a reason. The frontend's, as of Phase 13:
+
+| Package | Why | Alternative considered |
+| --- | --- | --- |
+| `react`, `react-dom` 19 | Required by the brief. | |
+| `vite`, `@vitejs/plugin-react` | Development server with a proxy, and the production build. | Next.js: a server-rendered framework for an application that is a client of our own API, behind a login, with nothing to render on a server. |
+| `tailwindcss`, `@tailwindcss/vite` 4 | Required by the brief. Version 4 is configured in CSS, which lets the design tokens be the theme. | |
+| `clsx`, `tailwind-merge` | `cn()`: conditional class names, and a caller's `className` reliably overriding a component's own. | String concatenation, which leaves the winner to stylesheet order. |
+| `@fontsource-variable/inter` | The design's typeface (established by measurement, `DESIGN.md`), served from our own origin. | Google Fonts: a third-party request from every page, and an exception in the Content-Security-Policy. |
+| `lucide-react` | The Figma's icons are this family's (clock, send, paperclip, star, chevron). Imported one by one, so only the icons used are bundled. | Hand-drawn SVGs: twenty of them to maintain. |
+| `vitest`, `jsdom`, `@testing-library/*` | The same test runner as the backend, with a DOM, and tests written against what a user sees. | Jest: a second runner and a second configuration. |
+| `eslint-plugin-react-hooks` | The two rules that catch real bugs: hooks called conditionally, and effects with missing dependencies. | |
+
+Added later, each in the task that needs it: React Router, TanStack Query, React Hook Form with Zod, Tiptap, Radix primitives.
+
+## D-53 Design tokens are measured from the rendered Figma, and Tailwind's palette is switched off
+
+- **Options:** (a) Eyeball the Figma and use the nearest Tailwind classes. (b) Ask for a duplicate of the file to read exact values (the file says not to request edit access). (c) Measure the rendered design, pixel by pixel, and encode the results as the only values the stylesheet offers.
+- **Chosen:** (c). The method and every measurement are in `DESIGN.md`. `tokens.css` sets `--color-*: initial` (and the same for text sizes, radii, and shadows), so Tailwind's defaults do not exist in this project, and a test fails on any color written elsewhere.
+- **Reason:** "Figma-faithful" is a claim, and with (a) it cannot be checked. With (c) it can: the token sheet is rebuilt from tokens alone, captured at the Figma's scale, and compared, and the comparison is in the repository. Switching the defaults off is what keeps it true later: a color that is not in the Figma cannot be used by accident, because there is no class for it.
+- **A trap worth recording:** screenshots are color-managed, so a color read from a capture is not the color the page set (`#30993C` is captured as `#3A8C3A`). The first set of tokens was wrong for that reason and was caught only because the application's own green did not look like the Figma's. Colors were then found by rendering candidates and comparing captures.
+- **Trade-off:** Values carry a measurement error (stated per token), and two of them, the greens, are poorly determined in one channel. The Figma's contrast choices are kept even where they fail WCAG AA for small text, with the limits listed in `DESIGN.md`.
+

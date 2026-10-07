@@ -1,6 +1,8 @@
 /*
  * The one stylesheet. Tailwind 4 is configured here, in CSS: there is no
- * JavaScript configuration file. The design tokens (colors, type, radii,
- * shadows) are added in tokens.css by Task 13.3.
+ * JavaScript configuration file. The design tokens are in tokens.css.
  */
 @import 'tailwindcss';
+/* Inter, the design's typeface, served from this origin: no request leaves for a font host. */
+@import '@fontsource-variable/inter';
+@import './tokens.css';

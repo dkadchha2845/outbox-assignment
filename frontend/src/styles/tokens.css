@@ -1,0 +1,152 @@
+/*
+ * Design tokens: the Figma's colors, type, radii and shadows, and nothing else.
+ *
+ * Every value here was measured from the Figma file ("Outbox Labs
+ * Assignment", read on 2026-10-07). The file is view-only, so there was no
+ * inspect panel. Sizes are pixel counts at 1:1. Type sizes and weights are the
+ * ones at which Inter renders each sample text to the measured width. Colors
+ * were found by rendering: a candidate was drawn in this application, captured
+ * the same way the Figma was, and corrected until its captured value equalled
+ * the Figma's, because a capture does not hold the values a page asked for.
+ * docs/DESIGN.md has the element behind every token, the measurements, and
+ * what is uncertain.
+ *
+ * `--color-*: initial` (and the same for text, radius and shadow) removes
+ * Tailwind's own palette and scales. A class such as `bg-gray-100` or
+ * `rounded-3xl` then produces nothing, and a test (tokens.test.ts) fails if
+ * one is written. The UI can only be built from what is in this file.
+ */
+@theme {
+  /* ── Colors ─────────────────────────────────────────────────────────────── */
+  --color-*: initial;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Surfaces */
+  --color-canvas: #ffffff; /* page background, every frame */
+  --color-surface: #f5f7f6; /* user card, search field, login inputs */
+  --color-surface-neutral: #f5f5f5; /* "From" select in Compose */
+  --color-surface-sunken: #fafafa; /* editor area in Compose */
+
+  /* Lines */
+  --color-line: #e8e8e8; /* field underlines, login card border, number boxes */
+  --color-line-soft: #f5f5f5; /* dividers between email rows */
+
+  /* Text, darkest to lightest */
+  --color-ink: #121726; /* subjects, names, titles, labels */
+  --color-ink-soft: #4b5563; /* "Sent" pill text, popover items */
+  --color-muted: #6c717a; /* email under the user's name, "to me", sender address and date */
+  --color-placeholder: #a1a1a1; /* placeholders, body preview in a row */
+  --color-faint: #b5b5b5; /* "CORE" section label, "or sign up through email" */
+  --color-icon: #9ba0a8; /* chevrons, filter, refresh, star */
+
+  /* Green: the one brand color */
+  --color-primary: #0aa63d; /* Login button fill; Compose, Send, Done, chip borders; Upload List */
+  --color-primary-tint: #e5f7eb; /* active sidebar item, "Login with Google", recipient chips */
+  --color-avatar: #13c94e; /* initial avatar in the detail view */
+
+  /* The time pill on a scheduled row */
+  --color-time: #c3370f; /* its text and clock icon */
+  --color-time-tint: #ffedd5; /* its fill */
+  --color-time-line: #fed7aa; /* its border */
+
+  /* The "Sent" pill */
+  --color-sent-tint: #f3f4f6; /* its fill */
+  --color-sent-line: #e5e7eb; /* its border */
+
+  /*
+   * Not in the Figma, which shows no hover, focus, or error state. Derived
+   * from the tokens above and listed as additions in docs/DESIGN.md.
+   */
+  --color-primary-strong: #088531; /* primary, darkened: hover and pressed */
+  --color-danger: #c3370f; /* failures: the time pill's red, the only red in the design */
+  --color-danger-tint: #fdece7;
+
+  /* ── Type ───────────────────────────────────────────────────────────────── */
+  --font-*: initial;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --text-*: initial;
+  --text-2xs: 0.625rem; /* 10px: email under the user's name */
+  --text-2xs--line-height: 0.875rem;
+  --text-label: 0.6875rem; /* 11px: section labels such as "CORE" */
+  --text-label--line-height: 1rem;
+  --text-xs: 0.75rem; /* 12px: pills, counts */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem; /* 14px: nearly all interface text */
+  --text-sm--line-height: 1.25rem;
+  --text-body: 0.9375rem; /* 15px: the body of an email, the editor */
+  --text-body--line-height: 1.5rem;
+  --text-base: 1rem; /* 16px: form values, sender name in the detail view */
+  --text-base--line-height: 1.5rem;
+  --text-title: 1.5rem; /* 24px: page titles */
+  --text-title--line-height: 2rem;
+  --text-display: 2.375rem; /* 38px: "Login" */
+  --text-display--line-height: 3rem;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --tracking-*: initial;
+  --tracking-snug: -0.01em; /* "Login" */
+  --tracking-tight: -0.02em; /* "Login with Google" */
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em; /* "or sign up through email", section labels */
+
+  /* ── Shape ──────────────────────────────────────────────────────────────── */
+  --radius-*: initial;
+  --radius-sm: 0.375rem; /* 6px: "From" select */
+  --radius-md: 0.5rem; /* 8px: number boxes */
+  --radius-lg: 0.625rem; /* 10px: buttons and inputs on the login card, editor */
+  --radius-xl: 0.75rem; /* 12px: sidebar items, login card, popover */
+  --radius-2xl: 1rem; /* 16px: user card */
+  --radius-full: 9999px; /* pills, chips, search field, outlined buttons */
+
+  --shadow-*: initial;
+  /* The "Send Later" popover: a hairline, and a soft shadow that falls downward. */
+  --shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.1);
+}
+
+/*
+ * Sizes of the layout itself, measured at 1:1 on the 1440 x 900 frames. They
+ * are not part of Tailwind's theme because nothing but the shell uses them.
+ */
+:root {
+  --size-sidebar: 15.75rem; /* 252px: 8 + 236 + 8 */
+  --size-row: 3.5rem; /* 56px: one email row */
+  --size-control: 2.25rem; /* 36px: sidebar items, outlined buttons */
+  --size-search: 2.375rem; /* 38px: search field */
+  --size-pill: 1.5rem; /* 24px: time and "Sent" pills */
+  --size-input: 3.5rem; /* 56px: inputs on the login card */
+  --size-button: 3rem; /* 48px: buttons on the login card */
+  --size-login-card: 31rem; /* 496px */
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
+    /*
+     * No font-smoothing override. With the platform's default rendering, text
+     * at a given weight is as heavy as the Figma shows it; with `antialiased`
+     * it is visibly thinner (compared side by side, docs/DESIGN.md).
+     */
+  }
+
+  /* Visible on keyboard focus only, everywhere, in the brand color. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--color-placeholder);
+  }
+}
