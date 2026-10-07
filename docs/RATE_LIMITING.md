@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Status: draft for review · Part of Task 0.5 · 2026-10-06
+Status: sections 5 and 6 describe what is built (window counting, Task 9.2); the minimum gap follows in Task 9.3 · 2026-10-07
 
 ## 1. Requirements
 
@@ -44,60 +44,60 @@ Window length is `RATE_LIMIT_WINDOW_MS`, default 3,600,000. It is configurable s
 
 ## 5. Redis keys
 
-All keys for a sender share a hash tag so they live in one cluster slot.
+All keys for a sender share a hash tag (`{senderId}`) so they live in one Redis Cluster slot.
 
-| Key | Value | Expiry |
-| --- | --- | --- |
-| `rl:{senderId}:next` | Earliest time the next new reservation may take | a few windows |
-| `rl:{senderId}:win:{windowStart}` | Reservations made in that window | two windows after it ends |
-| `rl:{senderId}:sent:{windowStart}` | Sends actually released in that window | two windows after it ends |
-| `rl:{senderId}:last` | Start time of the last released send | a few windows |
-| `rl:{senderId}:res:{emailId}:{attempt}` | The slot reserved for this attempt of this email | until shortly after the slot |
-| `rl:{senderId}:alert:{windowStart}` | Marker that the alert for this window was raised | two windows after it ends |
+| Key | Type | Holds | Expiry |
+| --- | --- | --- | --- |
+| `rl:{senderId}:win:{windowStart}` | hash | `reserved`: places handed out in that window, used or not. `sent`: sends released in it. `alerted`: set by the send that reached the limit. | two windows after the window ends |
+| `rl:{senderId}:res:{emailId}` | string | The place kept for an email that was told to wait: its time, and whether it was moved past a full window. | three windows after its time; deleted when used |
+
+The minimum gap adds two more pieces of state (Task 9.3).
+
+One hash per window keeps everything about a window together and expires together. A reservation is keyed by the email alone: it is idempotent while pending, so a job that asks twice (woken early, run twice, handed to another worker) gets the same place. Once a place has been used it is gone, and a later SMTP retry of the same email takes a new one, because the attempt that failed used the first (section 8).
 
 ## 6. Algorithm
 
-One Lua script, `acquire`, executed atomically by Redis. Time comes from Redis (`TIME`), so every worker uses the same clock regardless of host clock differences.
+One Lua script, `acquire` (`backend/src/modules/rate-limit/acquire.lua`), executed atomically by Redis. Time comes from Redis (`TIME`), so every worker uses the same clock regardless of host clock differences.
+
+The window half, as built in Task 9.2:
 
 ```
-acquire(sender, email, attempt, limit, gap, windowMs):
+acquire(sender, email, limit, windowMs):
   now  ← Redis time in ms
-  slot ← GET res
+  slot ← the place kept for this email, if any
 
-  -- A reservation is void if the job arrives more than one gap late, or in a later window.
-  if slot and (now − slot > gap + GRACE  or  window(slot) ≠ window(max(now, slot))):
-      if window(slot) = window(now): DECR win[window(slot)]     -- give the unused slot back
-      slot ← nil
+  repeat at most twice:
+      if no slot:                                            -- find a place
+          w ← window(now)
+          while max(reserved[w], sent[w]) ≥ limit:           -- full for this email: look at the next window
+              w ← w + windowMs
+          slot ← max(now, w);  reserved[w] += 1;  keep the place
 
-  if not slot:                                                   -- make a reservation
-      slot ← max(now, GET next)
-      while GET win[window(slot)] ≥ limit:                       -- window full: roll to the next one
-          slot ← window(slot) + windowMs
-      INCR win[window(slot)]
-      SET  next ← slot + gap
-      SET  res  ← slot
+      if slot > now:
+          return WAIT(for = slot − now, deferredByLimit = a full window was passed over)
 
-  if slot > now:
-      return WAIT(until = slot, deferredByLimit = rolled past a full window)
+      w ← window(now)                                        -- the place is due
+      if sent[w] < limit:                                    -- THE check the limit rests on
+          sent[w] += 1;  forget the place
+          limitReached ← (sent[w] ≥ limit) and nobody has said so for this window yet
+          return GO(limitReached)
 
-  -- The slot is due. Enforce the gap against the last real send, then release.
-  start ← max(now, GET last + gap)
-  if window(start) ≠ window(slot): void the reservation and run the reservation step again
-  if start − now > INLINE_WAIT_MAX: SET res ← start; return WAIT(until = start)
-  SET last ← start
-  DEL res
-  count ← INCR sent[window(start)]
-  limitReached ← (count = limit) and SET alert[window(start)] NX succeeded
-  return GO(startInMs = start − now, limitReached)
+      give the place back (reserved −= 1);  slot ← none      -- the window filled up meanwhile
 ```
 
-What the worker does with the result:
+Three points about it:
 
-- `WAIT(until)`: `job.moveToDelayed(until)`. The job leaves the worker and sits in Redis until its slot. If the wait was caused by a full window, the worker also writes `deferredUntil` on the row and logs `EMAIL_RESCHEDULED`.
-- `GO(startInMs)`: pause for `startInMs` (bounded by `INLINE_WAIT_MAX`, under one second; usually zero), claim the row, send.
+- **The guarantee is one line.** A send is released only if, at that instant, its window has released fewer than the limit. Everything else, the `reserved` count and the kept places, exists to give each waiting email its own time to come back, so that a thousand emails due together do not all retry together. If that bookkeeping were ever wrong, emails would wait longer than needed; the limit would still hold.
+- **Each window has its own count of places**, not one pointer for the sender. With a single "next free time", a campaign limited to 50 an hour that had used its 50 would push the pointer into the next hour, and a second campaign on the same sender, allowed 200, would be sent there too although the hour still had room for it. Per-window counts let each email take the earliest window that has room for its own limit.
+- **A wait is a duration.** The script returns "wait this long", not "wait until this clock time", and the worker adds it to its own clock when it delays the job. A worker whose clock is ahead of Redis's would otherwise wake jobs early, be told to wait, and wake them early again.
+
+The search for a window looks at most 500 windows ahead. An email beyond that is told to come back at that edge without a place being kept. With the default settings this cannot happen (10,000 recipients at 200 an hour is 50 windows); it bounds the script's running time for extreme settings such as one email an hour.
+
+What the worker does with the result (wired in Task 9.4):
+
+- `WAIT`: `job.moveToDelayed(now + waitMs)`. The job leaves the worker and sits in Redis until its time. If the wait was caused by a full window, the worker also writes `deferredUntil` on the row and logs `EMAIL_RESCHEDULED`.
+- `GO`: claim the row, send.
 - `limitReached`: enqueue the Slack alert job for that sender and window.
-
-The short pause on `GO` is the one in-process wait in the system. It exists so that the gap is exact instead of approximate: a job's slot may be due a few milliseconds before the previous send's gap has fully elapsed. It is bounded, it happens after the durable reservation, and losing it in a crash loses nothing. The schedule itself never depends on it.
 
 ## 7. Worked examples
 

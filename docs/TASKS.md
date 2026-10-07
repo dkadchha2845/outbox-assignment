@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Task 9.1 complete, Task 9.2 next.
+Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 and 9.2 complete, Task 9.3 next.
 
 ## Rules
 
@@ -602,13 +602,13 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** slow transport; assert peak active count for two values of N.
 - **Done when:** test passes.
 
-### TASK 9.2 — Atomic hourly counter · NOT STARTED
+### TASK 9.2 — Atomic hourly counter · COMPLETED
 - **Purpose:** The window-count half of the script.
 - **Depends on:** 6.1.
-- **Files:** `backend/src/modules/rate-limit/acquire.lua`, `limiter.ts`, script loader.
-- **Notes:** Keys with hash tags; Redis `TIME`; configurable window.
+- **Files:** `backend/src/modules/rate-limit/{acquire.lua,limiter.ts}`, `backend/package.json` (the build copies the script into `dist`), `backend/test/integration/rate-limit/limiter.test.ts`, `backend/test/helpers/limiter.ts`, `docs/RATE_LIMITING.md` sections 5 and 6.
+- **Notes:** Keys with hash tags; Redis `TIME`; configurable window. The script answers GO or WAIT and never refuses. The guarantee is a single check at release: a send goes only if its window has, at that instant, released fewer than the email's limit. Waiting emails are kept a place in the earliest window with room and told how long to wait, so many emails due together are each delayed once instead of retrying together. Built differently from the draft in four ways, recorded in D-41: one hash per window; per-window counts of places instead of one pointer per sender (so a low-limit campaign cannot push another campaign on the same sender into the next hour); waits as durations, not clock times; reservations keyed by email only. `limitReached` is true for exactly one send per sender per window, the trigger for the Slack alert in Phase 10. There is no separate script loader: ioredis loads the script on first use and reloads it if Redis forgets it, which a test checks. The script is a real `.lua` file read at startup; the build copies it, verified by building and loading the compiled module. Not wired into the worker yet (Task 9.4).
 - **Acceptance:** Concurrent callers never exceed the limit in a window.
-- **Tests:** many concurrent calls from several connections; per-window counts.
+- **Tests:** many concurrent calls from several connections; per-window counts. 27 tests with one-second windows against real Redis: 30 emails over five racing connections release 7, 7, 7, 7, 2; one of 200 simultaneous callers gets the last place; five emails at a limit of 2 release 2, 2, 1. Six deliberate breaks of the script each failed tests.
 - **Done when:** tests pass.
 
 ### TASK 9.3 — Minimum send delay · NOT STARTED
