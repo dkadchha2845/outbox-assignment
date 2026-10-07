@@ -57,6 +57,12 @@ export function createSlackController(deps: {
       res.status(204).end();
     }),
 
+    /** POST /api/slack/test */
+    test: validated({}, async (_input, req, res) => {
+      await slack.sendTest(currentUser(req).id);
+      sendSuccess(res, { sent: true });
+    }),
+
     /** GET /api/slack/connect */
     connect: async (req: Request, res: Response): Promise<void> => {
       try {

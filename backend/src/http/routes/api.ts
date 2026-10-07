@@ -70,6 +70,7 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   router.get('/slack/connect', deps.slackController.connect);
   router.get('/slack/status', deps.slackController.status);
   router.post('/slack/disconnect', deps.slackController.disconnect);
+  router.post('/slack/test', deps.slackController.test);
 
   return router;
 }

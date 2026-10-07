@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import { AppError } from '../../lib/errors.js';
 import type { AppLogger } from '../../lib/logger.js';
 import type { RedisClient } from '../../redis/client.js';
+import { testMessage } from './alert.js';
 import { SlackExchangeError, type SlackClient } from './client.js';
 import type { SlackRepository } from './slack.repository.js';
 
@@ -86,6 +88,12 @@ export interface SlackService {
    * deleted here. Safe to call when there is none.
    */
   disconnect(userId: string, context: { ip: string | null }): Promise<{ wasConnected: boolean }>;
+  /**
+   * Posts a test message to the user's channel, now, and waits for Slack's
+   * answer. Throws an AppError if there is no usable connection or Slack does
+   * not take the message.
+   */
+  sendTest(userId: string): Promise<void>;
 }
 
 /** How long a started connection may take to come back. */
@@ -146,6 +154,55 @@ export function createSlackService(deps: {
       const wasConnected = await connections.remove(userId, context);
       if (wasConnected) deps.logger.info({ event: 'SLACK_DISCONNECTED', userId });
       return { wasConnected };
+    },
+
+    async sendTest(userId) {
+      const notConnected = (): AppError =>
+        new AppError(409, 'SLACK_NOT_CONNECTED', 'Connect Slack before sending a test message.');
+      if (!client) throw notConnected();
+
+      let stored;
+      try {
+        stored = await connections.readSecrets(userId);
+      } catch {
+        await connections.noteError(userId, 'stored_webhook_unreadable');
+        throw new AppError(
+          409,
+          'SLACK_NOT_CONNECTED',
+          'Reconnect Slack: the saved connection is no longer usable.',
+        );
+      }
+      if (!stored) throw notConnected();
+      if (stored.status !== 'ACTIVE') {
+        throw new AppError(
+          409,
+          'SLACK_NOT_CONNECTED',
+          'Reconnect Slack: the connection is no longer active.',
+        );
+      }
+
+      const outcome = await client.postWebhook(stored.webhookUrl, testMessage());
+      switch (outcome.kind) {
+        case 'sent':
+          await connections.markNotified(userId, new Date());
+          return;
+        case 'revoked':
+          await connections.markRevoked(userId, outcome.detail);
+          throw new AppError(
+            502,
+            'SLACK_ERROR',
+            'Slack no longer accepts messages for this connection. Please reconnect Slack.',
+          );
+        case 'rejected':
+        case 'retry':
+          // A person is waiting for the answer, so there is no retrying here.
+          await connections.noteError(userId, outcome.detail);
+          throw new AppError(
+            502,
+            'SLACK_ERROR',
+            'Slack did not accept the test message. Please try again in a moment.',
+          );
+      }
     },
 
     async beginConnect(userId) {
