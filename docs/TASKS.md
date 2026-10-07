@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Task 10.2 complete; Task 10.3 in progress.
+Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Tasks 10.2 and 10.3 complete; Task 10.4 in progress.
 
 ## Rules
 
@@ -673,16 +673,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** read the raw row and assert it is not the plaintext; non-Slack webhook host rejected; log capture contains no secret.
 - **Done when:** tests pass.
 
-### TASK 10.3 — Connection state · IN PROGRESS
+### TASK 10.3 — Connection state · COMPLETED
 - **Purpose:** Let the UI show status.
 - **Depends on:** 10.2.
-- **Files:** controller, routes.
-- **Notes:** Derived from the row only; no call to Slack on a status read.
+- **Files:** `backend/src/modules/slack/slack.service.ts`, `backend/src/http/controllers/slack.controller.ts`, `backend/src/http/routes/api.ts`, `backend/test/integration/slack/status.test.ts`, `docs/API_SPEC.md`.
+- **Notes:** Derived from the row only; no call to Slack on a status read (a test counts the stand-in's requests). One field was added to the documented shape: `configured`, false when the server has no Slack credentials, so the dashboard can explain instead of offering a button that cannot work. The response is built field by field from a connection type that has no secret in it, and a test checks the exact set of keys.
 - **Acceptance:** `GET /api/slack/status` returns the documented shape for connected, not connected, and revoked.
 - **Tests:** each state; another user's connection is invisible.
 - **Done when:** tests pass.
 
-### TASK 10.4 — Disconnect · NOT STARTED
+### TASK 10.4 — Disconnect · IN PROGRESS
 - **Purpose:** Remove access.
 - **Depends on:** 10.3.
 - **Files:** service, controller.

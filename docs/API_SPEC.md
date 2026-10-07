@@ -310,6 +310,7 @@ Query: `code`, `state`, or `error`. Looks up the state to find the user, exchang
 {
   "success": true,
   "data": {
+    "configured": true,
     "connected": true,
     "status": "active",
     "teamName": "Outbox Labs",
@@ -321,7 +322,7 @@ Query: `code`, `state`, or `error`. Looks up the state to find the user, exchang
 }
 ```
 
-`{ "connected": false }` when there is no connection. `status` is `active`, `revoked`, or `error`.
+`{ "configured": true, "connected": false }` when there is no connection. `configured` is false when the server has no Slack credentials, in which case connecting is not possible and the dashboard should say so. `status` is `active`, `revoked` (Slack stopped accepting the webhook; reconnect), or `error`; `lastError` holds Slack's short error code. The answer comes from the stored connection only: Slack is not called, and no secret is ever included.
 
 ### `POST /api/slack/disconnect`
 

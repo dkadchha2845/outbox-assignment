@@ -49,9 +49,33 @@ export interface SlackCallbackInput {
   ip: string | null;
 }
 
+/** A user's Slack connection as the API reports it. Never a secret. */
+export type SlackStatus =
+  | {
+      /** Whether this server has Slack credentials at all. */
+      configured: boolean;
+      connected: false;
+    }
+  | {
+      configured: boolean;
+      connected: true;
+      /** `revoked`: Slack stopped accepting the webhook; the user must reconnect. */
+      status: 'active' | 'revoked' | 'error';
+      teamName: string;
+      channelName: string;
+      connectedAt: string;
+      lastNotifiedAt: string | null;
+      lastError: string | null;
+    };
+
 export interface SlackService {
   /** Whether Slack credentials are configured on this server. */
   readonly configured: boolean;
+  /**
+   * What the user's connection looks like, from our own record of it. Slack
+   * is not asked: reading status must be fast, and must work when Slack is not.
+   */
+  status(userId: string): Promise<SlackStatus>;
   /** Starts a connection for a user. Returns where to send their browser. */
   beginConnect(userId: string): Promise<string>;
   /** Finishes a connection. Throws SlackConnectError if anything does not check out. */
@@ -74,6 +98,22 @@ export function createSlackService(deps: {
 
   return {
     configured: client !== null,
+
+    async status(userId) {
+      const configured = client !== null;
+      const connection = await connections.find(userId);
+      if (!connection) return { configured, connected: false };
+      return {
+        configured,
+        connected: true,
+        status: connection.status.toLowerCase() as 'active' | 'revoked' | 'error',
+        teamName: connection.teamName,
+        channelName: connection.channelName,
+        connectedAt: connection.createdAt.toISOString(),
+        lastNotifiedAt: connection.lastNotifiedAt?.toISOString() ?? null,
+        lastError: connection.lastError,
+      };
+    },
 
     async beginConnect(userId) {
       if (!client) throw new SlackConnectError('not_configured');

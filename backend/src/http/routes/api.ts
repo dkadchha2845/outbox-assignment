@@ -68,6 +68,7 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   // GET, because the browser reaches it by navigating. Like the Google login,
   // it starts an OAuth flow and is protected by that flow's state.
   router.get('/slack/connect', deps.slackController.connect);
+  router.get('/slack/status', deps.slackController.status);
 
   return router;
 }

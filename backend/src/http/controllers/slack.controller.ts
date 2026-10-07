@@ -2,7 +2,9 @@ import type { Request, Response } from 'express';
 import type { Config } from '../../config/index.js';
 import type { AppLogger } from '../../lib/logger.js';
 import { SlackConnectError, type SlackService } from '../../modules/slack/slack.service.js';
+import { sendSuccess } from '../envelope.js';
 import { currentUser } from '../middleware/require-auth.js';
+import { validated } from '../middleware/validate.js';
 
 /** A query parameter as a single string, or undefined if absent or repeated. */
 function queryString(value: unknown): string | undefined {
@@ -10,9 +12,9 @@ function queryString(value: unknown): string | undefined {
 }
 
 /**
- * Connecting Slack.
+ * Slack: connecting, and the state of the connection.
  *
- * The two endpoints here are reached by the browser navigating, not by the
+ * `connect` and `callback` are reached by the browser navigating, not by the
  * dashboard's JavaScript, so they answer with redirects: to Slack, or back to
  * the dashboard with the outcome in the query string. The targets are fixed;
  * no part of them comes from the request, so these endpoints cannot be used
@@ -39,6 +41,11 @@ export function createSlackController(deps: {
   };
 
   return {
+    /** GET /api/slack/status */
+    status: validated({}, async (_input, req, res) => {
+      sendSuccess(res, await slack.status(currentUser(req).id));
+    }),
+
     /** GET /api/slack/connect */
     connect: async (req: Request, res: Response): Promise<void> => {
       try {
