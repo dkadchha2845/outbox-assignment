@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 18 complete. Phase 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task).
+Last updated: 2026-10-08 · Phases 0 to 18 complete. Phase 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 19.1 done.
 
 ## Rules
 
@@ -1123,14 +1123,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 19 — UX polish
 
-### TASK 19.1 — Figma fidelity pass · NOT STARTED
+### TASK 19.1 — Figma fidelity pass · COMPLETED
 - **Purpose:** Close visual gaps.
 - **Depends on:** Phases 14 to 18.
-- **Files:** components and tokens as needed.
-- **Notes:** Frame-by-frame comparison at 1440 px: spacing, type, pills, borders, radii, hover states. No redesign.
-- **Acceptance:** A written list of differences per frame, each fixed or justified.
-- **Tests:** side-by-side screenshots for all frames.
-- **Done when:** the list is closed.
+- **Files:** `components/layout/Logo.tsx` (new; `Wordmark.tsx` removed), `Sidebar.tsx`, `FilterPopover.tsx`, `pages/LoginPage.tsx`, `components/emails/EmailRow.tsx`, `EmailListPanel.tsx`, `components/ui/ErrorState.tsx`, `styles/tokens.test.ts`, `assets/reachinbox-logo.png` (moved from `public/` and `src/logo/`), `docs/DESIGN.md`, `docs/design/frames-comparison.png`.
+- **Notes:** Frame-by-frame comparison at 1440 px: spacing, type, pills, borders, radii, hover states. No redesign. The seven frames were captured from the Figma again (2026-10-08) and each screen was measured in the browser at 1440 × 900 against the Figma numbers in DESIGN.md, section 6. Detail and Compose had not changed since they were measured and still match. What had moved came from the Phase 17 commit: the logo that replaced the "ONB" wordmark carried a margin that pushed the whole sidebar down 9 px; the filter icon was not the Figma's funnel; the filter popover was not built like the Figma's popover and had no shadow; and five class names named no token and so drew nothing. The logo and the login header are the owner's changes and are kept; the positions around them are the Figma's again. A token test now rejects a class that names no token, which is how those five were found.
+- **Acceptance:** A written list of differences per frame, each fixed or justified. It is DESIGN.md, section 2a: one table for each frame, each row marked fixed or kept, with where the reason is.
+- **Tests:** side-by-side screenshots for all frames (`docs/design/frames-comparison.png`, the Figma's seven beside the application's). Automated: the new token test, which failed on exactly the five classes before they were fixed; 8 tests for the rebuilt filter popover (what it offers; Done writes sender and days to the address and the list becomes a search for them, with whole days in the reader's zone and the page reset; the funnel says how many are set and the form starts from the address; Cancel and Escape discard and return the focus; Clear filters keeps the search; a range that ends before it starts is refused in the popover's words; no filter means the search endpoint is not asked). Twelve deliberate breaks; two showed the browser's own date validation doing the work, so the form now validates itself.
+- **Done when:** the list is closed. Closed 2026-10-08: seven fixed, the rest kept with reasons. After the fixes, measured at 1440 × 900: logo box at (20, 20), 30 high; user card y = 59; Compose 125; entries 204 and 241; search 672 × 38 at (276, 21); funnel centered at x = 974; login card 496 wide with the button 127 below its top. 673 frontend tests; typecheck and lint clean. Not done: the Figma's colors were not sampled again (section 1's method); no color token changed.
 
 ### TASK 19.2 — Accessibility pass · NOT STARTED
 - **Purpose:** Usable by keyboard and screen reader.

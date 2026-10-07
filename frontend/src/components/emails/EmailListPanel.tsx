@@ -93,7 +93,7 @@ export function EmailListPanel({
           <button
             type="button"
             onClick={onClearSearch}
-            className="mt-5 h-(--size-control) rounded-full border border-divider px-6 text-sm text-ink transition-colors hover:bg-surface"
+            className="mt-5 h-(--size-control) rounded-full border border-line px-6 text-sm text-ink transition-colors hover:bg-surface"
           >
             Clear Search
           </button>

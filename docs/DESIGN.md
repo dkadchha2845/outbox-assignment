@@ -1,6 +1,6 @@
 # Design
 
-Status: tokens implemented (Task 13.3) · 2026-10-07 · source: the Figma file linked in `CLAUDE.md`
+Status: tokens implemented (Task 13.3); every frame compared again in the fidelity pass (Task 19.1, section 2a) · 2026-10-08 · source: the Figma file linked in `CLAUDE.md`
 
 This document is the bridge from the Figma to the code: what each design token is, which Figma element it was measured from, how it was measured, and how sure the measurement is. The tokens themselves are in [`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css). Section 6 holds component measurements that later phases build from.
 
@@ -48,7 +48,7 @@ Each is the running application captured at one screenshot pixel per CSS pixel, 
 
 ![The Figma's shell above the application's](design/shell-comparison.png)
 
-What differs, on purpose: the avatar is whatever Google supplies (initials if there is none); the chevron opens an account menu with "Sign out", which the Figma does not draw; search and filter are drawn disabled until Phase 17 gives them behavior.
+What differs, on purpose: the avatar is whatever Google supplies (initials if there is none); the chevron opens an account menu with "Sign out", which the Figma does not draw. The capture above is from Phase 14: since then the "ONB" wordmark has been replaced by the ReachInbox logo, and search and filter work (section 2a).
 
 **Login (Phase 14).** The card, title, and "Login with Google" button are at the Figma's positions (card 496 wide, title's cap top 61 below the card's top, button 380 × 48 starting 127 below it). The Email and Password fields, the divider, and the green Login button are left out (PRD, OQ-1): the brief asks for Google sign-in only, and a form with nothing behind it would be a fake control. A line of text takes their place.
 
@@ -84,6 +84,51 @@ What differs, on purpose:
 **Integrations (Phase 18).** Not in the Figma (PRD, section 8). The section is made of what the Figma's sidebar already has: a label set exactly as "CORE" is (11 px medium, uppercase, `faint`), 24 px under the last entry; a row of the entries' height and inset (36 high, 16 from the left, a 16 px icon, 14 px `ink-soft`); and, where an entry has its count, a 24 px pill. "Connected" is the "Sent" pill. "Connect" and "Reconnect" are the Compose button at pill size: a 1 px `primary` border, with the text in `primary-strong` because it is 12 px and has to pass 4.5:1. Lines under the row start where the row's label starts (44 px) in 12 px `muted`; a failure is in `danger`, and the reason for a failed connection is on `danger-tint` with radius 10. The icon is lucide's `Hash`, in the row's color like the clock and the paper plane: the library has no brand marks, and a colored logo would be the only color in the sidebar besides the active entry.
 
 ![The sidebar with Slack not connected, connected, and revoked](design/integrations.png)
+
+## 2a. Fidelity pass (Task 19.1, 2026-10-08)
+
+All seven frames of the Figma, captured from the file on 2026-10-08 at 40% zoom, beside the application at 1440 × 900 with sample data. Positions were measured in the browser (`getBoundingClientRect` at 1440 × 900, device pixel ratio 1) and compared with the Figma measurements of section 6.
+
+![The Figma's seven frames, each beside the application](design/frames-comparison.png)
+
+Every difference found, by frame. "Fixed" means changed in this task; "kept" means deliberate, with where the reason is recorded.
+
+**All frames**
+
+| Difference | Outcome |
+| --- | --- |
+| Five class names in use named no token and therefore drew nothing: `bg-background`, `hover:bg-hover`, `border-divider`, `shadow-xl` (the filter popover had no shadow at all), and a width written in pixels. | Fixed. `tokens.test.ts` now fails on any `bg-`, `text-`, `border-`, `outline-`, `fill-`, `stroke-`, `decoration-`, `shadow-`, or `rounded-` class whose name is not a token; it found exactly these. |
+
+**Login**
+
+| Difference | Outcome |
+| --- | --- |
+| A 64 px header with the logo above the card. The Figma's frame has none. | Kept: the owner's addition. The card is centered in the space under it, so it sits 32 px lower than the Figma's. Its own measurements are unchanged: 496 wide; the Google button 380 × 48, 127 below the card's top. |
+| No Email and Password fields, divider, or green Login button. | Kept (PRD, OQ-1; D-54). |
+
+**Homepage, Scheduled and Sent**
+
+| Difference | Outcome |
+| --- | --- |
+| The Figma's "ONB" wordmark (73 × 30) is the ReachInbox logo (138 × 24). | Kept: the owner's choice of the product's own mark. It is one component (`Logo`), an asset imported from `src/assets/`, used here and on the login page. |
+| The logo's bottom margin had moved everything under it down by 9 px: user card at y = 68, Compose at 134, the entries at 213 and 250. | Fixed. The logo is centered in the wordmark's 30 px box at (20, 20). Measured again: user card 59, Compose 125, "CORE" 184, entries 204 and 241, as before the change. |
+| The filter icon was three lines (`ListFilter`). The Figma's, read at 200%, is a funnel. | Fixed: lucide's `Funnel`, 18 px, centered at x = 974 as before. Refresh already matched (a clockwise arrow at x = 1016). |
+| The filter popover, which the Figma does not draw, was 340 px wide with a border, no shadow, and a solid green "Apply" with white text (3.2:1). | Fixed: rebuilt as the Figma's one popover is ("Send Later"): 320 wide, radius 12, `shadow-popover`, a 16 px title, underlined fields, "Cancel" as text and "Done" outlined. The funnel is `primary` while a filter is set, as the clock in Compose is once a time is chosen. |
+| Words matching a search were bold `primary` on `primary-tint` (2.9:1). | Fixed: `ink` on `primary-tint` (16:1), regular weight, in a `mark`. The Figma draws no search results. |
+| Rows show an address where the Figma shows a name, and the status or time where it shows a star. Search field 672 × 38 at (276, 21); rows 56 high from y = 75, the pill 231 px from the row's left: all as measured in Phase 15. | Kept (PRD, OQ-3). |
+| The avatar is initials on `avatar` where the Figma has a photograph; "INTEGRATIONS" is under "CORE". | Kept (section 2, Shell and Integrations). |
+
+**Homepage, email detail**
+
+| Difference | Outcome |
+| --- | --- |
+| The line under the name reads "to" and the recipient; the right side carries the status pill with the date; a "Delivery" section follows the body; no star, archive, delete, or attachments. Back arrow, title (x = 50, centre y = 35), avatar, name, and body are at the positions measured in Phase 15. | Kept (section 2, Email detail; PRD, OQ-2 and OQ-3). Nothing in this view had changed since. |
+
+**Compose New Email (1), (2), (3)**
+
+| Difference | Outcome |
+| --- | --- |
+| The toolbar is above the message; "Remove formatting" stands where the Figma has line spacing; no paperclip and no attachment under the editor; a chip has a remove button; the number boxes hold the sender's limits where the Figma shows "00"; the date field is the browser's own; a line names the time zone. | Kept (section 2, Compose; D-58; PRD, OQ-2). Nothing in this view had changed since Phase 16. |
 
 ## 3. Colors
 

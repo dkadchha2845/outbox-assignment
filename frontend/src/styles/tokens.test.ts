@@ -77,6 +77,55 @@ describe('design tokens', () => {
     expect([...RADII].sort()).toEqual(declared('radius').sort());
   });
 
+  it('are the only names a class may use for a color, a text size, a radius, or a shadow', () => {
+    // A class such as `bg-hover` or `shadow-xl` is valid Tailwind and, with
+    // the palette and scales switched off, produces nothing at all: the
+    // element is drawn without it and nothing complains. This does.
+    const colors = [...declared('color'), 'inherit'];
+    const allowed: Record<string, string[]> = {
+      bg: [...colors, 'none'],
+      text: [
+        ...colors,
+        ...declared('text'),
+        ...['left', 'center', 'right', 'justify', 'wrap', 'nowrap'],
+        // Not a class: the CSS property, named in the email body's allowlist.
+        'align',
+      ],
+      border: [...colors, 'b', 't', 'l', 'r', 'x', 'y', 'none', 'collapse', 'separate'],
+      outline: [...colors, 'none', 'offset'],
+      fill: [...colors, 'none'],
+      stroke: [...colors, 'none'],
+      decoration: [...colors],
+      shadow: [...declared('shadow'), 'none'],
+      rounded: [...declared('radius'), 'none', 't', 'b', 'l', 'r', 'tl', 'tr', 'bl', 'br'],
+    };
+    const classNames = new RegExp(
+      `(?<![\\w-])(${Object.keys(allowed).join('|')})-([a-z][a-z0-9-]*)(?![\\w-])`,
+      'g',
+    );
+
+    const unknown = sources
+      .filter(({ file }) => file.endsWith('.tsx') || file.endsWith('.ts'))
+      .flatMap(({ file, text }) =>
+        [...text.matchAll(classNames)]
+          .filter(([, utility = '', name = '']) => {
+            const names = allowed[utility] ?? [];
+            // `rounded-t-xl`, `border-b-2`, `outline-offset-2`: a side or a part, then a value.
+            const [first = '', ...rest] = name.split('-');
+            return !(
+              names.includes(name) ||
+              (names.includes(first) &&
+                (rest.length === 0 ||
+                  /^\d|^\[/.test(rest.join('-')) ||
+                  names.includes(rest.join('-'))))
+            );
+          })
+          .map(([match]) => `${file}: ${match}`),
+      );
+
+    expect(unknown).toEqual([]);
+  });
+
   it('each have one value', () => {
     const names = [...tokens.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((match) => match[1]);
     const repeated = names.filter((name, index) => names.indexOf(name) !== index);

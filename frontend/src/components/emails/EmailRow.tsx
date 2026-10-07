@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router';
 import { formatFullDateTime, formatRowTime } from '../../lib/date';
 import { paths } from '../../lib/paths';
+import type { HighlightSegment, SearchResultItem } from '../../services/search';
 import type { EmailListItem } from '../../types/api';
 import { StatusPill, statusLabel } from './StatusPill';
 import { TimePill } from './TimePill';
@@ -57,18 +58,21 @@ function sentCells(email: EmailListItem) {
   };
 }
 
-import type { HighlightSegment, SearchResultItem } from '../../services/search';
-
+/**
+ * Text with the words that matched a search marked. The server sends the
+ * text in pieces, each marked or not (D-48); each piece is a text node, so
+ * nothing in an email can arrive here as markup.
+ */
 function HighlightedText({ segments }: { segments: HighlightSegment[] }) {
   return (
     <>
-      {segments.map((segment, i) =>
+      {segments.map((segment, index) =>
         segment.match ? (
-          <em key={i} className="not-italic bg-primary-tint text-primary font-bold">
+          <mark key={index} className="rounded-sm bg-primary-tint text-ink">
             {segment.text}
-          </em>
+          </mark>
         ) : (
-          <span key={i}>{segment.text}</span>
+          <span key={index}>{segment.text}</span>
         ),
       )}
     </>

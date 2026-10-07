@@ -4,12 +4,13 @@ import { useEmailCounts } from '../../hooks/useEmailCounts';
 import { readFilters } from '../../hooks/useSearchParamsState';
 import { paths } from '../../lib/paths';
 import type { User } from '../../types/api';
+import { Logo } from './Logo';
 import { NavItem } from './NavItem';
 import { SlackSection } from './SlackSection';
 import { UserCard } from './UserCard';
 
 /**
- * The left column of the mail views, as in the Figma: the wordmark, who is
+ * The left column of the mail views, as in the Figma: the logo, who is
  * signed in, Compose, and the "CORE" section with its two views and their
  * counts. Under it is "INTEGRATIONS", which the Figma does not have.
  */
@@ -23,16 +24,16 @@ export function Sidebar({ user }: { user: User }) {
 
   return (
     <aside className="w-(--size-sidebar) shrink-0 px-2 pt-5 pb-4" aria-label="Sidebar">
+      {/*
+        The Figma's wordmark is 30 high at (20, 20), and everything below is
+        placed from its bottom edge. The logo is 24 high, centered in that box.
+      */}
       <Link
         to={paths.home}
-        className="ml-3 mb-6 block w-fit rounded-sm"
+        className="ml-3 flex h-[1.875rem] w-fit items-center rounded-sm"
         aria-label="ReachInbox home"
       >
-        <img
-          src="/reachinbox-full-logo.png"
-          alt="ReachInbox"
-          className="block h-[1.5rem] w-auto object-contain"
-        />
+        <Logo className="h-6" />
       </Link>
 
       <div className="mt-[0.5625rem]">

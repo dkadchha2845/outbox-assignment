@@ -1,145 +1,148 @@
 import * as Popover from '@radix-ui/react-popover';
-import { ListFilter, X, ChevronDown } from 'lucide-react';
+import { Funnel } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
 import { useListFilters } from '../../hooks/useSearchParamsState';
 import { useSenders } from '../../hooks/useSenders';
 import { cn } from '../../lib/cn';
-import { useState, useEffect } from 'react';
+import { dialogButton } from '../ui/Dialog';
 
+/** An underlined field, as the Figma draws "Pick date & time" in the Send Later popover. */
+const field =
+  'h-9 w-full border-b border-line bg-transparent text-sm text-ink outline-none focus-visible:border-primary';
+
+/**
+ * The filter icon of the Figma's top bar, and what is behind it. The Figma
+ * draws the icon and nothing more; the popover is built as its one popover,
+ * "Send Later", is: the same width, radius, shadow, title, and footer.
+ *
+ * A list can be narrowed by sender and by a range of days. The filters live
+ * in the address, like the search (D-57), and are written there when "Done"
+ * is pressed, not while a date is half typed. While any is set the icon is
+ * green, as the clock in Compose is once a time is chosen.
+ */
 export function FilterPopover() {
   const { filters, set } = useListFilters();
-  const { data: senders = [] } = useSenders();
+  const senders = useSenders().data ?? [];
+  const id = useId();
   const [open, setOpen] = useState(false);
+  // What is in the form. It starts from the address each time the popover opens.
+  const [senderId, setSenderId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
-  // Local state for the form so we don't update the URL on every keystroke
-  const [senderId, setSenderId] = useState(filters.senderId ?? '');
-  const [from, setFrom] = useState(filters.from ?? '');
-  const [to, setTo] = useState(filters.to ?? '');
+  const active = [filters.senderId, filters.from, filters.to].filter(Boolean).length;
+  const backwards = from !== '' && to !== '' && from > to;
 
-  // Reset local state when popover opens or URL changes
-  useEffect(() => {
-    if (open) {
-      setSenderId(filters.senderId ?? '');
-      setFrom(filters.from ?? '');
-      setTo(filters.to ?? '');
-    }
-  }, [open, filters]);
-
-  const hasActiveFilters = Boolean(filters.senderId || filters.from || filters.to);
-
-  const applyFilters = (e: React.FormEvent) => {
-    e.preventDefault();
+  const apply = (event: FormEvent) => {
+    event.preventDefault();
+    if (backwards) return;
     set({ senderId, from, to });
     setOpen(false);
   };
 
-  const clearFilters = () => {
-    set({ senderId: '', from: '', to: '' });
-    setOpen(false);
-  };
-
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          aria-label="Filter"
-          className={cn(
-            'flex size-8 items-center justify-center rounded-full transition-colors',
-            hasActiveFilters
-              ? 'bg-primary-tint text-primary'
-              : 'text-icon hover:bg-surface hover:text-ink-soft',
-          )}
-        >
-          <ListFilter className="size-[1.125rem]" aria-hidden />
-        </button>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setSenderId(filters.senderId ?? '');
+          setFrom(filters.from ?? '');
+          setTo(filters.to ?? '');
+        }
+        setOpen(next);
+      }}
+    >
+      <Popover.Trigger
+        aria-label={active > 0 ? `Filter: ${active} active` : 'Filter'}
+        title="Filter"
+        className={cn(
+          'flex size-8 items-center justify-center rounded-full transition-colors hover:bg-surface',
+          active > 0 ? 'text-primary' : 'text-icon hover:text-ink-soft',
+        )}
+      >
+        <Funnel className="size-[1.125rem]" aria-hidden />
       </Popover.Trigger>
+
       <Popover.Portal>
         <Popover.Content
           align="end"
-          sideOffset={8}
-          className="z-50 w-[340px] rounded-xl border border-line bg-canvas p-5 shadow-xl outline-none"
+          sideOffset={12}
+          aria-label="Filters"
+          className="z-50 w-80 rounded-xl bg-canvas p-4 shadow-popover outline-none"
         >
-          <div className="mb-5 flex items-center justify-between">
-            <h3 className="font-semibold text-ink">Filters</h3>
-            <Popover.Close asChild>
-              <button
-                type="button"
-                className="rounded-full p-1.5 text-icon outline-none transition-colors hover:bg-surface hover:text-ink-soft focus-visible:bg-surface focus-visible:text-ink-soft focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label="Close"
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            </Popover.Close>
-          </div>
+          <h2 className="text-base text-ink">Filters</h2>
 
-          <form onSubmit={applyFilters} className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="filter-sender" className="text-xs font-medium text-ink-soft">
-                Sender
-              </label>
-              <div className="relative">
-                <select
-                  id="filter-sender"
-                  value={senderId}
-                  onChange={(e) => setSenderId(e.target.value)}
-                  className="h-(--size-control) w-full appearance-none rounded-md border border-line bg-transparent pl-3 pr-8 text-sm text-ink outline-none transition-colors focus-visible:border-primary"
-                >
-                  <option value="">Any sender</option>
-                  {senders.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.email}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-icon"
-                  aria-hidden
-                />
-              </div>
-            </div>
+          {/* The browser's own message for a date out of range is replaced by one in the popover's words. */}
+          <form onSubmit={apply} noValidate>
+            <label htmlFor={`${id}-sender`} className="mt-3 block text-xs text-muted">
+              Sender
+            </label>
+            <select
+              id={`${id}-sender`}
+              value={senderId}
+              onChange={(event) => setSenderId(event.target.value)}
+              className={field}
+            >
+              <option value="">Any sender</option>
+              {senders.map((sender) => (
+                <option key={sender.id} value={sender.id}>
+                  {sender.email}
+                </option>
+              ))}
+            </select>
 
-            <div className="flex gap-4">
-              <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-                <label htmlFor="filter-from" className="text-xs font-medium text-ink-soft">
-                  From
+            <div className="mt-4 flex gap-4">
+              <div className="min-w-0 flex-1">
+                <label htmlFor={`${id}-from`} className="block text-xs text-muted">
+                  From day
                 </label>
                 <input
+                  id={`${id}-from`}
                   type="date"
-                  id="filter-from"
                   value={from}
-                  max={to || undefined}
-                  onChange={(e) => setFrom(e.target.value)}
-                  className="h-(--size-control) w-full rounded-md border border-line bg-transparent px-3 text-sm text-ink outline-none transition-colors focus-visible:border-primary"
+                  onChange={(event) => setFrom(event.target.value)}
+                  className={field}
                 />
               </div>
-              <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-                <label htmlFor="filter-to" className="text-xs font-medium text-ink-soft">
-                  To
+              <div className="min-w-0 flex-1">
+                <label htmlFor={`${id}-to`} className="block text-xs text-muted">
+                  To day
                 </label>
                 <input
+                  id={`${id}-to`}
                   type="date"
-                  id="filter-to"
                   value={to}
-                  min={from || undefined}
-                  onChange={(e) => setTo(e.target.value)}
-                  className="h-(--size-control) w-full rounded-md border border-line bg-transparent px-3 text-sm text-ink outline-none transition-colors focus-visible:border-primary"
+                  aria-invalid={backwards}
+                  aria-describedby={backwards ? `${id}-problem` : undefined}
+                  onChange={(event) => setTo(event.target.value)}
+                  className={field}
                 />
               </div>
             </div>
+            {backwards ? (
+              <p id={`${id}-problem`} role="alert" className="mt-1.5 text-xs text-danger">
+                The last day is before the first.
+              </p>
+            ) : null}
 
-            <div className="mt-2 flex gap-3">
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="h-(--size-control) flex-1 rounded-full border border-line text-sm text-ink transition-colors hover:bg-surface"
-              >
-                Clear
-              </button>
-              <button
-                type="submit"
-                className="h-(--size-control) flex-1 rounded-full bg-primary text-sm text-canvas transition-colors hover:bg-primary-strong"
-              >
-                Apply
+            <div className="mt-5 flex items-center justify-end gap-2">
+              {active > 0 ? (
+                <button
+                  type="button"
+                  className={cn(dialogButton.quiet, 'mr-auto -ml-2 text-primary-strong')}
+                  onClick={() => {
+                    set({ senderId: '', from: '', to: '' });
+                    setOpen(false);
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : null}
+              <Popover.Close type="button" className={dialogButton.quiet}>
+                Cancel
+              </Popover.Close>
+              <button type="submit" className={dialogButton.primary}>
+                Done
               </button>
             </div>
           </form>

@@ -44,7 +44,7 @@ export function ErrorState({
           <button
             type="button"
             onClick={onClearSearch}
-            className="inline-flex h-(--size-control) items-center rounded-full bg-surface px-6 text-sm text-ink transition-colors hover:bg-hover"
+            className="inline-flex h-(--size-control) items-center rounded-full bg-surface px-6 text-sm text-ink transition-colors hover:bg-line"
           >
             Clear Search
           </button>
