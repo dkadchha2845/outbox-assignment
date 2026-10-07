@@ -3,6 +3,7 @@ import type { Database } from '../../db/client.js';
 import { AppError } from '../../lib/errors.js';
 import { withTimeout } from '../../lib/timeout.js';
 import type { SearchClient } from '../../modules/search/client.js';
+import { queuesOf, type QueueSet } from '../../queues/queue-set.js';
 import type { RedisClient } from '../../redis/client.js';
 import { sendSuccess } from '../envelope.js';
 
@@ -11,11 +12,42 @@ export interface HealthDependencies {
   redis: RedisClient;
   /** Reported, but never a reason to be not ready: only search depends on it. */
   search: SearchClient;
+  /** Every queue, for the job counts in the readiness report. */
+  queues: QueueSet;
 }
 
 const CHECK_TIMEOUT_MS = 2000;
 
 type CheckResult = 'up' | 'down';
+
+/** The states a job can be in that say something about how the system is doing. */
+const COUNTED = ['waiting', 'delayed', 'active', 'completed', 'failed'] as const;
+export type QueueCounts = Record<(typeof COUNTED)[number], number>;
+
+/**
+ * How many jobs each queue holds in each state, read from Redis at this
+ * moment; nothing is stored for it. Null if Redis did not answer in time.
+ */
+async function countJobs(queues: QueueSet): Promise<Record<string, QueueCounts> | null> {
+  try {
+    const entries = await withTimeout(
+      Promise.all(
+        queuesOf(queues).map(async (queue) => {
+          const counts = await queue.getJobCounts(...COUNTED);
+          return [
+            queue.name,
+            Object.fromEntries(COUNTED.map((state) => [state, counts[state] ?? 0])) as QueueCounts,
+          ] as const;
+        }),
+      ),
+      CHECK_TIMEOUT_MS,
+      'queue counts',
+    );
+    return Object.fromEntries(entries);
+  } catch {
+    return null;
+  }
+}
 
 async function check(label: string, probe: () => Promise<unknown>): Promise<CheckResult> {
   try {
@@ -50,10 +82,11 @@ export function healthRouter(deps: HealthDependencies): Router {
    * that would turn a partial outage into a total one.
    */
   router.get('/ready', async (_req, res) => {
-    const [database, redis, elasticsearch] = await Promise.all([
+    const [database, redis, elasticsearch, queues] = await Promise.all([
       check('database', () => deps.db.$queryRaw`SELECT 1`),
       check('redis', () => deps.redis.ping()),
       check('elasticsearch', () => deps.search.ping({}, { requestTimeout: CHECK_TIMEOUT_MS })),
+      countJobs(deps.queues),
     ]);
     const required = { database, redis };
     const checks = { ...required, elasticsearch };
@@ -66,7 +99,8 @@ export function healthRouter(deps: HealthDependencies): Router {
       });
     }
 
-    sendSuccess(res, { status: 'ready', checks });
+    // Counts only: how much work is waiting, never what the work is.
+    sendSuccess(res, { status: 'ready', checks, queues });
   });
 
   return router;
