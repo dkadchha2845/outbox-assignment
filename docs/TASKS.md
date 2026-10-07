@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 to 9.4 complete, Task 9.5 next.
+Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 to 9.5 complete, Task 9.6 next.
 
 ## Rules
 
@@ -630,13 +630,13 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** AT-6 and AT-7 with child processes and the stream transport; the worker with the real limiter in-process (gap, per-sender pacing, a waiting email holds no worker slot and uses no attempt, limits per window, a retried attempt counts again, nothing is sent without the limiter's answer). Giving each process its own counters makes AT-6 fail.
 - **Done when:** AT-6 and AT-7 pass.
 
-### TASK 9.5 — Rescheduling when the limit is reached · NOT STARTED
+### TASK 9.5 — Rescheduling when the limit is reached · COMPLETED
 - **Purpose:** Defer, never drop.
 - **Depends on:** 9.4.
-- **Files:** worker, email repository (`deferredUntil`).
-- **Notes:** On a wait caused by a full window, write `deferredUntil`, log `EMAIL_RESCHEDULED`, and enqueue an index job. Status stays `SCHEDULED`.
+- **Files:** `backend/src/workers/email-send.processor.ts`, `backend/src/modules/emails/email.repository.ts` (`markDeferred`), `backend/test/acceptance/at-05-hourly-limit-rollover.test.ts`, `backend/test/integration/emails/transitions.test.ts`, `docs/{RATE_LIMITING,DATABASE,API_SPEC}.md`.
+- **Notes:** On a wait caused by a full window, write `deferredUntil` and log `EMAIL_RESCHEDULED`. Status stays `SCHEDULED`. The moving itself was already done by the limiter (Task 9.2); this task records it where the user can see it and proves AT-5. `markDeferred` is one conditional UPDATE that writes only if it changes something, so a job that asks twice does not bump the version twice, and it never touches an email that is being sent or is finished. If that write fails the job is still delayed: the move must not depend on the note. A wait that is only pacing is logged as `EMAIL_RATE_LIMITED` and leaves the row alone. `deferredUntil` is kept after the send as a record. **Not done here:** the note also says to enqueue a search-index job. That queue does not exist until Phase 11; `markDeferred` already bumps `version`, which is what the index will order by, and the enqueue is added in Task 11.4. Two things the tests taught: this machine's clock and Redis's (in the Colima VM) differ by tens of milliseconds, so a moved email's `sentAt` can read earlier than its `deferredUntil` (the test now compares the limiter's times with each other); and with no gap at all, two emails moved to the same instant can go in either order (see Task 9.6).
 - **Acceptance (AT-5):** Limit 2, five emails: 2, 2, 1 across three windows; all five sent.
-- **Tests:** AT-5 with short windows.
+- **Tests:** AT-5 with short windows: in-process through the API with a local mail server; with three workers; and with a real worker process killed while three emails were waiting.
 - **Done when:** AT-5 passes.
 
 ### TASK 9.6 — Order preservation · NOT STARTED
@@ -745,7 +745,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Purpose:** Search reflects sends and failures.
 - **Depends on:** 11.3, 7.4.
 - **Files:** email-send worker.
-- **Notes:** Enqueued after the status update commits, never inside the send path's critical section.
+- **Notes:** Enqueued after the status update commits, never inside the send path's critical section. Also enqueue when the limiter moves an email (`EMAIL_RESCHEDULED`, after `markDeferred`), carried over from Task 9.5.
 - **Acceptance:** After a send, the document has `status: sent` and `sentAt`.
 - **Tests:** end-to-end through the worker.
 - **Done when:** test passes.

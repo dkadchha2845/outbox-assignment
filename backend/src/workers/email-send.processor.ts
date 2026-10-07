@@ -253,12 +253,31 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
     }
 
     if (decision.kind === 'wait') {
-      log.info({
-        event: 'EMAIL_RATE_LIMITED',
-        waitMs: decision.waitMs,
-        until: new Date(decision.until).toISOString(),
-        deferredByLimit: decision.deferredByLimit,
-      });
+      const until = new Date(decision.until);
+      if (decision.deferredByLimit) {
+        // The sender has had its limit for this window. The email is moved to
+        // the next window with room, and its row says so, so that the
+        // dashboard can show when it will really go. It stays SCHEDULED.
+        try {
+          if (await emails.markDeferred(emailId, until)) {
+            log.info({
+              event: 'EMAIL_RESCHEDULED',
+              deferredUntil: until.toISOString(),
+              limit: limits.hourlyLimit,
+            });
+          }
+        } catch (error) {
+          // The note on the row is for people. The move itself is the delayed
+          // job below and the place kept in Redis, and must not depend on it.
+          log.error({ event: 'EMAIL_JOB_POSTPONED', dependency: 'database', err: error });
+        }
+      } else {
+        log.info({
+          event: 'EMAIL_RATE_LIMITED',
+          waitMs: decision.waitMs,
+          until: until.toISOString(),
+        });
+      }
       if (!token) return { outcome: 'skipped', reason: 'waiting_for_slot' };
       // The wait is a delayed job in Redis, not a timer here: it survives a
       // restart and holds no worker slot. The limiter gave a duration, which
@@ -273,6 +292,7 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
       sentInWindow: decision.sentInWindow,
       limit: limits.hourlyLimit,
       gapMs: limits.minDelayMs,
+      wasDeferred: decision.wasDeferred,
     });
     if (decision.limitReached) {
       log.warn({

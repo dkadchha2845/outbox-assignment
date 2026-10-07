@@ -101,7 +101,7 @@ One row per recipient. This is the unit the queue processes.
 | recipient | text | lowercase |
 | sequence | int | position in the campaign, zero-based |
 | scheduledAt | timestamptz | planned time |
-| deferredUntil | timestamptz | nullable; set when the limiter moves the email to a later window |
+| deferredUntil | timestamptz | nullable; set when the limiter moves the email to a later window because its sender's limit was reached. The email stays `SCHEDULED`; this is when it will go. On Redis's clock. Kept after sending, as a record of the move. |
 | status | enum | `SCHEDULED`, `PROCESSING`, `SENT`, `FAILED`, `CANCELLED` |
 | bullJobId | text | `email-{id}`, unique |
 | attemptCount | int | default 0 |

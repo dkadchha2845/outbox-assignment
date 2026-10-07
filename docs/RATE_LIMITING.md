@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Status: sections 5, 6, 8 and 10 describe the limiter as built and as the worker uses it (Tasks 9.2 to 9.4) · 2026-10-07
+Status: sections 5, 6, 8 and 10 describe the limiter as built and as the worker uses it (Tasks 9.2 to 9.5) · 2026-10-07
 
 ## 1. Requirements
 
@@ -107,7 +107,7 @@ The search for a window looks at most 500 windows ahead. An email beyond that is
 
 What the worker does with the result:
 
-- `WAIT`: `job.moveToDelayed(now + waitMs)`. The job leaves the worker and sits in Redis until its time. If the wait was caused by a full window, the worker also writes `deferredUntil` on the row and logs `EMAIL_RESCHEDULED`.
+- `WAIT`: `job.moveToDelayed(now + waitMs)`. The job leaves the worker and sits in Redis until its time. If the wait was caused by a full window, the worker also writes `deferredUntil` on the row (`markDeferred`: the status stays `SCHEDULED`, and nothing is written if the row already says so) and logs `EMAIL_RESCHEDULED`. A wait that is only pacing is logged as `EMAIL_RATE_LIMITED` and leaves the row alone. If writing the note fails, the job is still delayed: the move is the delayed job and the place kept in Redis, and the note on the row is for people.
 - `GO`: pause for `startIn` (usually zero), claim the row, send. Each release is logged (`EMAIL_SEND_RELEASED`) with its time and window on Redis's clock.
 - `limitReached`: logged as `SENDER_LIMIT_REACHED`; from Phase 10 it also enqueues the Slack alert job for that sender and window.
 

@@ -262,6 +262,8 @@ Item shape for both:
 }
 ```
 
+`deferredUntil` is set on a scheduled email that the sender's hourly limit has pushed into a later window: the email is still `scheduled`, and this is when it will be sent instead of `scheduledAt`.
+
 Statuses are lowercase in the API: `scheduled`, `processing`, `sent`, `failed`, `cancelled`.
 
 ### `GET /api/emails/counts`

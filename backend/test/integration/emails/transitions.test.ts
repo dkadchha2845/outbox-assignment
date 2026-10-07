@@ -246,4 +246,74 @@ describe('email status transitions', () => {
       expect(await row(email.id)).toEqual(email);
     });
   });
+
+  describe('markDeferred: a scheduled email moved to a later time by the limiter', () => {
+    const LATER = new Date('2030-01-01T11:00:00.000Z');
+
+    it('records the new time and leaves the email scheduled', async () => {
+      const email = await createEmail(db);
+
+      expect(await emails.markDeferred(email.id, LATER)).toBe(true);
+
+      expect(await db.email.findUniqueOrThrow({ where: { id: email.id } })).toMatchObject({
+        status: 'SCHEDULED',
+        deferredUntil: LATER,
+        scheduledAt: email.scheduledAt,
+        attemptCount: 0,
+        claimToken: null,
+        version: email.version + 1,
+      });
+    });
+
+    it('changes nothing when told the same time again', async () => {
+      const email = await createEmail(db);
+      await emails.markDeferred(email.id, LATER);
+      const after = await db.email.findUniqueOrThrow({ where: { id: email.id } });
+
+      expect(await emails.markDeferred(email.id, LATER)).toBe(false);
+
+      expect(await db.email.findUniqueOrThrow({ where: { id: email.id } })).toEqual(after);
+    });
+
+    it('records a further move', async () => {
+      const email = await createEmail(db);
+      await emails.markDeferred(email.id, LATER);
+      const evenLater = new Date(LATER.getTime() + 3_600_000);
+
+      expect(await emails.markDeferred(email.id, evenLater)).toBe(true);
+
+      expect(await db.email.findUniqueOrThrow({ where: { id: email.id } })).toMatchObject({
+        deferredUntil: evenLater,
+        version: email.version + 2,
+      });
+    });
+
+    it('does not touch an email that is being sent or is finished', async () => {
+      const claimed = await createEmail(db);
+      await emails.claim(claimed.id, newId());
+      const sent = await createEmail(db);
+      const token = newId();
+      await emails.claim(sent.id, token);
+      await emails.markSent(sent.id, token, { sentAt: new Date(), messageId: '<a@b>' });
+      const before = await db.email.findMany({ orderBy: { id: 'asc' } });
+
+      expect(await emails.markDeferred(claimed.id, LATER)).toBe(false);
+      expect(await emails.markDeferred(sent.id, LATER)).toBe(false);
+
+      expect(await db.email.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    });
+
+    it('is kept, as a record of the move, once the email has been sent', async () => {
+      const email = await createEmail(db);
+      await emails.markDeferred(email.id, LATER);
+      const token = newId();
+      await emails.claim(email.id, token);
+      await emails.markSent(email.id, token, { sentAt: new Date(), messageId: '<a@b>' });
+
+      expect(await db.email.findUniqueOrThrow({ where: { id: email.id } })).toMatchObject({
+        status: 'SENT',
+        deferredUntil: LATER,
+      });
+    });
+  });
 });

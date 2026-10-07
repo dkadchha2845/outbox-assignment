@@ -137,6 +137,14 @@ export interface EmailRepository {
    */
   release(id: string, claimToken: string, reason: string): Promise<boolean>;
 
+  /**
+   * Records that the limiter has moved a scheduled email to a later time
+   * because its sender's window was full. Not a change of status: the email
+   * stays SCHEDULED. Returns false if nothing needed changing (it already says
+   * so, or the email is no longer waiting).
+   */
+  markDeferred(id: string, until: Date): Promise<boolean>;
+
   // --- Reads for the worker --------------------------------------------------------
 
   /**
@@ -260,6 +268,20 @@ export function createEmailRepository(db: Database): EmailRepository {
           failureReason: reason,
           ...bump,
         },
+      });
+      return count === 1;
+    },
+
+    async markDeferred(id, until) {
+      const { count } = await db.email.updateMany({
+        // Only if it would change something, so that a job asking twice does
+        // not bump the version twice.
+        where: {
+          id,
+          status: 'SCHEDULED',
+          OR: [{ deferredUntil: null }, { deferredUntil: { not: until } }],
+        },
+        data: { deferredUntil: until, ...bump },
       });
       return count === 1;
     },

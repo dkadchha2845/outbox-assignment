@@ -200,7 +200,9 @@ describe('the worker and the limiter', () => {
       // Two of the three were told to wait, and said so.
       const waits = logs.byEvent('EMAIL_RATE_LIMITED');
       expect(waits.length).toBeGreaterThanOrEqual(2);
-      expect(waits.every((line) => line.deferredByLimit === false)).toBe(true);
+      // Pacing is not rescheduling: the window had room, so no row was marked as deferred.
+      expect(logs.byEvent('EMAIL_RESCHEDULED')).toEqual([]);
+      expect(await db.email.count({ where: { deferredUntil: { not: null } } })).toBe(0);
     });
 
     it('leaves the email exactly as it was while it waits', async () => {
