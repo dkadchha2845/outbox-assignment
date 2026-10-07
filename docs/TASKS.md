@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.5 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.6 done.
 
 ## Rules
 
@@ -1201,14 +1201,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** run five times. 3 new (98 in the idempotency suite: AT-4 in one process and across processes, the schedule endpoint, the claim, and re-added jobs). Two deliberate breaks: without the handling of the constraint violation the losing request answers 500 and two tests fail; without the comparison of the request with the stored one, the second request is taken for a replay and one fails.
 - **Done when:** five consecutive passes. 2026-10-08: 5 files, 98 tests, five consecutive runs, 14.1 to 14.4 s.
 
-### TASK 20.6 — Elasticsearch tests · NOT STARTED
+### TASK 20.6 — Elasticsearch tests · COMPLETED
 - **Purpose:** AT-9 and the outage case.
 - **Depends on:** Phase 11.
-- **Files:** `backend/test/integration/search.*`.
-- **Notes:** The outage test stops and starts the container, so it is tagged and can be skipped where Docker control is unavailable.
+- **Files:** `backend/test/acceptance/at-09-search.test.ts` (four tests added); the files of ELASTICSEARCH.md, section 9, unchanged.
+- **Notes:** The outage test stops and starts the container, so it is tagged and can be skipped where Docker control is unavailable. Every row of section 9 names a test file that exists and passes. Since those were written, the dashboard has started to call the search endpoint (Phase 17), so the gap looked for was between what the dashboard sends and what the API's tests send. There was none in behaviour; there was none in the tests either that named the dashboard's requests, so four were added that make them exactly as `frontend/src/services/search.ts` does: the Scheduled view's `status=scheduled,processing` with a page of 25; the Sent view's `sent,failed` and its one-status filter; a day from the filter as that whole day, first millisecond to last, for a reader in UTC and for one five and a half hours ahead; and a sender alone with no text.
 - **Acceptance:** The list in `ELASTICSEARCH.md` section 9.
-- **Tests:** `npm run test:integration`.
-- **Done when:** suite passes.
+- **Tests:** `npm run test:integration`. The search suite: 8 files, 125 tests (4 new), 19 s, with the outage as a network cut. `npm run test:outage -w backend`: the same outage with the Compose Elasticsearch container really stopped and started, passed, 57 s together with the Redis restart test; Elasticsearch was healthy again afterwards.
+- **Done when:** suite passes. 2026-10-08.
 
 ### TASK 20.7 — Slack tests · NOT STARTED
 - **Purpose:** AT-8 automated parts.

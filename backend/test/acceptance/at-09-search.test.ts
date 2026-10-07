@@ -64,7 +64,11 @@ describe('AT-9: GET /api/search/emails', () => {
     expect(response.status, JSON.stringify(response.body)).toBe(200);
     return {
       items: dataOf<SearchResultItem[]>(response),
-      meta: (response.body as { meta: { total: number; totalPages: number; page: number } }).meta,
+      meta: (
+        response.body as {
+          meta: { total: number; totalPages: number; page: number; pageSize: number };
+        }
+      ).meta,
     };
   };
   const recipients = async (agent: TestAgent, query: Record<string, string | number>) =>
@@ -252,6 +256,95 @@ describe('AT-9: GET /api/search/emails', () => {
         'first@example.com',
       ]);
       expect(items[0]?.highlights).toEqual({});
+    });
+  });
+
+  describe('the requests the dashboard makes', () => {
+    // frontend/src/services/search.ts and hooks/useEmailSearch.ts: each mail
+    // view searches within its own statuses, 25 to a page, and turns a day
+    // picked in the filter into that whole day in the reader's time zone.
+    const both = async (userId: string) => {
+      const at = new Date('2026-10-05T09:00:00.000Z');
+      await seed(userId, { subject: 'Acme renewal' }, [
+        { recipient: 'waiting@example.com', scheduledAt: new Date('2026-10-06T09:00:00.000Z') },
+        { recipient: 'next.day@example.com', scheduledAt: new Date('2026-10-07T00:00:00.000Z') },
+        { recipient: 'sent@example.com', ...sentAt(at) },
+        { recipient: 'failed@example.com', ...failedAt(at) },
+      ]);
+    };
+
+    it('the Scheduled view: text within scheduled and processing', async () => {
+      const { agent, user } = await loginAs(app);
+      await both(user.id);
+
+      const found = await find(agent, {
+        q: 'acme',
+        status: 'scheduled,processing',
+        page: 1,
+        pageSize: 25,
+      });
+
+      expect(found.items.map((item) => item.recipient).sort()).toEqual([
+        'next.day@example.com',
+        'waiting@example.com',
+      ]);
+      expect(found.meta).toMatchObject({ page: 1, pageSize: 25, total: 2, totalPages: 1 });
+      expect(found.items.every((item) => Array.isArray(item.highlights.subject))).toBe(true);
+    });
+
+    it('the Sent view: sent and failed together, or the one its filter chose', async () => {
+      const { agent, user } = await loginAs(app);
+      await both(user.id);
+      const page = { page: 1, pageSize: 25 };
+
+      expect(await recipients(agent, { q: 'acme', status: 'sent,failed', ...page })).toEqual([
+        'failed@example.com',
+        'sent@example.com',
+      ]);
+      expect(await recipients(agent, { q: 'acme', status: 'failed', ...page })).toEqual([
+        'failed@example.com',
+      ]);
+    });
+
+    it('a day picked in the filter: from its first millisecond to its last, and no text needed', async () => {
+      const { agent, user } = await loginAs(app);
+      await both(user.id);
+
+      // 6 October, for a reader in UTC, as `toISOString()` writes the two ends.
+      expect(
+        await recipients(agent, {
+          status: 'scheduled,processing',
+          from: '2026-10-06T00:00:00.000Z',
+          to: '2026-10-06T23:59:59.999Z',
+          page: 1,
+          pageSize: 25,
+        }),
+      ).toEqual(['waiting@example.com']);
+      // The same day for a reader five and a half hours ahead ends earlier, and still excludes the 7th.
+      expect(
+        await recipients(agent, {
+          status: 'scheduled,processing',
+          from: '2026-10-05T18:30:00.000Z',
+          to: '2026-10-06T18:29:59.999Z',
+          page: 1,
+          pageSize: 25,
+        }),
+      ).toEqual(['waiting@example.com']);
+    });
+
+    it('a sender picked in the filter, alone', async () => {
+      const { agent, user } = await loginAs(app);
+      const { campaign } = await seed(user.id, {}, [{ recipient: 'mine@example.com' }]);
+      await seed(user.id, {}, [{ recipient: 'other.sender@example.com' }]);
+
+      expect(
+        await recipients(agent, {
+          status: 'scheduled,processing',
+          senderId: campaign.senderId,
+          page: 1,
+          pageSize: 25,
+        }),
+      ).toEqual(['mine@example.com']);
     });
   });
 
