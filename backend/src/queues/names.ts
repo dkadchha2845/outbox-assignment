@@ -20,6 +20,24 @@ export function emailJobId(emailId: string): string {
   return `email-${emailId}`;
 }
 
+/** Copies of emails for the search index, written apart from sending for the same reason. */
+export const SEARCH_INDEX_QUEUE = 'search-index';
+
+/** Index every email of a campaign that has just been scheduled. */
+export const INDEX_CAMPAIGN_JOB = 'index-campaign';
+
+/** Index these emails as they are now, after something about them changed. */
+export const INDEX_EMAILS_JOB = 'index-emails';
+
+/**
+ * The job ID for indexing a campaign. A schedule request that is repeated
+ * adds the same job, and BullMQ keeps one. Jobs for changed emails have no
+ * such ID: each change is news, and the index's own versioning puts them in order.
+ */
+export function indexCampaignJobId(campaignId: string): string {
+  return `index-campaign-${campaignId}`;
+}
+
 /** Alerts for people, sent apart from email so that neither can hold up the other. */
 export const NOTIFICATIONS_QUEUE = 'notifications';
 

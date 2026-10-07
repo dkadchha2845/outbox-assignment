@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Task 11.1 complete, Task 11.2 in progress.
+Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Tasks 11.1 and 11.2 complete, Task 11.3 in progress.
 
 ## Rules
 
@@ -724,16 +724,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 33 against the real Elasticsearch: create once, twice, six times at once, with the alias lost, and with the name taken by an index; strictness, required routing, a bad date, `require_alias`; analyzer output; twelve queries that must find `john.smith@acme.com` and seven that must not. Eight deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 11.2 — Index service · IN PROGRESS
+### TASK 11.2 — Index service · COMPLETED
 - **Purpose:** Bulk, versioned writes.
 - **Depends on:** 11.1.
-- **Files:** `backend/src/modules/search/indexer.ts`, `backend/src/queues/search-index.ts`, `backend/src/workers/search-index.worker.ts`.
-- **Notes:** Jobs carry IDs; the worker reads current rows. A version conflict counts as success.
+- **Files:** `backend/src/modules/search/{document,indexer}.ts`, `backend/src/queues/{names,search-index}.ts`, `backend/src/workers/search-index.{processor,worker}.ts`, `backend/src/modules/emails/email.repository.ts` (three reads for indexing); tests `backend/test/integration/search/indexer.test.ts`, `backend/test/integration/worker/search-index-worker.test.ts`.
+- **Notes:** Jobs carry IDs; the worker reads current rows. Each write is `version_type: external` with the row's `version`; a version conflict counts as success ("current"). Every write goes through the alias with `require_alias`, so a missing alias fails instead of letting Elasticsearch create an index with guessed types; the indexer then creates the real index and tries once more, which is also how the index comes to exist if Elasticsearch was down at startup. Each bulk item is inspected; any refusal fails the job with counts and Elasticsearch's error type only. Elasticsearch's own error messages quote field values, so neither they nor the client's error objects reach the log or the job's stored failure reason (`SearchIndexJobError`). One bulk request is kept under 5 MB whatever the body length. Ten attempts with a 7 s doubling backoff, about an hour in all.
 - **Acceptance:** Bulk upsert with external versions; an older version does not overwrite a newer one; partial failures fail the job.
-- **Tests:** versioning; partial-failure handling.
+- **Tests:** 17 for the indexer (document shape, routing, versions in and out of order, paging, size limit, missing index, a half-accepted request, Elasticsearch unreachable) and 7 for the queue with a real worker (current state at run time, one job per campaign, only IDs in Redis, three tries then the failed set with nothing private in it, recovery on a later try). A partial failure is produced for real: a row whose `messageId` is longer than Elasticsearch accepts for a keyword. Ten deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 11.3 — Index on schedule · NOT STARTED
+### TASK 11.3 — Index on schedule · IN PROGRESS
 - **Purpose:** Scheduled emails are searchable.
 - **Depends on:** 11.2, 6.2.
 - **Files:** schedule service.

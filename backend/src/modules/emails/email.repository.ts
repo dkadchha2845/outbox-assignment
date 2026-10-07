@@ -83,9 +83,32 @@ const sendingSelect = {
   },
 } satisfies Prisma.EmailSelect;
 
+/** Everything the search index holds about one email, in one query. */
+const indexingSelect = {
+  id: true,
+  userId: true,
+  campaignId: true,
+  senderId: true,
+  recipient: true,
+  sequence: true,
+  status: true,
+  scheduledAt: true,
+  deferredUntil: true,
+  sentAt: true,
+  failedAt: true,
+  failureReason: true,
+  messageId: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+  campaign: { select: { subject: true, bodyText: true } },
+  sender: { select: { email: true, displayName: true } },
+} satisfies Prisma.EmailSelect;
+
 export type EmailListRow = Prisma.EmailGetPayload<{ select: typeof listSelect }>;
 export type EmailForSending = Prisma.EmailGetPayload<{ select: typeof sendingSelect }>;
 export type EmailDetailRow = Prisma.EmailGetPayload<{ select: typeof detailSelect }>;
+export type EmailForIndexing = Prisma.EmailGetPayload<{ select: typeof indexingSelect }>;
 
 /** What is needed to create the queue job of a stored email. */
 export interface PendingEmail {
@@ -160,6 +183,26 @@ export interface EmailRepository {
    * their way: released by the limiter, and not yet marked as sending.
    */
   countScheduledBefore(senderId: string, before: Date, exceptIds?: string[]): Promise<number>;
+
+  // --- Reads for the search index ------------------------------------------------
+  // Like the worker's read, these are not scoped to a user: the indexer acts
+  // for the system, and each document it writes carries its owner's ID.
+
+  /** These emails as they are now. IDs that no longer exist are simply absent. */
+  findForIndexing(ids: string[]): Promise<EmailForIndexing[]>;
+
+  /** One page of a campaign's emails, in sequence, after `afterSequence`. */
+  pageCampaignForIndexing(options: {
+    campaignId: string;
+    afterSequence?: number | undefined;
+    limit: number;
+  }): Promise<EmailForIndexing[]>;
+
+  /** One page of every email there is, in ID order, after `afterId`. For rebuilding the index. */
+  pageAllForIndexing(options: {
+    afterId?: string | undefined;
+    limit: number;
+  }): Promise<EmailForIndexing[]>;
 
   // --- Queue bookkeeping ----------------------------------------------------------
 
@@ -307,6 +350,33 @@ export function createEmailRepository(db: Database): EmailRepository {
           scheduledAt: { lt: before },
           ...(exceptIds.length > 0 ? { id: { notIn: exceptIds } } : {}),
         },
+      });
+    },
+
+    findForIndexing(ids) {
+      if (ids.length === 0) return Promise.resolve([]);
+      return db.email.findMany({ where: { id: { in: ids } }, select: indexingSelect });
+    },
+
+    pageCampaignForIndexing({ campaignId, afterSequence, limit }) {
+      // Served by the unique index on (campaign_id, sequence).
+      return db.email.findMany({
+        where: {
+          campaignId,
+          ...(afterSequence === undefined ? {} : { sequence: { gt: afterSequence } }),
+        },
+        orderBy: { sequence: 'asc' },
+        take: limit,
+        select: indexingSelect,
+      });
+    },
+
+    pageAllForIndexing({ afterId, limit }) {
+      return db.email.findMany({
+        where: afterId ? { id: { gt: afterId } } : {},
+        orderBy: { id: 'asc' },
+        take: limit,
+        select: indexingSelect,
       });
     },
 

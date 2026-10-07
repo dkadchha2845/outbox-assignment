@@ -11,6 +11,8 @@ import type { MailTransport } from '../../src/modules/mail/transport.js';
 import { createSendLimiter, type SendLimiter } from '../../src/modules/rate-limit/limiter.js';
 import { createRateLimitEventRepository } from '../../src/modules/rate-limit/rate-limit-event.repository.js';
 import { createSenderRepository } from '../../src/modules/senders/sender.repository.js';
+import type { SearchClient } from '../../src/modules/search/client.js';
+import { createSearchIndexer } from '../../src/modules/search/indexer.js';
 import type { SlackClient } from '../../src/modules/slack/client.js';
 import { createSlackRepository } from '../../src/modules/slack/slack.repository.js';
 import type { RateLimitAlerts } from '../../src/queues/notifications.js';
@@ -25,6 +27,11 @@ import {
   createNotificationsWorker,
   type NotificationsWorker,
 } from '../../src/workers/notifications.worker.js';
+import { createSearchIndexProcessor } from '../../src/workers/search-index.processor.js';
+import {
+  createSearchIndexWorker,
+  type SearchIndexWorker,
+} from '../../src/workers/search-index.worker.js';
 import { testRedisUrl } from './env.js';
 import { noLimit } from './limiter.js';
 
@@ -86,6 +93,56 @@ export function useTestNotificationWorkers(deps: {
           reads.disconnect();
         },
       });
+      await worker.waitUntilReady();
+      return worker;
+    },
+  };
+}
+
+/**
+ * Starts real search-index workers on the test queue, with the real processor
+ * and indexer. Every worker a test starts is closed when that test ends.
+ */
+export function useTestSearchIndexWorkers(deps: { db: Database; logger: AppLogger }): {
+  start: (options: {
+    client: SearchClient;
+    alias: string;
+    pageSize?: number;
+  }) => Promise<SearchIndexWorker>;
+} {
+  const running: { worker: SearchIndexWorker; disconnect: () => void }[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      running.splice(0).map(async ({ worker, disconnect }) => {
+        await worker.close();
+        disconnect();
+      }),
+    );
+  });
+
+  return {
+    async start({ client, alias, pageSize }) {
+      const connection = createQueueConnection({
+        url: testRedisUrl(),
+        name: 'test-search-index-worker',
+        role: 'worker',
+        onError: () => {},
+      });
+      const worker = createSearchIndexWorker({
+        connection,
+        logger: deps.logger,
+        processor: createSearchIndexProcessor({
+          indexer: createSearchIndexer({
+            client,
+            alias,
+            emails: createEmailRepository(deps.db),
+            ...(pageSize === undefined ? {} : { pageSize }),
+          }),
+          logger: deps.logger,
+        }),
+      });
+      running.push({ worker, disconnect: () => connection.disconnect() });
       await worker.waitUntilReady();
       return worker;
     },

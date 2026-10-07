@@ -4,6 +4,7 @@ import {
   createNotificationsQueue,
   type NotificationsQueue,
 } from '../../src/queues/notifications.js';
+import { createSearchIndexQueue, type SearchIndexQueue } from '../../src/queues/search-index.js';
 import { createQueueConnection, type RedisClient } from '../../src/redis/client.js';
 import { testRedisUrl } from './env.js';
 
@@ -64,6 +65,37 @@ export function useTestNotificationsQueue(options: { backoffMs?: number } = {}):
   });
   // A 40 ms backoff unless told otherwise, so a retried alert happens within the test.
   const queue = createNotificationsQueue({ connection, backoffMs: options.backoffMs ?? 40 });
+
+  beforeAll(async () => {
+    await queue.waitUntilReady();
+  });
+  afterAll(async () => {
+    await queue.close();
+    await connection.quit().catch(() => undefined);
+  });
+
+  return { queue };
+}
+
+/**
+ * The real search-index queue on the test Redis database. Use together with
+ * `useTestRedis()` or `useTestApp()`, which empty that database before each test.
+ */
+export function useTestSearchIndexQueue(options: { attempts?: number; backoffMs?: number } = {}): {
+  queue: SearchIndexQueue;
+} {
+  const connection = createQueueConnection({
+    url: testRedisUrl(),
+    name: 'test-search-index-producer',
+    role: 'producer',
+    onError: () => {},
+  });
+  // Three quick tries unless told otherwise, so a failing job finishes within the test.
+  const queue = createSearchIndexQueue({
+    connection,
+    attempts: options.attempts ?? 3,
+    backoffMs: options.backoffMs ?? 40,
+  });
 
   beforeAll(async () => {
     await queue.waitUntilReady();
