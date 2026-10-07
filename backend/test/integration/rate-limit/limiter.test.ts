@@ -24,6 +24,8 @@ const WINDOW_MS = 1000;
 const HOUR_MS = 3_600_000;
 
 describe('the send limiter: sends per window', () => {
+  // No gap between sends in this file: only the count per window is under test.
+  // The gap has its own file, limiter-gap.test.ts.
   const redis = useTestRedis();
   const limiters = useTestLimiters();
 
@@ -36,7 +38,7 @@ describe('the send limiter: sends per window', () => {
       const senderId = newId();
       const before = await redisNow(redis);
 
-      const decision = await limiter.acquire({ senderId, emailId: newId(), limit: 3 });
+      const decision = await limiter.acquire({ senderId, emailId: newId(), limit: 3, gapMs: 0 });
 
       const after = await redisNow(redis);
       expect(decision).toMatchObject({
@@ -51,7 +53,7 @@ describe('the send limiter: sends per window', () => {
       expect(decision.releasedAt).toBeLessThanOrEqual(after);
       expect(decision.windowStart % HOUR_MS).toBe(0);
       expect(decision.windowStart).toBe(decision.releasedAt - (decision.releasedAt % HOUR_MS));
-      expect(await windowHash(senderId, decision.windowStart)).toEqual({
+      expect(await windowHash(senderId, decision.windowStart)).toMatchObject({
         reserved: '1',
         sent: '1',
       });
@@ -62,11 +64,11 @@ describe('the send limiter: sends per window', () => {
       const [a, b] = [newId(), newId()];
 
       const forA = [
-        await limiter.acquire({ senderId: a, emailId: newId(), limit: 2 }),
-        await limiter.acquire({ senderId: a, emailId: newId(), limit: 2 }),
-        await limiter.acquire({ senderId: a, emailId: newId(), limit: 2 }),
+        await limiter.acquire({ senderId: a, emailId: newId(), limit: 2, gapMs: 0 }),
+        await limiter.acquire({ senderId: a, emailId: newId(), limit: 2, gapMs: 0 }),
+        await limiter.acquire({ senderId: a, emailId: newId(), limit: 2, gapMs: 0 }),
       ];
-      const forB = await limiter.acquire({ senderId: b, emailId: newId(), limit: 2 });
+      const forB = await limiter.acquire({ senderId: b, emailId: newId(), limit: 2, gapMs: 0 });
 
       expect(forA.map((decision) => decision.kind)).toEqual(['go', 'go', 'wait']);
       expect(forB).toMatchObject({ kind: 'go', sentInWindow: 1 });
@@ -77,10 +79,10 @@ describe('the send limiter: sends per window', () => {
     it('tells the next email to wait for the next window, and keeps a place for it there', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      const first = await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      const first = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
       if (first.kind !== 'go') throw new Error('expected go');
 
-      const second = await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      const second = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
 
       const nextWindow = first.windowStart + HOUR_MS;
       expect(second).toMatchObject({
@@ -93,7 +95,9 @@ describe('the send limiter: sends per window', () => {
       // A duration that ends at the start of the next window, not a clock time.
       const now = await redisNow(redis);
       expect(Math.abs(now + second.waitMs - nextWindow)).toBeLessThan(250);
-      expect(await windowHash(senderId, nextWindow)).toEqual({ reserved: '1' });
+      const keptPlace = await windowHash(senderId, nextWindow);
+      expect(keptPlace).toMatchObject({ reserved: '1' });
+      expect(keptPlace.sent).toBeUndefined();
     });
 
     it('never says no: every email gets a place, in as many later windows as it takes', async () => {
@@ -101,7 +105,7 @@ describe('the send limiter: sends per window', () => {
       const senderId = newId();
       const decisions: SlotDecision[] = [];
       for (let i = 0; i < 10; i += 1) {
-        decisions.push(await limiter.acquire({ senderId, emailId: newId(), limit: 3 }));
+        decisions.push(await limiter.acquire({ senderId, emailId: newId(), limit: 3, gapMs: 0 }));
       }
 
       const windows = decisions.map((decision) => decision.windowStart);
@@ -117,22 +121,22 @@ describe('the send limiter: sends per window', () => {
     it('keeps the same place when the same email asks again', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
       const emailId = newId();
 
       const asked = [
-        await limiter.acquire({ senderId, emailId, limit: 1 }),
-        await limiter.acquire({ senderId, emailId, limit: 1 }),
-        await limiter.acquire({ senderId, emailId, limit: 1 }),
+        await limiter.acquire({ senderId, emailId, limit: 1, gapMs: 0 }),
+        await limiter.acquire({ senderId, emailId, limit: 1, gapMs: 0 }),
+        await limiter.acquire({ senderId, emailId, limit: 1, gapMs: 0 }),
       ];
 
       expect(
         new Set(asked.map((decision) => (decision.kind === 'wait' ? decision.until : 0))).size,
       ).toBe(1);
       // One place was taken, not three: another email still gets the window after.
-      const other = await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      const other = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
       expect(other.windowStart).toBe(asked[0]!.windowStart + HOUR_MS);
-      expect(await windowHash(senderId, asked[0]!.windowStart)).toEqual({ reserved: '1' });
+      expect(await windowHash(senderId, asked[0]!.windowStart)).toMatchObject({ reserved: '1' });
     });
   });
 
@@ -144,7 +148,7 @@ describe('the send limiter: sends per window', () => {
 
       const releases = await Promise.all(
         Array.from({ length: 5 }, () =>
-          acquireUntilReleased(limiter, { senderId, emailId: newId(), limit: 2 }),
+          acquireUntilReleased(limiter, { senderId, emailId: newId(), limit: 2, gapMs: 0 }),
         ),
       );
 
@@ -158,11 +162,11 @@ describe('the send limiter: sends per window', () => {
       const limiter = limiters.create({ windowMs: WINDOW_MS });
       const senderId = newId();
       await atStartOfNextWindow(redis, WINDOW_MS);
-      await limiter.acquire({ senderId, emailId: newId(), limit: 2 });
-      await limiter.acquire({ senderId, emailId: newId(), limit: 2 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 2, gapMs: 0 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 2, gapMs: 0 });
 
       await atStartOfNextWindow(redis, WINDOW_MS);
-      const inNewWindow = await limiter.acquire({ senderId, emailId: newId(), limit: 2 });
+      const inNewWindow = await limiter.acquire({ senderId, emailId: newId(), limit: 2, gapMs: 0 });
 
       expect(inNewWindow).toMatchObject({ kind: 'go', sentInWindow: 1 });
     });
@@ -171,15 +175,15 @@ describe('the send limiter: sends per window', () => {
       const limiter = limiters.create({ windowMs: WINDOW_MS });
       const senderId = newId();
       await atStartOfNextWindow(redis, WINDOW_MS);
-      await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
       const late = newId();
-      const told = await limiter.acquire({ senderId, emailId: late, limit: 1 });
+      const told = await limiter.acquire({ senderId, emailId: late, limit: 1, gapMs: 0 });
       expect(told.kind).toBe('wait');
 
       // It does not come back at its time, but two windows later.
       await sleep(3 * WINDOW_MS);
-      const filler = await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
-      const back = await limiter.acquire({ senderId, emailId: late, limit: 1 });
+      const filler = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
+      const back = await limiter.acquire({ senderId, emailId: late, limit: 1, gapMs: 0 });
 
       // That window already had its one send, so the late email waits for the next.
       expect(filler).toMatchObject({ kind: 'go', sentInWindow: 1 });
@@ -196,7 +200,12 @@ describe('the send limiter: sends per window', () => {
 
       const releases = await Promise.all(
         Array.from({ length: 30 }, (_, i) =>
-          acquireUntilReleased(connections[i % 5]!, { senderId, emailId: newId(), limit: LIMIT }),
+          acquireUntilReleased(connections[i % 5]!, {
+            senderId,
+            emailId: newId(),
+            limit: LIMIT,
+            gapMs: 0,
+          }),
         ),
       );
 
@@ -223,7 +232,7 @@ describe('the send limiter: sends per window', () => {
 
       const decisions = await Promise.all(
         Array.from({ length: 200 }, (_, i) =>
-          connections[i % 8]!.acquire({ senderId, emailId: newId(), limit: 1 }),
+          connections[i % 8]!.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 }),
         ),
       );
 
@@ -241,7 +250,7 @@ describe('the send limiter: sends per window', () => {
       // Every email is asked for four times at once, as four duplicate jobs would.
       const decisions = await Promise.all(
         emailIds.flatMap((emailId) =>
-          connections.map((limiter) => limiter.acquire({ senderId, emailId, limit: 3 })),
+          connections.map((limiter) => limiter.acquire({ senderId, emailId, limit: 3, gapMs: 0 })),
         ),
       );
 
@@ -260,7 +269,7 @@ describe('the send limiter: sends per window', () => {
 
       const decisions = [];
       for (let i = 0; i < 6; i += 1) {
-        decisions.push(await limiter.acquire({ senderId, emailId: newId(), limit: 4 }));
+        decisions.push(await limiter.acquire({ senderId, emailId: newId(), limit: 4, gapMs: 0 }));
       }
 
       expect(
@@ -275,7 +284,12 @@ describe('the send limiter: sends per window', () => {
 
       const releases = await Promise.all(
         Array.from({ length: 24 }, (_, i) =>
-          acquireUntilReleased(connections[i % 6]!, { senderId, emailId: newId(), limit: 5 }),
+          acquireUntilReleased(connections[i % 6]!, {
+            senderId,
+            emailId: newId(),
+            limit: 5,
+            gapMs: 0,
+          }),
         ),
       );
 
@@ -294,7 +308,7 @@ describe('the send limiter: sends per window', () => {
       const senderId = newId();
       const reached: boolean[] = [];
       for (const limit of [2, 2, 4, 4, 4]) {
-        const decision = await limiter.acquire({ senderId, emailId: newId(), limit });
+        const decision = await limiter.acquire({ senderId, emailId: newId(), limit, gapMs: 0 });
         reached.push(decision.kind === 'go' && decision.limitReached);
       }
 
@@ -306,7 +320,8 @@ describe('the send limiter: sends per window', () => {
     it('holds each to its own limit against the sender total', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      const ask = (limit: number) => limiter.acquire({ senderId, emailId: newId(), limit });
+      const ask = (limit: number) =>
+        limiter.acquire({ senderId, emailId: newId(), limit, gapMs: 0 });
 
       // A campaign limited to 2 an hour and one limited to 5, sharing a mailbox.
       const kinds = [
@@ -325,10 +340,10 @@ describe('the send limiter: sends per window', () => {
     it('does not let a low-limit email that is waiting push a higher-limit email out of the current window', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
-      const waiting = await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
+      const waiting = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
 
-      const roomy = await limiter.acquire({ senderId, emailId: newId(), limit: 100 });
+      const roomy = await limiter.acquire({ senderId, emailId: newId(), limit: 100, gapMs: 0 });
 
       expect(waiting).toMatchObject({ kind: 'wait', deferredByLimit: true });
       expect(roomy).toMatchObject({ kind: 'go', sentInWindow: 2 });
@@ -339,15 +354,15 @@ describe('the send limiter: sends per window', () => {
       const senderId = newId();
       await atStartOfNextWindow(redis, WINDOW_MS);
       // The window has one send; an email limited to 2 is kept a place in the NEXT window.
-      await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
       const small = newId();
-      const told = await limiter.acquire({ senderId, emailId: small, limit: 1 });
+      const told = await limiter.acquire({ senderId, emailId: small, limit: 1, gapMs: 0 });
       if (told.kind !== 'wait') throw new Error('expected wait');
 
       // In that next window, emails with a high limit get in first.
       await atStartOfNextWindow(redis, WINDOW_MS);
-      await limiter.acquire({ senderId, emailId: newId(), limit: 100 });
-      const back = await limiter.acquire({ senderId, emailId: small, limit: 1 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 100, gapMs: 0 });
+      const back = await limiter.acquire({ senderId, emailId: small, limit: 1, gapMs: 0 });
 
       // The mailbox has already sent one this window, which is this email's whole allowance.
       expect(back).toMatchObject({ kind: 'wait', deferredByLimit: true });
@@ -359,7 +374,8 @@ describe('the send limiter: sends per window', () => {
     it('is given back, so another email can have it', async () => {
       const limiter = limiters.create({ windowMs: WINDOW_MS });
       const senderId = newId();
-      const ask = (emailId: string, limit: number) => limiter.acquire({ senderId, emailId, limit });
+      const ask = (emailId: string, limit: number) =>
+        limiter.acquire({ senderId, emailId, limit, gapMs: 0 });
       await atStartOfNextWindow(redis, WINDOW_MS);
       // This window is full for an email limited to 1, so it is kept a place in the next.
       await ask(newId(), 1);
@@ -388,9 +404,9 @@ describe('the send limiter: sends per window', () => {
     it('lets a window be forgotten two windows after it ends, and a kept place soon after its time', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      const first = await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      const first = await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
       const emailId = newId();
-      const second = await limiter.acquire({ senderId, emailId, limit: 1 });
+      const second = await limiter.acquire({ senderId, emailId, limit: 1, gapMs: 0 });
       if (second.kind !== 'wait') throw new Error('expected wait');
       const now = await redisNow(redis);
 
@@ -405,7 +421,7 @@ describe('the send limiter: sends per window', () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
 
-      await limiter.acquire({ senderId, emailId: newId(), limit: 5 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 5, gapMs: 0 });
 
       expect(await redis.keys(`${senderKeyPrefix(senderId)}:res:*`)).toEqual([]);
     });
@@ -413,8 +429,8 @@ describe('the send limiter: sends per window', () => {
     it('keeps every key of a sender under one hash tag', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
-      await limiter.acquire({ senderId, emailId: newId(), limit: 1 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 });
 
       const keys = await redis.keys('rl:*');
 
@@ -425,10 +441,10 @@ describe('the send limiter: sends per window', () => {
     it('still works after Redis has forgotten the script', async () => {
       const limiter = limiters.create({ windowMs: HOUR_MS });
       const senderId = newId();
-      await limiter.acquire({ senderId, emailId: newId(), limit: 2 });
+      await limiter.acquire({ senderId, emailId: newId(), limit: 2, gapMs: 0 });
 
       await redis.script('FLUSH');
-      const after = await limiter.acquire({ senderId, emailId: newId(), limit: 2 });
+      const after = await limiter.acquire({ senderId, emailId: newId(), limit: 2, gapMs: 0 });
 
       expect(after).toMatchObject({ kind: 'go', sentInWindow: 2 });
     });
@@ -440,7 +456,7 @@ describe('the send limiter: sends per window', () => {
       // the next 499 windows, and the last is beyond where the script looks.
       const decisions: SlotDecision[] = [];
       for (let i = 0; i < 501; i += 1) {
-        decisions.push(await limiter.acquire({ senderId, emailId: newId(), limit: 1 }));
+        decisions.push(await limiter.acquire({ senderId, emailId: newId(), limit: 1, gapMs: 0 }));
       }
 
       const last = decisions.at(-1)!;
@@ -457,11 +473,11 @@ describe('the send limiter: sends per window', () => {
     it.each([
       [
         'a sender ID that could break out of its key',
-        { senderId: 'a}:x{b', emailId: newId(), limit: 1 },
+        { senderId: 'a}:x{b', emailId: newId(), limit: 1, gapMs: 0 },
       ],
-      ['an email ID with a space', { senderId: newId(), emailId: 'a b', limit: 1 }],
-      ['a limit of zero', { senderId: newId(), emailId: newId(), limit: 0 }],
-      ['a fractional limit', { senderId: newId(), emailId: newId(), limit: 1.5 }],
+      ['an email ID with a space', { senderId: newId(), emailId: 'a b', limit: 1, gapMs: 0 }],
+      ['a limit of zero', { senderId: newId(), emailId: newId(), limit: 0, gapMs: 0 }],
+      ['a fractional limit', { senderId: newId(), emailId: newId(), limit: 1.5, gapMs: 0 }],
     ])('%s', async (_name, request) => {
       await expect(limiter().acquire(request)).rejects.toThrow(/limiter was given/);
       expect(await redis.keys('rl:*')).toEqual([]);

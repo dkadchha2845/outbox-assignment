@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Status: sections 5 and 6 describe what is built (window counting, Task 9.2); the minimum gap follows in Task 9.3 · 2026-10-07
+Status: sections 5, 6 and 8 describe the limiter as built (Tasks 9.2 and 9.3); the worker uses it from Task 9.4 · 2026-10-07
 
 ## 1. Requirements
 
@@ -48,10 +48,9 @@ All keys for a sender share a hash tag (`{senderId}`) so they live in one Redis 
 
 | Key | Type | Holds | Expiry |
 | --- | --- | --- | --- |
-| `rl:{senderId}:win:{windowStart}` | hash | `reserved`: places handed out in that window, used or not. `sent`: sends released in it. `alerted`: set by the send that reached the limit. | two windows after the window ends |
+| `rl:{senderId}:win:{windowStart}` | hash | `reserved`: places handed out in that window, used or not. `sent`: sends released in it. `tail`: the latest place handed out, or send released, in it. `alerted`: set by the send that reached the limit. | two windows after the window ends |
+| `rl:{senderId}:last` | string | When the last released send starts. | a gap and three windows later |
 | `rl:{senderId}:res:{emailId}` | string | The place kept for an email that was told to wait: its time, and whether it was moved past a full window. | three windows after its time; deleted when used |
-
-The minimum gap adds two more pieces of state (Task 9.3).
 
 One hash per window keeps everything about a window together and expires together. A reservation is keyed by the email alone: it is idempotent while pending, so a job that asks twice (woken early, run twice, handed to another worker) gets the same place. Once a place has been used it is gone, and a later SMTP retry of the same email takes a new one, because the attempt that failed used the first (section 8).
 
@@ -59,44 +58,57 @@ One hash per window keeps everything about a window together and expires togethe
 
 One Lua script, `acquire` (`backend/src/modules/rate-limit/acquire.lua`), executed atomically by Redis. Time comes from Redis (`TIME`), so every worker uses the same clock regardless of host clock differences.
 
-The window half, as built in Task 9.2:
-
 ```
-acquire(sender, email, limit, windowMs):
+acquire(sender, email, limit, gap, windowMs):
   now  ← Redis time in ms
   slot ← the place kept for this email, if any
 
   repeat at most twice:
-      if no slot:                                            -- find a place
-          w ← window(now)
-          while max(reserved[w], sent[w]) ≥ limit:           -- full for this email: look at the next window
-              w ← w + windowMs
-          slot ← max(now, w);  reserved[w] += 1;  keep the place
+      if no slot:                                                  -- find a place
+          from ← max(now, last + gap)
+          w ← window(from)
+          loop:
+              from ← max(from, tail[w] + gap)                      -- a gap after the place before it
+              if max(reserved[w], sent[w]) < limit and from is still inside w:
+                  slot ← max(from, w);  reserved[w] += 1;  tail[w] ← slot;  keep the place
+                  break
+              w ← w + windowMs                                     -- full, or no time left in it
 
-      if slot > now:
+      if slot − now > INLINE_WAIT_MAX:                             -- not yet time
           return WAIT(for = slot − now, deferredByLimit = a full window was passed over)
 
-      w ← window(now)                                        -- the place is due
-      if sent[w] < limit:                                    -- THE check the limit rests on
-          sent[w] += 1;  forget the place
-          limitReached ← (sent[w] ≥ limit) and nobody has said so for this window yet
-          return GO(limitReached)
+      start ← max(now, slot, last + gap)                           -- when this send may really start
+      w ← window(start)
 
-      give the place back (reserved −= 1);  slot ← none      -- the window filled up meanwhile
+      if start − now ≤ INLINE_WAIT_MAX:
+          if sent[w] < limit:                                      -- THE two checks the limits rest on:
+              sent[w] += 1;  last ← start;  tail[w] ← max(tail[w], start)   -- start ≥ last + gap, and sent[w] < limit
+              forget the place
+              limitReached ← (sent[w] ≥ limit) and nobody has said so for this window yet
+              return GO(startIn = start − now, limitReached)
+          -- else: the window filled up meanwhile; fall through and find another place
+
+      else if this email is no more than gap + LATE_GRACE late, and start is in the same window:
+          keep the place at `start` instead                        -- wait out the rest of the gap, in line
+          return WAIT(for = start − now)
+
+      give the place back (reserved −= 1);  slot ← none            -- find another place
 ```
 
-Three points about it:
+Points worth stating:
 
-- **The guarantee is one line.** A send is released only if, at that instant, its window has released fewer than the limit. Everything else, the `reserved` count and the kept places, exists to give each waiting email its own time to come back, so that a thousand emails due together do not all retry together. If that bookkeeping were ever wrong, emails would wait longer than needed; the limit would still hold.
-- **Each window has its own count of places**, not one pointer for the sender. With a single "next free time", a campaign limited to 50 an hour that had used its 50 would push the pointer into the next hour, and a second campaign on the same sender, allowed 200, would be sent there too although the hour still had room for it. Per-window counts let each email take the earliest window that has room for its own limit.
+- **The guarantee is two conditions at the moment of release.** A send is released only if it starts at least a gap after the previous one, and only if the window it starts in has, at that instant, released fewer than the limit. Everything else, the `reserved` count, `tail`, and the kept places, exists to give each waiting email its own time to come back, so that a thousand emails due together do not all retry together. If that bookkeeping were ever wrong, emails would wait longer than needed; the limits would still hold.
+- **Each window has its own count of places and its own tail**, not one pointer for the sender. With a single "next free time", a campaign limited to 50 an hour that had used its 50 would push the pointer into the next hour, and a second campaign on the same sender, allowed 200, would be sent there too although the hour still had room for it. Per-window state lets each email take the earliest window that has room for its own limit.
 - **A wait is a duration.** The script returns "wait this long", not "wait until this clock time", and the worker adds it to its own clock when it delays the job. A worker whose clock is ahead of Redis's would otherwise wake jobs early, be told to wait, and wake them early again.
+- **`GO` can carry a short wait** (`startIn`, at most `INLINE_WAIT_MAX`, 500 ms). A job normally reaches the limiter a few milliseconds before or after its moment. Without this, those milliseconds would either be given away, breaking the gap, or cost a trip through the delayed set each time, each send a little later than the last, so that a long campaign drifts. With it, each send starts exactly one gap after the one before. It is the only wait inside a worker, it is bounded, it comes after the durable decision, and losing it in a crash loses nothing. The schedule never depends on it.
+- **Running late.** An email that reaches its place a little late is simply released, provided a gap has passed since the last send. If the previous send was itself late, so that less than a gap has passed, the email waits out the remainder and keeps its position. An email that is long overdue (more than a gap plus one second, which in practice means the workers were down) is given a fresh place instead: after an outage hundreds of emails are overdue at once, and telling them all "one gap from now" would bring them all back at the same moment, release one, and repeat.
 
 The search for a window looks at most 500 windows ahead. An email beyond that is told to come back at that edge without a place being kept. With the default settings this cannot happen (10,000 recipients at 200 an hour is 50 windows); it bounds the script's running time for extreme settings such as one email an hour.
 
 What the worker does with the result (wired in Task 9.4):
 
 - `WAIT`: `job.moveToDelayed(now + waitMs)`. The job leaves the worker and sits in Redis until its time. If the wait was caused by a full window, the worker also writes `deferredUntil` on the row and logs `EMAIL_RESCHEDULED`.
-- `GO`: claim the row, send.
+- `GO`: pause for `startIn` (usually zero), claim the row, send.
 - `limitReached`: enqueue the Slack alert job for that sender and window.
 
 ## 7. Worked examples
@@ -130,12 +142,12 @@ Emails 4 to 6 each reach the worker once at their planned time, are told their s
 
 | Property | How |
 | --- | --- |
-| No two sends for a sender start less than `gap` apart, on Redis's clock | `last` is read and written inside the script. |
-| No more than `limit` sends are released per window | `win` bounds reservations per window; a reservation that would be released in a different window is voided and remade. |
+| No two sends for a sender start less than `gap` apart, on Redis's clock | `last` is read and written inside the script; a send is released only for a start time at least `gap` after it. |
+| No more than `limit` sends are released per window | The window's `sent` count is checked and incremented inside the script, at release, for the window the send starts in. |
 | No email is lost to rate limiting | The script only ever returns GO or WAIT. There is no reject path. |
-| Reservations are idempotent | Keyed by email and attempt; a repeated call returns the same slot. |
+| A pending reservation is idempotent | Keyed by email; a repeated call returns the same place and takes no second one. |
 | Safe under any concurrency | One script invocation is atomic; no decision is split across round trips. |
-| Backlogs do not burst | Stale reservations are voided, so overdue jobs are re-slotted at the configured pace. |
+| Backlogs do not burst, and do not stampede | The gap is enforced at release, so overdue emails are released one gap apart; long-overdue ones are each given a new time of their own. |
 
 Honest limits of these guarantees:
 

@@ -51,7 +51,11 @@ export async function acquireUntilReleased(
 ): Promise<GoDecision & { asked: number; emailId: string }> {
   for (let asked = 1; ; asked += 1) {
     const decision = await limiter.acquire(request);
-    if (decision.kind === 'go') return { ...decision, asked, emailId: request.emailId };
+    if (decision.kind === 'go') {
+      // As the worker does: pause for the moment it was told to, then send.
+      if (decision.startInMs > 0) await sleep(decision.startInMs);
+      return { ...decision, asked, emailId: request.emailId };
+    }
     await sleep(decision.waitMs);
   }
 }

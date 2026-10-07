@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 and 9.2 complete, Task 9.3 next.
+Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Tasks 9.1 to 9.3 complete, Task 9.4 next.
 
 ## Rules
 
@@ -611,14 +611,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** many concurrent calls from several connections; per-window counts. 27 tests with one-second windows against real Redis: 30 emails over five racing connections release 7, 7, 7, 7, 2; one of 200 simultaneous callers gets the last place; five emails at a limit of 2 release 2, 2, 1. Six deliberate breaks of the script each failed tests.
 - **Done when:** tests pass.
 
-### TASK 9.3 — Minimum send delay · NOT STARTED
+### TASK 9.3 — Minimum send delay · COMPLETED
 - **Purpose:** The gap half of the script.
 - **Depends on:** 9.2.
-- **Files:** script, limiter.
-- **Notes:** `next` spaces new reservations; `last` enforces the gap against the real previous release. Both are read and written inside the script.
+- **Files:** `backend/src/modules/rate-limit/{acquire.lua,limiter.ts}`, `backend/test/integration/rate-limit/limiter-gap.test.ts`, `docs/RATE_LIMITING.md` sections 5, 6 and 8.
+- **Notes:** `last` enforces the gap against the real previous release; a per-window `tail` (in place of the draft's single `next`) spaces new reservations. Both are read and written inside the script. As with the count, the guarantee is a check at release: a send is released only for a start time at least a gap after the last one. A wait of up to 500 ms is returned as part of GO ("start in N ms"), which is what makes the gap exact instead of drifting later with every send; it is the only wait inside a worker. Late arrivals: released at once if a gap has passed; made to wait out the remainder, keeping their position, if the previous send was late; given a fresh place if long overdue, so a backlog after an outage is spread out instead of every email being told the same time. The gap that applies between two sends is the later email's own, so campaigns with different delays on one sender each get theirs. Found while testing: with the gap kept as "previous place plus the previous email's gap", a quick-campaign email queued behind a slow-campaign one waited the slow gap; the tail now holds the place itself. One break of the script survived the first tests (counting a send in the window it was asked in, not the one it starts in), so a test with a send that straddles a window edge was added.
 - **Acceptance:** Released send times are at least `gap` apart.
-- **Tests:** concurrent acquisitions; assert pairwise spacing.
+- **Tests:** concurrent acquisitions; assert pairwise spacing. 20 tests: twelve emails from four racing connections at gaps both shorter and longer than the inline wait, with the smallest spacing asserted `>= gap` with no tolerance; an overdue backlog of ten released a gap apart in at most 22 questions; both limits together across window edges; a gap longer than the window; mixed gaps.
 - **Done when:** tests pass.
+- **Found along the way, fixed separately (`fix(worker)`):** one full test run failed in `worker process > exits 0 on SIGINT`, unrelated to the limiter, and did not recur in 3 more full runs, 23 runs of that file, or 48 start-and-signal cycles under load. Cause: `src/worker.ts` logged `WORKER_STARTED` before installing its signal handlers, so a signal sent the instant that line appeared killed the process with no graceful shutdown. An 80 ms stall between the two steps made the signal tests fail every time; with the handlers registered first, the same stall passes. The API was already in the right order.
 
 ### TASK 9.4 — Distributed slot reservation · NOT STARTED
 - **Purpose:** Wire the limiter into the worker.
