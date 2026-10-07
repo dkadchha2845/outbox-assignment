@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Task 8.1 complete, Task 8.2 next.
+Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Tasks 8.1 and 8.2 complete, Task 8.3 next.
 
 ## Rules
 
@@ -549,11 +549,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** AT-4; concurrent identical requests.
 - **Done when:** AT-4 passes.
 
-### TASK 8.2 — Duplicate job protection · NOT STARTED
+### TASK 8.2 — Duplicate job protection · COMPLETED
 - **Purpose:** A second job for a sent email does nothing.
 - **Depends on:** 8.1.
-- **Files:** acceptance test; worker if needed.
-- **Notes:** Demonstrates that the database claim, not the job ID, is the durable guard once BullMQ has removed a completed job.
+- **Files:** `backend/test/acceptance/duplicate-job-after-removal.test.ts`. The worker needed no change.
+- **Notes:** Demonstrates that the database claim, not the job ID, is the durable guard once BullMQ has removed a completed job. The test first shows the queue's own guard working (a second add is ignored while the finished job exists), then removes the finished job with BullMQ's retention call (`queue.clean`), shows that the same ID is now accepted, and lets a real worker run it: the job completes as `skipped`, the local SMTP server sees no second session, and the row is byte-for-byte what the first send left. The same holds five times in a row, for a failed email (failed is final, even when the server would now accept it), and after Redis is flushed entirely and every job re-added twice. `enqueuePending` offers nothing for finished emails even with every `enqueuedAt` wiped. A last test shows the guard blocks repeats only: an email never sent is still sent once after the same loss. Two guards protect here, the status check when the email is loaded and the condition in the claim's UPDATE; removing either alone still sends nothing twice, removing both sends everything twice.
 - **Acceptance:** After a completed job is removed, re-adding the job and running it sends nothing.
 - **Tests:** remove the completed job, re-add, process, assert the transport was not called.
 - **Done when:** test passes.
