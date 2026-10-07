@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 to 13.5 complete, Task 13.6 in progress.
+Last updated: 2026-10-07 · Phases 0 to 13 complete. Waiting for `GO PHASE 14`.
 
 ## Rules
 
@@ -38,7 +38,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 10 | Slack | 6 | COMPLETED |
 | 11 | Elasticsearch | 6 | COMPLETED |
 | 12 | Bull Board | 3 | COMPLETED |
-| 13 | Frontend foundation | 6 | IN PROGRESS |
+| 13 | Frontend foundation | 6 | COMPLETED |
 | 14 | Auth UI | 5 | NOT STARTED |
 | 15 | Dashboard UI | 6 | NOT STARTED |
 | 16 | Compose UI | 6 | NOT STARTED |
@@ -853,14 +853,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 38 unit tests with `fetch` replaced: success, lists with pagination, `204`, what is sent (cookie, JSON body, headers, forms, query string, signal), error envelopes, `Retry-After`, four kinds of malformed response, network failure, cancellation, `401` and its listeners; 13 for the retry rules. Twelve deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 13.6 — Authentication state · IN PROGRESS
+### TASK 13.6 — Authentication state · COMPLETED
 - **Purpose:** Know the user everywhere.
 - **Depends on:** 13.4, 13.5.
-- **Files:** `frontend/src/hooks/useAuth.ts`, guard.
-- **Notes:** A single `useAuth` query on `/api/auth/me`. A global `401` handler clears the query cache and redirects.
+- **Files:** `frontend/src/hooks/useAuth.ts`, `frontend/src/services/auth.ts`, `frontend/src/app/{guards,providers,router,App}.tsx`, `frontend/src/test/app.tsx`, `frontend/src/app/guards.test.tsx`.
+- **Notes:** A single `useAuth` query on `/api/auth/me`, shared by every caller, with four states kept apart: loading, authenticated, unauthenticated, error. "Could not ask the server" is not "signed out": it shows a retry, not the login page, and a failed refresh of a session already known leaves the user where they are. A global `401` handler (in `providers.tsx`, fed by the API client) drops the session and everything fetched under it from the cache, so the next person on the tab cannot be shown the last person's data; the guard then shows the login page. Signing out forgets the session only after the server confirms. Nothing about the session is stored in the browser. The guards from Task 13.4's file list are here.
 - **Acceptance:** Signed-out users are redirected to `/login`; signed-in users away from it.
-- **Tests:** guard tests for both states and the loading state.
-- **Done when:** tests pass.
+- **Tests:** 25 guard tests through the real routes and providers with `fetch` replaced: both redirects (replacing history, with no flash of the wrong page), the loading state on both sides, the error state with retry, a `401` on a later request, the cache emptied, a later failed refresh, sign-out succeeding and failing, and that nothing in browser storage can say "signed in". Eleven deliberate breaks, all failing a test in the end; two did not at first. One break had not been applied to the route that mattered. The other showed a test passing on timing: it asserted before the component had heard of the failed refresh, and was rewritten to wait. Live, against the real API through the dev proxy, signed out: `/scheduled` lands on `/login`, storage is empty, and an unknown address shows the not-found page. The signed-in path was not run live; it needs a Google sign-in and the login button of Phase 14.
+- **Done when:** tests pass. Whole repository after Phase 13: backend 1494 passed and 6 skipped, frontend 93 passed; typecheck, lint, format, and the production build clean.
 
 **STOP.**
 

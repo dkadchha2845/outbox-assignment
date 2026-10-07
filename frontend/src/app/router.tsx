@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router';
 import { AppShell } from '../components/layout/AppShell';
 import { paths } from '../lib/paths';
+import { RequireAnonymous, RequireAuth } from './guards';
 import { EmailDetailPage } from '../pages/EmailDetailPage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -20,13 +21,16 @@ function RouteLoading() {
 /**
  * The route table. See docs/ARCHITECTURE.md, section 8.
  *
- *   /login          the only page a signed-out visitor can see
+ *   /login          for visitors who are not signed in; others are sent on
  *   /scheduled      \
  *   /sent            } inside the shell, with the sidebar
  *   /emails/:id     full page, as the Figma draws it
  *   /compose        full page; its code is fetched when first opened
  *   /               goes to /scheduled
- *   anything else   not found
+ *   anything else   not found, signed in or not
+ *
+ * Everything but /login and the not-found page needs a signed-in user
+ * (guards.tsx).
  *
  * It is exported as data so that tests can mount it in a memory router and
  * walk the same table the browser does.
@@ -37,22 +41,32 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorPage />,
     hydrateFallbackElement: <RouteLoading />,
     children: [
-      { path: paths.login, element: <LoginPage /> },
       {
-        element: <AppShell />,
+        element: <RequireAnonymous />,
+        children: [{ path: paths.login, element: <LoginPage /> }],
+      },
+      {
+        element: <RequireAuth />,
         children: [
-          { path: paths.scheduled, element: <ScheduledPage /> },
-          { path: paths.sent, element: <SentPage /> },
+          {
+            element: <AppShell />,
+            children: [
+              { path: paths.scheduled, element: <ScheduledPage /> },
+              { path: paths.sent, element: <SentPage /> },
+            ],
+          },
+          { path: '/emails/:id', element: <EmailDetailPage /> },
+          {
+            path: paths.compose,
+            // The editor is the heaviest part of the application and most
+            // visits never open it.
+            lazy: async () => ({
+              Component: (await import('../pages/ComposePage')).ComposePage,
+            }),
+          },
+          { path: '/', element: <Navigate to={paths.home} replace /> },
         ],
       },
-      { path: '/emails/:id', element: <EmailDetailPage /> },
-      {
-        path: paths.compose,
-        // The editor is the heaviest part of the application and most visits
-        // never open it.
-        lazy: async () => ({ Component: (await import('../pages/ComposePage')).ComposePage }),
-      },
-      { path: '/', element: <Navigate to={paths.home} replace /> },
       // A tool for comparing the tokens with the Figma. Not in a production build.
       ...(import.meta.env.DEV
         ? [

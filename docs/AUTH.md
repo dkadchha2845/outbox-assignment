@@ -89,6 +89,23 @@ The session cookie is `SameSite=Lax`, so it is not sent on cross-site POST reque
 
 Vite serves the SPA on port 5173 and proxies `/api` and `/auth` to the API on port 4000, so the browser talks to one origin. Google's redirect goes to `http://localhost:4000/auth/google/callback`; cookies are scoped by host, not port, so the session cookie set there is sent on proxied requests from 5173.
 
+### The dashboard's side
+
+The dashboard asks `GET /api/auth/me` once and shares the answer (`frontend/src/hooks/useAuth.ts`). It keeps nothing about the session itself: no token, nothing in `localStorage` or `sessionStorage`. The cookie is `HttpOnly`, so its JavaScript could not read it if it tried.
+
+| The server says | The dashboard shows |
+| --- | --- |
+| Not asked yet, or not answered yet | A loading state. Neither the page nor the login page: showing either would be a guess. |
+| A user | The page. On `/login`, a redirect to `/scheduled`. |
+| `401` | The login page, with the protected address replaced in history. |
+| Nothing (no network, `5xx`), after two more tries | "Can't reach the server" with a retry. Not the login page: the user may well still be signed in. |
+| `401` to any later request | The session and everything fetched under it are removed from memory, and the login page is shown. Handled once, in `app/providers.tsx`. |
+| A later check fails for another reason | Nothing changes. One failed refresh is not a sign-out. |
+
+Signing out calls `POST /api/auth/logout` and forgets the session only when the server has confirmed it; if the request fails, the user is told and stays signed in, because the session still works.
+
+These guards are for what a person sees. They are not the access control: every API route checks the session itself (section 5).
+
 ## 7. Google Cloud setup (for the README)
 
 1. Create a project and configure the OAuth consent screen (External, Testing), adding your Google account as a test user.

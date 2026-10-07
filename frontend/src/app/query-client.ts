@@ -19,7 +19,7 @@ const MAX_RETRIES = 2;
  *   does not refetch what was fetched a moment ago, and is refreshed when the
  *   window regains focus.
  */
-export function createQueryClient(): QueryClient {
+export function createQueryClient(options: { retryDelayMs?: number } = {}): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
@@ -27,6 +27,8 @@ export function createQueryClient(): QueryClient {
         refetchOnWindowFocus: true,
         retry: (failureCount, error) =>
           error instanceof ApiError && error.isRetryable && failureCount < MAX_RETRIES,
+        // Set by tests, so that they do not wait out a real backoff.
+        ...(options.retryDelayMs === undefined ? {} : { retryDelay: options.retryDelayMs }),
       },
       mutations: { retry: false },
     },

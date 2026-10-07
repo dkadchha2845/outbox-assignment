@@ -14,6 +14,7 @@ An email job scheduler and dashboard built for the ReachInbox (Outbox Labs) hiri
 | Rate limiting | [docs/RATE_LIMITING.md](docs/RATE_LIMITING.md) |
 | Schema | [docs/DATABASE.md](docs/DATABASE.md) |
 | REST contract | [docs/API_SPEC.md](docs/API_SPEC.md) |
+| Design tokens and how they were measured from the Figma | [docs/DESIGN.md](docs/DESIGN.md) |
 | Decisions and trade-offs | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | Progress | [docs/TASKS.md](docs/TASKS.md) |
 

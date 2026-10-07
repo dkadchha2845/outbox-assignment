@@ -193,6 +193,12 @@ Run from the repository root.
   - Colors read from a screenshot are not the page's colors: captures here are color-managed. To match a Figma color, render a candidate and compare captures (the method is in `docs/DESIGN.md`, section 1).
   - Imports in the frontend have no file extension (bundler resolution); the backend keeps `.js`.
   - Installing a package while the Vite dev server runs leaves its dependency cache stale ("Outdated Optimize Dep"): restart the `web` preview.
+  - Every call to the backend goes through `api` (`frontend/src/services/api.ts`), from a module in `services/`, used by a TanStack Query hook in `hooks/`. No `fetch` in a component. Handle failures as `ApiError`; never show a response body the API did not write.
+  - The session is `useAuth()` and nothing else. Never keep a user, a token, or "signed in" in `localStorage`, `sessionStorage`, or component state. Do not handle `401` in a screen: it is handled once, in `app/providers.tsx`.
+  - "Could not ask the server" is not "signed out". A screen that cannot load shows a retry, not the login page.
+  - Paths come from `paths` (`frontend/src/lib/paths.ts`); routes are added to the table in `app/router.tsx`, inside `RequireAuth` unless a signed-out visitor is meant to see them.
+  - Tests of screens use `renderApp(path)` and `fakeApi(...)` (`frontend/src/test/app.tsx`): the real routes, guards and providers over a replaced `fetch`. An endpoint the test did not set up answers 404, so an unexpected request shows.
+  - A test that checks the page after a query changes must wait for the component to hear of it; asserting straight after the request resolves can pass for the wrong reason.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

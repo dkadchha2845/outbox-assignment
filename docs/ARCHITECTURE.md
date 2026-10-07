@@ -142,7 +142,10 @@ frontend/src/
   styles/            Tailwind entry, design tokens
 ```
 
-- Routing: React Router. `/login`, `/scheduled`, `/sent`, `/emails/:id`, `/compose`. `/` redirects to `/scheduled`.
+- Routing: React Router. `/login`, `/scheduled`, `/sent`, `/emails/:id`, `/compose`. `/` redirects to `/scheduled`. One route table (`app/router.tsx`), with every path written once in `lib/paths.ts`. Scheduled and Sent are inside the shell; the detail view and Compose are full pages, as the Figma draws them; Compose is loaded when first opened.
+- Session: one query on `/api/auth/me` (`hooks/useAuth.ts`) with four states kept apart: loading, authenticated, unauthenticated, and error. A guard around the routes redirects on the second and third and shows a retry on the fourth, because "could not ask" is not "signed out". A `401` on any request is announced by the API client and handled in one place (`app/providers.tsx`): the session and everything fetched under it are dropped from the cache, and the guard shows the login page. Nothing about the session is kept in browser storage. The guard decides what is shown, not what is allowed; the API checks every request.
+- API client: `services/api.ts`. A call resolves with the envelope's `data` or rejects with an `ApiError`; a network failure and a response that is not the API's JSON become an `ApiError` too.
+- Styling: Tailwind 4 whose theme is the design tokens (`styles/tokens.css`, [DESIGN.md](DESIGN.md)); Tailwind's own palette is switched off.
 - Server state: TanStack Query. Lists refetch on the refresh button, on window focus, and on a short interval while the tab is visible. This is UI freshness, unrelated to email scheduling.
 - Forms: React Hook Form with Zod.
 - Rich text: Tiptap, matching the Figma toolbar. The server sanitizes the HTML.

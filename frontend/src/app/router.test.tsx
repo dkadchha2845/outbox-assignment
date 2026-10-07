@@ -3,18 +3,23 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { paths } from '../lib/paths';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
-import { routes } from './router';
+import { fakeApiWithSession, renderApp, TEST_USER } from '../test/app';
 
-const visit = (path: string) => {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} />);
-  return router;
+/** Opens the application at an address, signed in unless told otherwise. */
+const visit = (path: string, signedIn = true) => {
+  fakeApiWithSession(signedIn ? TEST_USER : null);
+  return renderApp(path).router;
 };
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
 describe('the routes', () => {
+  it('/login shows its page to a visitor who is not signed in', async () => {
+    visit(paths.login, false);
+
+    expect(await heading('Login')).toBeInTheDocument();
+  });
+
   it.each([
-    [paths.login, 'Login'],
     [paths.scheduled, 'Scheduled'],
     [paths.sent, 'Sent'],
     [paths.email('0192f3a1-0000-7000-8000-000000000001'), 'Email'],
@@ -57,8 +62,12 @@ describe('the routes', () => {
     expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeInTheDocument();
   });
 
-  it.each([paths.login, paths.compose, paths.email('abc')])('%s has no sidebar', async (path) => {
-    visit(path);
+  it.each([
+    [paths.login, false],
+    [paths.compose, true],
+    [paths.email('abc'), true],
+  ])('%s has no sidebar', async (path, signedIn) => {
+    visit(path, signedIn);
     await screen.findByRole('heading', { level: 1 });
 
     expect(screen.queryByRole('complementary', { name: 'Sidebar' })).not.toBeInTheDocument();

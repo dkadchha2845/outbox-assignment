@@ -1,0 +1,95 @@
+import { render } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { vi } from 'vitest';
+import { AppProviders } from '../app/providers';
+import { createQueryClient } from '../app/query-client';
+import { routes } from '../app/router';
+import type { User } from '../types/api';
+
+/** A signed-in user for tests. */
+export const TEST_USER: User = {
+  id: '0192f3a1-0000-7000-8000-00000000000a',
+  email: 'oliver.brown@domain.io',
+  name: 'Oliver Brown',
+  avatarUrl: null,
+};
+
+export const jsonResponse = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+export const ok = (data: unknown): Response => jsonResponse(200, { success: true, data });
+export const unauthenticated = (): Response =>
+  jsonResponse(401, {
+    success: false,
+    error: { code: 'UNAUTHENTICATED', message: 'You need to log in to do that.' },
+  });
+export const noContent = (): Response => new Response(null, { status: 204 });
+
+type Handler = (init: RequestInit) => Response | Promise<Response>;
+
+export interface FakeApi {
+  /** Replaces or adds the answer to one endpoint, for example `'GET /api/auth/me'`. */
+  on: (endpoint: string, handler: Handler) => void;
+  /** Every request made, as `'GET /api/auth/me'`. */
+  requests: string[];
+  count: (endpoint: string) => number;
+}
+
+/**
+ * Stands in for the backend by replacing `fetch`. An endpoint nobody set up
+ * answers 404 in the API's own shape, so a test finds out about a request it
+ * did not expect. Vitest restores `fetch` after each test.
+ */
+export function fakeApi(initial: Record<string, Handler> = {}): FakeApi {
+  const handlers = new Map(Object.entries(initial));
+  const requests: string[] = [];
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init: RequestInit = {}) => {
+      const endpoint = `${init.method ?? 'GET'} ${url.split('?')[0] ?? url}`;
+      requests.push(endpoint);
+      const handler = handlers.get(endpoint);
+      return Promise.resolve().then(() =>
+        handler
+          ? handler(init)
+          : jsonResponse(404, {
+              success: false,
+              error: { code: 'NOT_FOUND', message: `No test handler for ${endpoint}` },
+            }),
+      );
+    }),
+  );
+
+  return {
+    on: (endpoint, handler) => handlers.set(endpoint, handler),
+    requests,
+    count: (endpoint) => requests.filter((made) => made === endpoint).length,
+  };
+}
+
+/** A backend on which this user is signed in, or nobody is. */
+export function fakeApiWithSession(user: User | null = TEST_USER): FakeApi {
+  return fakeApi({ 'GET /api/auth/me': () => (user ? ok(user) : unauthenticated()) });
+}
+
+/**
+ * The real routes, guards and providers, opened at `path`, in memory. Returns
+ * the router, the query cache, and every address the application was at, in
+ * order, so that a test can tell a redirect from a flash of the wrong page.
+ */
+export function renderApp(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const queryClient = createQueryClient({ retryDelayMs: 0 });
+  const visited: string[] = [router.state.location.pathname];
+  router.subscribe((state) => {
+    if (visited.at(-1) !== state.location.pathname) visited.push(state.location.pathname);
+  });
+
+  const view = render(
+    <AppProviders queryClient={queryClient}>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  );
+
+  return { ...view, router, queryClient, visited };
+}
