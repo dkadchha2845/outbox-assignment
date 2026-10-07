@@ -68,6 +68,10 @@ What differs, on purpose: the Figma shows a received email ("to me"), and this i
 
 **States the Figma does not draw (Phase 15).** Loading is skeleton rows in `surface`, in the real rows' geometry. Empty and error are a centred icon on a `surface` (or `danger-tint`) disc, a 16 px semibold title, a line of `muted` text, and an action drawn as the outlined green button. The Sent view's status filter is three small pills, the active one on `primary-tint` like the active sidebar item; it appears only once something has failed. Page controls are a range ("26–50 of 785") in `muted` and two chevrons in `icon`, at the bottom right, only when there is more than one page.
 
+**Compose (Phase 16).** Measured in the browser on a 1440 px window, against the Figma's frame: title at x = 50 with its centre at y = 35; Send 101 × 36 with its right edge at x = 1424 and the clock to its left; labels at x = 200 and fields at x = 254; the From select 38 high centred at y = 109; the To row from y = 137 to 193 and Subject from 193 to 249, each with a 1 px `line` rule under it; the number boxes 71 × 40 at (372, 259) and (558, 259), the Figma's being at 372 and 556; the editor area from (200, 315), 1040 × 474, on `surface-sunken` with radius 10.
+
+![The Figma's Compose frame above the application's](design/compose-comparison.png)
+
 ## 3. Colors
 
 | Token | Value | Figma element | Notes |

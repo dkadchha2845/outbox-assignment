@@ -1,6 +1,7 @@
-import { ArrowLeft, MailX } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router';
+import { MailX } from 'lucide-react';
+import { useLocation, useParams } from 'react-router';
 import { EmailDetailView } from '../components/emails/EmailDetailView';
+import { PAGE_COLUMN, PageHeader } from '../components/layout/PageHeader';
 import { Avatar } from '../components/layout/UserCard';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -62,21 +63,15 @@ export function EmailDetailPage() {
 
   return (
     <div className="min-h-dvh pb-16">
-      <header className="flex min-h-[4.375rem] items-center gap-1.5 pr-7 pl-3">
-        <Link
-          to={back}
-          aria-label="Back"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface"
-        >
-          <ArrowLeft className="size-6" aria-hidden />
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-title text-ink" title={email?.subject}>
-          {email ? email.subject : query.isPending ? '' : 'Email'}
-        </h1>
-        {auth.status === 'authenticated' ? <Avatar user={auth.user} /> : null}
-      </header>
+      <PageHeader back={back} title={email ? email.subject : query.isPending ? '' : 'Email'}>
+        {auth.status === 'authenticated' ? (
+          <span className="mr-3">
+            <Avatar user={auth.user} />
+          </span>
+        ) : null}
+      </PageHeader>
 
-      <main className="mt-[1.125rem] max-w-[77.5rem] px-6 xl:pr-0 xl:pl-[12.5rem]">
+      <main className={`mt-[1.125rem] ${PAGE_COLUMN}`}>
         {email ? (
           <EmailDetailView email={email} />
         ) : query.isPending ? (

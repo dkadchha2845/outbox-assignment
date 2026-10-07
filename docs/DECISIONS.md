@@ -381,7 +381,16 @@ The rule is that no dependency arrives without a reason. The frontend's, as of P
 | `vitest`, `jsdom`, `@testing-library/*` | The same test runner as the backend, with a DOM, and tests written against what a user sees. | Jest: a second runner and a second configuration. |
 | `eslint-plugin-react-hooks` | The two rules that catch real bugs: hooks called conditionally, and effects with missing dependencies. | |
 
-Added later, each in the task that needs it: React Router, TanStack Query, React Hook Form with Zod, Tiptap, Radix primitives.
+Added later, each in the task that needs it: React Router, TanStack Query, and Radix's dropdown menu (Phases 13 and 14, D-55). For Compose (Phase 16):
+
+| Package | Why | Alternative considered |
+| --- | --- | --- |
+| `react-hook-form`, `@hookform/resolvers` | Seven fields, validated as they are left and again on submit, with server errors set on the field they belong to, without re-rendering the editor on every keystroke elsewhere. | `useState` per field: the touched, error, and submit states written by hand, seven times. |
+| `zod` | The form's rules in one schema that reads like the server's, which is also Zod; the same version as the backend's. | Hand-written checks: the rules would be spread over the handlers. |
+| `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-text-align`, `@tiptap/extensions` | The rich-text editor the Figma draws. The starter kit's formats are the server's allowlist almost exactly; alignment and the placeholder are the two additions. | `contenteditable` with `document.execCommand`: deprecated, and different in every browser. Quill and Lexical would do; Tiptap's output is plain semantic HTML with no classes of its own, which is what the allowlist expects. |
+| `@radix-ui/react-popover` | "Send Later": opens from the clock, traps nothing, closes on Escape and on a click outside, returns focus. | The dropdown menu already here: a menu holds items, and this holds a date field. |
+| `@radix-ui/react-dialog` | The two questions that must be answered before going on: "Discard this email?" and the schedule summary. Focus is kept inside and returned. | `window.confirm`: cannot show the summary the brief asks for, and cannot be styled or tested. |
+| `@radix-ui/react-toast` | "250 emails scheduled", announced politely to a screen reader, after the page has changed. | A hand-written live region: the timing and the announcement are where those go wrong. |
 
 ## D-53 Design tokens are measured from the rendered Figma, and Tailwind's palette is switched off
 

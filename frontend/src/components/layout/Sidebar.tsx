@@ -1,5 +1,5 @@
 import { Clock, Send } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useEmailCounts } from '../../hooks/useEmailCounts';
 import { paths } from '../../lib/paths';
 import type { User } from '../../types/api';
@@ -15,6 +15,7 @@ import { Wordmark } from './Wordmark';
 export function Sidebar({ user }: { user: User }) {
   // If the counts cannot be fetched, the navigation works without them.
   const counts = useEmailCounts().data;
+  const location = useLocation();
 
   return (
     <aside className="w-(--size-sidebar) shrink-0 px-2 pt-5 pb-4" aria-label="Sidebar">
@@ -28,6 +29,8 @@ export function Sidebar({ user }: { user: User }) {
 
       <Link
         to={paths.compose}
+        // So that Compose's back arrow returns to the list it was opened from.
+        state={{ from: `${location.pathname}${location.search}` }}
         className="mt-2.5 flex h-(--size-control) items-center justify-center rounded-full border border-primary text-sm text-primary transition-colors hover:bg-primary-tint"
       >
         Compose

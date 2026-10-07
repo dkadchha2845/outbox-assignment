@@ -1,4 +1,4 @@
-import type { EmailDetail, EmailListItem } from '../types/api';
+import type { EmailDetail, EmailListItem, Sender } from '../types/api';
 
 let counter = 0;
 
@@ -60,5 +60,17 @@ export const aDetail = (overrides: Partial<EmailDetail> = {}): EmailDetail => ({
   failureCode: null,
   createdAt: '2026-10-06T09:00:00.000Z',
   updatedAt: '2026-10-06T09:15:14.000Z',
+  ...overrides,
+});
+
+/** A sender as `GET /api/senders` returns it: the default one, with the system's limits. */
+export const aSender = (overrides: Partial<Sender> = {}): Sender => ({
+  id: '0192f3a1-0000-7000-8000-0000000000aa',
+  email: 'maud.kessler@ethereal.email',
+  displayName: 'Oliver Brown',
+  isDefault: true,
+  isActive: true,
+  limits: { hourlyLimit: 200, minDelayMs: 2000 },
+  bounds: { maxHourlyLimit: 200, minDelayMs: 2000 },
   ...overrides,
 });

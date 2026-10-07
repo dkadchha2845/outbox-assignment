@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 next (`GO PHASE 15 & 16` given 2026-10-07).
+Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 in progress (`GO PHASE 15 & 16` given 2026-10-07): 16.1 done.
 
 ## Rules
 
@@ -41,7 +41,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 13 | Frontend foundation | 6 | COMPLETED |
 | 14 | Auth UI | 5 | COMPLETED |
 | 15 | Dashboard UI | 6 | COMPLETED |
-| 16 | Compose UI | 6 | NOT STARTED |
+| 16 | Compose UI | 6 | IN PROGRESS |
 | 17 | Search UI | 4 | NOT STARTED |
 | 18 | Slack UI | 4 | NOT STARTED |
 | 19 | UX polish | 3 | NOT STARTED |
@@ -979,14 +979,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 16 — Compose UI
 
-### TASK 16.1 — Compose page · NOT STARTED
+### TASK 16.1 — Compose page · COMPLETED
 - **Purpose:** The Figma compose frame.
 - **Depends on:** 14.2.
-- **Files:** `ComposePage.tsx`, form schema.
-- **Notes:** React Hook Form with a Zod schema that mirrors the backend's rules. Leaving with unsaved changes asks for confirmation.
+- **Files:** `frontend/src/pages/ComposePage.tsx`; `frontend/src/components/compose/` (`ComposeForm.tsx`, `compose-schema.ts`, `Field.tsx`, `NumberField.tsx`, `LeaveGuard.tsx`); `frontend/src/components/layout/PageHeader.tsx`; `frontend/src/components/ui/Dialog.tsx`; `frontend/src/services/senders.ts`, `frontend/src/hooks/useSenders.ts`.
+- **Notes:** React Hook Form with a Zod schema that mirrors the backend's rules and takes the chosen sender's limits, so the two numbers are checked against that sender's minimum delay and hourly limit with the bound stated. The senders are fetched before the form is mounted, because they decide its starting values and its limits. A field is checked when it is left and, from then on, as it is typed in. Leaving with something written (a recipient, a subject, a message, or a chosen time; not a changed number) asks first, by the back arrow, a link, or the browser's Back, and the browser asks before the tab is closed. The header is shared with the detail view. In this task Subject and the two numbers work; From, To, the editor, the clock, and Send are drawn as the Figma draws them and disabled, each saying so, until Tasks 16.2 to 16.6 give them their behavior (D-54). New dependencies are recorded in D-52.
 - **Acceptance:** Layout matches the Figma: header with back arrow and actions; From, To, Subject, delay, hourly limit, editor.
-- **Tests:** render test; screenshot comparison.
-- **Done when:** comparison recorded.
+- **Tests:** 51: every rule of the schema at its boundary (29), the starting values, what counts as work; the page's fields and labels, the starting sender and numbers, loading, a failed load with Retry; messages on leaving a field and their removal; the leave question by the arrow, by Back, with Escape, "Keep writing", "Discard", and `beforeunload`. Nineteen deliberate breaks, each failing a test.
+- **Done when:** comparison recorded. Done 2026-10-07: `docs/design/compose-comparison.png`, with the measurements in `DESIGN.md`. Two spacings were corrected after the first measurement (rows were 57 px high, not 56; the number boxes sat 3 px to the left).
 
 ### TASK 16.2 — Subject, body, and sender inputs · NOT STARTED
 - **Purpose:** Content entry.

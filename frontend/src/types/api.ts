@@ -75,3 +75,16 @@ export interface EmailDetail extends EmailListItem {
   createdAt: string;
   updatedAt: string;
 }
+
+/** One of the user's sending identities, from `GET /api/senders`. SMTP credentials are never sent. */
+export interface Sender {
+  id: string;
+  email: string;
+  displayName: string;
+  isDefault: boolean;
+  isActive: boolean;
+  /** What applies to this sender: its own values where it has them, the system's otherwise. */
+  limits: { hourlyLimit: number; minDelayMs: number };
+  /** The system's ceiling and floor, which no sender may exceed. */
+  bounds: { maxHourlyLimit: number; minDelayMs: number };
+}
