@@ -1,4 +1,4 @@
-import type { EmailListItem, PaginationMeta } from '../types/api';
+import type { EmailDetail, EmailListItem, PaginationMeta } from '../types/api';
 import { api } from './api';
 
 /** `GET /api/emails/counts`: how many emails are in each state, for the sidebar. */
@@ -37,4 +37,9 @@ export function listSentEmails(
   signal?: AbortSignal,
 ): Promise<EmailPage> {
   return api.getPage<EmailListItem>('/api/emails/sent', { query: { ...params }, signal });
+}
+
+/** `GET /api/emails/:id`. Rejects with a 404 for an email that is not the user's, or is nobody's. */
+export function getEmail(id: string, signal?: AbortSignal): Promise<EmailDetail> {
+  return api.get<EmailDetail>(`/api/emails/${encodeURIComponent(id)}`, { signal });
 }

@@ -59,6 +59,11 @@ export const COLOR_GROUPS: { title: string; tokens: ColorToken[] }[] = [
 export const TYPE_SAMPLES: { className: string; spec: string; sample: string }[] = [
   { className: 'text-display font-bold tracking-snug', spec: '38 / 700', sample: 'Login' },
   { className: 'text-title', spec: '24 / 400', sample: 'Compose New Email' },
+  {
+    className: 'text-heading font-semibold',
+    spec: '20 / 600',
+    sample: 'Added: heading in a message',
+  },
   { className: 'text-base font-semibold', spec: '16 / 600', sample: 'Amanda Clark' },
   { className: 'text-base', spec: '16 / 400', sample: 'oliver.brown@domain.io' },
   { className: 'text-body', spec: '15 / 400', sample: 'Hey Oliver,' },

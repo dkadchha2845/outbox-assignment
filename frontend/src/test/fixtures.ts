@@ -1,4 +1,4 @@
-import type { EmailListItem } from '../types/api';
+import type { EmailDetail, EmailListItem } from '../types/api';
 
 let counter = 0;
 
@@ -49,3 +49,16 @@ export function aPage<T>(
     meta: { page: meta.page ?? 1, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   };
 }
+
+/** An email as `GET /api/emails/:id` returns it. Sent, unless told otherwise. */
+export const aDetail = (overrides: Partial<EmailDetail> = {}): EmailDetail => ({
+  ...aSentEmail(),
+  bodyHtml: '<p>Thanks for the update, Sarah. <strong>Looks good!</strong></p>',
+  messageId: '<b1946ac9-2f2a@ethereal.email>',
+  previewUrl: 'https://ethereal.email/message/ZxY12abc',
+  attemptCount: 1,
+  failureCode: null,
+  createdAt: '2026-10-06T09:00:00.000Z',
+  updatedAt: '2026-10-06T09:15:14.000Z',
+  ...overrides,
+});

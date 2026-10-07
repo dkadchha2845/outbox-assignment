@@ -30,6 +30,7 @@ describe('cn', () => {
     // Two sizes conflict, and two colors conflict.
     expect(cn('text-sm', 'text-title')).toBe('text-title');
     expect(cn('text-2xs', 'text-label')).toBe('text-label');
+    expect(cn('text-heading', 'text-ink')).toBe('text-heading text-ink');
     expect(cn('text-ink', 'text-primary')).toBe('text-primary');
   });
 

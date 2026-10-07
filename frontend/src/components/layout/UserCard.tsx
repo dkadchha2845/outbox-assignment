@@ -10,7 +10,8 @@ export function initialsOf(name: string): string {
   return (first + last).toUpperCase() || '?';
 }
 
-function Avatar({ user }: { user: User }) {
+/** The user's picture, or their initials on green where there is none. */
+export function Avatar({ user }: { user: User }) {
   // The picture is on Google's servers and may be missing, blocked, or gone.
   const [failed, setFailed] = useState(false);
 

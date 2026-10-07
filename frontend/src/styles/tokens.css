@@ -82,6 +82,9 @@
   --text-body--line-height: 1.5rem;
   --text-base: 1rem; /* 16px: form values, sender name in the detail view */
   --text-base--line-height: 1.5rem;
+  /* Not in the Figma, which shows no heading inside a message. Between `base` and `title`. */
+  --text-heading: 1.25rem; /* 20px: a second-level heading in an email's body */
+  --text-heading--line-height: 1.75rem;
   --text-title: 1.5rem; /* 24px: page titles */
   --text-title--line-height: 2rem;
   --text-display: 2.375rem; /* 38px: "Login" */

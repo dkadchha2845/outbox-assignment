@@ -61,3 +61,17 @@ export interface EmailListItem {
   sender: { id: string; email: string; displayName: string };
   campaignId: string;
 }
+
+/** `GET /api/emails/:id`: a list item, and everything else there is to know about the email. */
+export interface EmailDetail extends EmailListItem {
+  /** Sanitized by the server when the campaign was stored. */
+  bodyHtml: string;
+  /** The ID the SMTP server gave the message. Null until it is sent. */
+  messageId: string | null;
+  /** Where Ethereal shows the message it caught. Null until it is sent. */
+  previewUrl: string | null;
+  attemptCount: number;
+  failureCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

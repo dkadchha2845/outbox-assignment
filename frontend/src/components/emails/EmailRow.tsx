@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { formatFullDateTime, formatRowTime } from '../../lib/date';
 import { paths } from '../../lib/paths';
 import type { EmailListItem } from '../../types/api';
@@ -71,7 +71,10 @@ function sentCells(email: EmailListItem) {
  */
 export function EmailRow({ email, view }: { email: EmailListItem; view: EmailView }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const to = paths.email(email.id);
+  // Where the detail view's back arrow returns to: this list, on this page of it.
+  const state = { from: `${location.pathname}${location.search}` };
   const cells = view === 'scheduled' ? scheduledCells(email) : sentCells(email);
 
   return (
@@ -80,7 +83,7 @@ export function EmailRow({ email, view }: { email: EmailListItem; view: EmailVie
         // A click on the link is the link's. A drag that selected text is not a click.
         if ((event.target as HTMLElement).closest('a')) return;
         if (window.getSelection()?.toString()) return;
-        void navigate(to);
+        void navigate(to, { state });
       }}
       className="h-(--size-row) cursor-pointer border-b border-line-soft transition-colors hover:bg-surface"
     >
@@ -91,7 +94,11 @@ export function EmailRow({ email, view }: { email: EmailListItem; view: EmailVie
       {/* `max-w-0` with `w-full`: the column takes what is left and its text is cut to fit. */}
       <td className="w-full max-w-0 text-sm">
         <div className="flex min-w-0">
-          <Link to={to} className="max-w-[70%] shrink-0 truncate rounded-sm font-medium text-ink">
+          <Link
+            to={to}
+            state={state}
+            className="max-w-[70%] shrink-0 truncate rounded-sm font-medium text-ink"
+          >
             {email.subject}
           </Link>
           {email.preview ? (

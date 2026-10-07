@@ -8,7 +8,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
  */
 const merge = extendTailwindMerge({
   extend: {
-    theme: { text: ['2xs', 'label', 'xs', 'sm', 'body', 'base', 'title', 'display'] },
+    theme: { text: ['2xs', 'label', 'xs', 'sm', 'body', 'base', 'heading', 'title', 'display'] },
   },
 });
 

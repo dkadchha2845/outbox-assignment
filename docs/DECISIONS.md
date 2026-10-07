@@ -405,3 +405,17 @@ Added later, each in the task that needs it: React Router, TanStack Query, React
 - **Reason:** A menu's behavior is where hand-written ones fail: focus goes in and comes back, arrows move, Escape closes, the page behind is inert, and it is announced as a menu. Radix does these, styles nothing, and is what the later popovers and dialogs (Send Later, the schedule summary) will use too. The keyboard path is covered by a test, start to finish.
 - **Trade-off:** jsdom lacks three DOM methods Radix calls, so the test setup supplies stand-ins; and a query made while the menu is open must pass `hidden: true` to see the page behind it, which Radix has rightly hidden from assistive technology.
 
+## D-56 An email's body is rebuilt from an allowlist, never inserted as HTML
+
+- **Options:** `dangerouslySetInnerHTML`, trusting the server's sanitizer; the same with a second sanitizer in the browser (DOMPurify); a sandboxed `iframe` with `srcdoc`, which is what the task's note had in mind; parsing the HTML into an inert document and building React elements from it.
+- **Chosen:** The last (`frontend/src/components/emails/EmailBody.tsx`). `DOMParser` gives a document that is not part of the page, in which nothing runs and nothing loads. The page is given React elements made from it: the sixteen tags the server allows, an `href` on a link only if it parses as http, https, or mailto, and of all styling only the alignment of a paragraph or heading, as a class. No other attribute is ever read.
+- **Reason:** The server cleans the HTML before storing it, and the detail view should not depend on that being perfect forever. With no `innerHTML` anywhere, markup that got past the server has no way onto the page: there is nothing for an event handler, a `style`, an image, or a `javascript:` address to arrive through. A sandboxed frame gives a similar guarantee but cannot size itself to its content without `allow-same-origin`, needs the application's fonts and styles copied into it, and is not rendered by jsdom, so its content could not be tested; this is sixty lines, needs no dependency, and has 32 tests, most of them hostile input.
+- **Trade-off:** The allowlist is written twice, here and in `backend/src/modules/campaigns/html.ts`. If the server's grows, a new tag is shown as its text until this one is extended. That is the safe direction to be wrong in.
+
+## D-57 Where a list is, is in the address
+
+- **Options:** Page number and filter in component state; in the address (`?page=2`, `?status=failed`).
+- **Chosen:** The address. The page arrows and the filter are links.
+- **Reason:** A reload, the Back button, a bookmark, and a link sent to someone else all keep the place. The detail view's back arrow returns to the page of the list it was opened from, because the row passes that address along. Nothing has to be synchronised: the address is the state.
+- **Trade-off:** An address can name a page that no longer exists, because the worker empties the Scheduled list while someone looks at it. The list corrects the address, in place, to the last page there is.
+

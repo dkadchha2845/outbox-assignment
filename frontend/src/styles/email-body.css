@@ -1,0 +1,92 @@
+/*
+ * The body of an email: the one place this application shows text that it
+ * did not write. Tailwind's reset removes what a browser gives paragraphs,
+ * headings, lists, and quotes; this gives it back, from the tokens.
+ *
+ * The detail view (EmailBody.tsx) and the editor in Compose use the same
+ * class, so a message looks while it is written as it will when it is read.
+ * The elements styled are exactly the ones the server's allowlist lets
+ * through (backend/src/modules/campaigns/html.ts).
+ */
+@layer components {
+  .email-body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--color-ink);
+    /* An address or a link with no spaces must not push the page wide. */
+    overflow-wrap: anywhere;
+  }
+
+  /* 20px between blocks, as between the paragraphs of the Figma's message. */
+  .email-body > * + * {
+    margin-top: 1.25rem;
+  }
+
+  /* An empty paragraph is a blank line the writer left, and keeps its height. */
+  .email-body p:empty {
+    min-height: var(--text-body--line-height);
+  }
+
+  .email-body h1 {
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .email-body h2 {
+    font-size: var(--text-heading);
+    line-height: var(--text-heading--line-height);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .email-body h3 {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .email-body strong,
+  .email-body b {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .email-body a {
+    color: var(--color-primary-strong);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .email-body ul,
+  .email-body ol {
+    padding-left: 1.5rem;
+  }
+
+  .email-body ul {
+    list-style: disc;
+  }
+
+  .email-body ol {
+    list-style: decimal;
+  }
+
+  .email-body li + li,
+  .email-body li > ul,
+  .email-body li > ol {
+    margin-top: 0.25rem;
+  }
+
+  /* The editor wraps a list item's text in a paragraph; it is still one line of a list. */
+  .email-body li > p + p {
+    margin-top: 0.25rem;
+  }
+
+  .email-body blockquote {
+    border-left: 2px solid var(--color-line);
+    padding-left: 1rem;
+    color: var(--color-ink-soft);
+  }
+
+  .email-body blockquote > * + * {
+    margin-top: 1.25rem;
+  }
+}

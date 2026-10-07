@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 to 15.5 done.
+Last updated: 2026-10-07 · Phases 0 to 15 complete. Phase 16 next (`GO PHASE 15 & 16` given 2026-10-07).
 
 ## Rules
 
@@ -40,7 +40,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 12 | Bull Board | 3 | COMPLETED |
 | 13 | Frontend foundation | 6 | COMPLETED |
 | 14 | Auth UI | 5 | COMPLETED |
-| 15 | Dashboard UI | 6 | IN PROGRESS |
+| 15 | Dashboard UI | 6 | COMPLETED |
 | 16 | Compose UI | 6 | NOT STARTED |
 | 17 | Search UI | 4 | NOT STARTED |
 | 18 | Slack UI | 4 | NOT STARTED |
@@ -964,14 +964,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 8: the component with and without an action; both views with no emails; Compose followed to `/compose`; not shown while loading; each filter's own wording. Six deliberate breaks, each failing a test.
 - **Done when:** verified in the browser. Done 2026-10-07: signed in as a user with no emails on the test-mode backend, `/scheduled` showed "Nothing scheduled" with a Compose link and `/sent` showed "Nothing sent yet", both with the sidebar counts at 0.
 
-### TASK 15.6 — Error states and email detail · NOT STARTED
+### TASK 15.6 — Error states and email detail · COMPLETED
 - **Purpose:** Recoverable failures; FR-26.
 - **Depends on:** 15.2, 15.3.
-- **Files:** `ErrorState.tsx`, error boundary, `EmailDetailPage.tsx`.
-- **Notes:** The body is rendered from the server's sanitized HTML inside a sandboxed container. Archive, star, and delete icons per the answers to OQ-2 and OQ-3.
+- **Files:** `frontend/src/components/ui/ErrorState.tsx`, `ErrorBoundary.tsx`; `frontend/src/pages/EmailDetailPage.tsx`; `frontend/src/components/emails/EmailDetailView.tsx`, `EmailBody.tsx`, `DeliveryFacts.tsx`; `frontend/src/styles/email-body.css`.
+- **Notes:** A list that cannot be loaded says what the server said, gives the request ID, and offers Retry; one that has rows and cannot be refreshed keeps them and says they may be stale. The boundary is inside the shell, so a screen that throws leaves the sidebar, and is reset by going elsewhere. The body is not inserted as HTML and not put in a frame: it is parsed into an inert document and rebuilt as React elements from the server's allowlist (D-56). Star, archive, delete, and attachments are left out (OQ-2, OQ-3). The back arrow returns to the page of the list the email was opened from (D-57). An open detail view of an email that has not finished is refreshed on the lists' interval and turns to "Sent" by itself.
 - **Acceptance:** A failed list request shows a message and Retry; a render error is caught by the boundary; the detail page matches the Figma and links to the Ethereal preview.
-- **Tests:** failed request, retry, boundary, detail render, not-found detail.
-- **Done when:** verified by stopping the API.
+- **Tests:** 82: failed requests for both lists (retries, the server's words, the request ID, Retry, no connection, an answer that is not the API's, a refusal that is not retried), a failed refresh, a session that ended; the boundary alone and inside the shell; the body renderer (32, most of them hostile input: scripts, handlers, images, frames, `javascript:` and seven other addresses, styles, forms, comments); the detail page for sent, scheduled, moved, being sent, and failed emails, the back arrow, loading, not found, a refused ID, and a server failure. Thirty-five deliberate breaks; four survived at first, one of them an equivalent change, and three tests were tightened.
+- **Done when:** verified by stopping the API. Done 2026-10-07 on the test-mode backend: with the API stopped, the Scheduled list kept its 25 rows and said "Could not refresh this list. It may be out of date.", and the Sent list, not yet loaded, showed "Could not load sent and failed emails" with Retry and the sidebar still there; after the API was started again the Sent list loaded on its next interval (`502` then `200`) before Retry was pressed, so Retry itself is covered by the tests and not by this check. The detail page was opened from the lists for a sent email (body with a list and a link, "Sent" with its time, the facts, and a working Ethereal preview link) and for a failed one (the note with the worker's reason; back arrow to `/sent?status=failed`); an unknown ID (`404`) and a malformed one (`422`) both showed "This email does not exist". Comparison with the Figma: `docs/design/detail-comparison.png`. After Phase 15: 301 frontend tests; typecheck, lint, format, and build clean. The backend was not touched in this phase and its suite was not rerun.
 
 **STOP.**
 

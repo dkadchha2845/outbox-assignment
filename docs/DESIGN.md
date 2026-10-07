@@ -60,6 +60,14 @@ What differs, on purpose: the avatar is whatever Google supplies (initials if th
 
 What differs, on purpose: the star at the end of the Figma's row is left out (PRD, OQ-3), and its place holds the one required value the Figma's row does not show: the status on a scheduled row ("Scheduled", "Sending", "Rescheduled"), the time on a sent one. The Figma's rows name a person; the application has only the address, so that is what follows "To:". A failed email has a "Failed" pill in `danger` on `danger-tint`, which the Figma does not draw.
 
+**Email detail (Phase 15).** A real email sent through Ethereal, with the generated mailbox replaced by a sample address for the capture. Measured in the browser against the Figma's frame: back arrow at x = 16 (Figma 17) and the title at x = 50 (51) with its centre at y = 35; the user's picture at the top right; the initial avatar 40 px at (200, 88); the sender's name at x = 256 with its centre at y = 100 and the line under it at y = 128; the date right-aligned at x = 1240; the body from x = 256, its first line at y = 162 to 186, 20 px between paragraphs.
+
+![The Figma's detail view above the application's](design/detail-comparison.png)
+
+What differs, on purpose: the Figma shows a received email ("to me"), and this is one the user sent, so the line names the recipient and the right-hand side carries its status with the date. Star, archive, and delete are left out (PRD, OQ-3), and so are attachments (OQ-2). Under the body is a "Delivery" section the Figma has no counterpart for: status, times, attempts, message ID, and the link to the message on Ethereal (FR-26). A failed email has a `danger-tint` note above its body with the reason.
+
+**States the Figma does not draw (Phase 15).** Loading is skeleton rows in `surface`, in the real rows' geometry. Empty and error are a centred icon on a `surface` (or `danger-tint`) disc, a 16 px semibold title, a line of `muted` text, and an action drawn as the outlined green button. The Sent view's status filter is three small pills, the active one on `primary-tint` like the active sidebar item; it appears only once something has failed. Page controls are a range ("26–50 of 785") in `muted` and two chevrons in `icon`, at the bottom right, only when there is more than one page.
+
 ## 3. Colors
 
 | Token | Value | Figma element | Notes |
@@ -94,6 +102,7 @@ The Figma shows no hover, focus, disabled, or error state, and no failed email. 
 | `primary-strong` | `#088531` | Hover and pressed states of green controls | `primary`, darkened. |
 | `danger` | `#c3370f` | Failed emails, validation errors | The time pill's red: the only red in the design. |
 | `danger-tint` | `#fdece7` | Background of an error message | `danger` at low strength. |
+| `text-heading` | 20 / 28 | A second-level heading inside an email's body | Between `text-base` and `text-title`. The Figma shows no heading in a message. |
 
 Focus is shown with a 2 px `primary` outline on keyboard focus only.
 

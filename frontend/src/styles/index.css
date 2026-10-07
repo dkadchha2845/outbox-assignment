@@ -6,3 +6,5 @@
 /* Inter, the design's typeface, served from this origin: no request leaves for a font host. */
 @import '@fontsource-variable/inter';
 @import './tokens.css';
+/* How an email's body is set, in the detail view and in the editor alike. */
+@import './email-body.css';
