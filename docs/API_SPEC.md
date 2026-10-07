@@ -72,7 +72,7 @@ Counted in Redis. General API: 300 requests per minute per session. `POST /api/e
 | Method | Path | Response |
 | --- | --- | --- |
 | GET | `/health` | `200` if the process is up. |
-| GET | `/ready` | `200` when PostgreSQL and Redis respond; `503` otherwise. Reports Elasticsearch status but does not fail on it. |
+| GET | `/ready` | `200` when PostgreSQL and Redis respond; `503` otherwise. Reports Elasticsearch as `up` or `down` in `checks.elasticsearch` but does not fail on it: without it only search is unavailable. |
 
 ## 3. Authentication
 
@@ -280,19 +280,55 @@ The list item plus `bodyHtml` (sanitized), `messageId`, `previewUrl`, `attemptCo
 
 ### `GET /api/search/emails`
 
-Backed by Elasticsearch. Always filtered to the caller's emails.
+Backed by Elasticsearch. Always filtered to the caller's emails; there is no parameter that changes that.
 
 | Query | Meaning |
 | --- | --- |
-| `q` | Free text over recipient, subject, and body. Optional if a filter is given. |
+| `q` | Free text over recipient, subject, and body, at most 200 characters. Every word must be found, each in any of the three; the last word may be unfinished (`invo` finds `invoice`). An address is found whole, by any of its parts (`acme`, `acme.com`), or by the beginning of a part (`joh`). |
 | `status` | One or more of `scheduled`, `processing`, `sent`, `failed`, comma-separated. |
 | `senderId` | Filter by sender. |
-| `from`, `to` | ISO 8601 bounds on `scheduledAt`. |
+| `from`, `to` | ISO 8601 bounds on `scheduledAt`, with an offset or `Z`, both inclusive. |
 | `page`, `pageSize` | As above. `page × pageSize` may not exceed 10,000. |
 
-Response: the list item shape plus `highlights` (`subject`, `body` fragments) per item, with pagination `meta`.
+At least one of `q`, `status`, `senderId`, `from`, `to` is required. Unknown parameters are ignored.
 
-`503 SEARCH_UNAVAILABLE` when Elasticsearch cannot be reached. The list endpoints above do not depend on Elasticsearch and keep working.
+Response: `200` with the list item shape plus `highlights` per item, and pagination `meta`. With `q`, results are ordered by relevance (a match in the address counts most, then the subject, then the body), then newest planned first; without it, newest planned first.
+
+```json
+{
+  "id": "0192...",
+  "recipient": "john.smith@acme.com",
+  "subject": "Meeting follow-up",
+  "preview": "Hi, just following up on our meeting last week.",
+  "status": "scheduled",
+  "scheduledAt": "2026-11-01T10:00:00.000Z",
+  "deferredUntil": null,
+  "sentAt": null,
+  "failedAt": null,
+  "failureReason": null,
+  "sender": { "id": "0192...", "email": "oliver@ethereal.email", "displayName": "Oliver" },
+  "campaignId": "0192...",
+  "highlights": {
+    "subject": [
+      { "text": "Meeting", "match": true },
+      { "text": " follow-up", "match": false }
+    ],
+    "body": [
+      [
+        { "text": "Hi, just following up on our ", "match": false },
+        { "text": "meeting", "match": true },
+        { "text": " last week.", "match": false }
+      ]
+    ]
+  }
+}
+```
+
+`highlights.subject` is the whole subject cut into segments, present when something in it matched. `highlights.body` is up to two excerpts. The segments are plain text, never HTML: render each as text and style the ones with `match: true`. `highlights` is `{}` when there is no `q`.
+
+Search is eventually consistent: a change shows here when its index job has run, normally within a second or two. The lists above come from PostgreSQL and are always current.
+
+Errors: `422 VALIDATION_ERROR` (nothing to search for, an unknown status, a malformed date, `from` after `to`, or a page past the 10,000 limit); `503 SEARCH_UNAVAILABLE` with `Retry-After` when Elasticsearch cannot answer. The list endpoints above do not depend on Elasticsearch and keep working.
 
 ## 9. Slack
 

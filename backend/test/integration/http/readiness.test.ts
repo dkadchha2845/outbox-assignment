@@ -1,7 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from '../../../src/db/client.js';
+import { createSearchClient } from '../../../src/modules/search/client.js';
 import { useTestApp } from '../../helpers/app.js';
+import { testConfig } from '../../helpers/config.js';
 import { dataOf, errorOf } from '../../helpers/http.js';
 import { unreachableRedis } from '../../helpers/redis.js';
 
@@ -15,8 +17,31 @@ describe('GET /ready', () => {
       expect(response.status).toBe(200);
       expect(dataOf(response)).toEqual({
         status: 'ready',
-        checks: { database: 'up', redis: 'up' },
+        checks: { database: 'up', redis: 'up', elasticsearch: 'up' },
       });
+    });
+  });
+
+  describe('with Elasticsearch unreachable', () => {
+    const { app } = useTestApp({
+      overrides: {
+        searchClient: createSearchClient({
+          ...testConfig().elasticsearch,
+          // A port nothing listens on.
+          url: 'http://127.0.0.1:9',
+        }),
+      },
+    });
+
+    it('is still ready, and says that Elasticsearch is down', async () => {
+      const response = await request(app).get('/ready');
+
+      expect(response.status).toBe(200);
+      expect(dataOf(response)).toEqual({
+        status: 'ready',
+        checks: { database: 'up', redis: 'up', elasticsearch: 'down' },
+      });
+      expect(response.text).not.toMatch(/127\.0\.0\.1|ECONNREFUSED/);
     });
   });
 

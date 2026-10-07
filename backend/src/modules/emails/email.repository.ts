@@ -198,9 +198,14 @@ export interface EmailRepository {
     limit: number;
   }): Promise<EmailForIndexing[]>;
 
-  /** One page of every email there is, in ID order, after `afterId`. For rebuilding the index. */
+  /**
+   * One page of every email there is, in ID order, after `afterId`. For
+   * rebuilding the index. With `changedSince`, only emails changed at or after
+   * that time.
+   */
   pageAllForIndexing(options: {
     afterId?: string | undefined;
+    changedSince?: Date | undefined;
     limit: number;
   }): Promise<EmailForIndexing[]>;
 
@@ -371,9 +376,12 @@ export function createEmailRepository(db: Database): EmailRepository {
       });
     },
 
-    pageAllForIndexing({ afterId, limit }) {
+    pageAllForIndexing({ afterId, changedSince, limit }) {
       return db.email.findMany({
-        where: afterId ? { id: { gt: afterId } } : {},
+        where: {
+          ...(afterId ? { id: { gt: afterId } } : {}),
+          ...(changedSince ? { updatedAt: { gte: changedSince } } : {}),
+        },
         orderBy: { id: 'asc' },
         take: limit,
         select: indexingSelect,

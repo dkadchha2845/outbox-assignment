@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Tasks 11.1 to 11.5 complete, Task 11.6 in progress.
+Last updated: 2026-10-07 · Phases 0 to 11 complete. Phase 12 (Bull Board) in progress: Task 12.1 in progress.
 
 ## Rules
 
@@ -36,8 +36,8 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 8 | Reliability | 5 | COMPLETED |
 | 9 | Rate limiting | 6 | COMPLETED |
 | 10 | Slack | 6 | COMPLETED |
-| 11 | Elasticsearch | 6 | IN PROGRESS |
-| 12 | Bull Board | 3 | NOT STARTED |
+| 11 | Elasticsearch | 6 | COMPLETED |
+| 12 | Bull Board | 3 | IN PROGRESS |
 | 13 | Frontend foundation | 6 | NOT STARTED |
 | 14 | Auth UI | 5 | NOT STARTED |
 | 15 | Dashboard UI | 6 | NOT STARTED |
@@ -760,14 +760,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** AT-9, 42 tests against the real Elasticsearch: nine ways to find an address and the ways not to; subject and body; words across fields; ranking; status, date range (with a time zone), sender, and combinations; two-user isolation, including eleven attempts to reach the other user's emails through extra parameters, their sender's ID, and query syntax; the result shape compared with the list endpoint's row; markup in a subject returned as text; pages without repeats and the 10,000 cap; eight invalid requests; `401`; `503 SEARCH_UNAVAILABLE` with the lists still working and the search text absent from the log. Plus 25 unit tests of the request that is built. Nineteen deliberate breaks; eighteen failed a test at once, and one (returning the owner's ID in `_source`) had no test until the unit tests were written.
 - **Done when:** AT-9 passes.
 
-### TASK 11.6 — Error and recovery handling · IN PROGRESS
+### TASK 11.6 — Error and recovery handling · COMPLETED
 - **Purpose:** Search failure stays contained.
 - **Depends on:** 11.5.
-- **Files:** `backend/scripts/reindex.ts`, error mapping, `/ready`.
-- **Notes:** Index jobs get a longer retry schedule than email jobs. Reindex writes to a new index and swaps the alias.
+- **Files:** `backend/src/modules/search/reindex.ts`, `backend/scripts/reindex.ts`, `backend/src/http/routes/health.ts`, `backend/src/server.ts`; tests `backend/test/integration/search/{reindex,processes}.test.ts`, `backend/test/acceptance/search-outage.{shared,test,docker.test}.ts`, `backend/test/helpers/tcp-proxy.ts`, `backend/test/integration/http/readiness.test.ts`.
+- **Notes:** Index jobs get ten tries over about an hour, against an email job's four over a few minutes. Reindex fills a new index, moves the alias in one atomic request, writes again whatever changed during the run, and deletes the old index; a run that fails part way changes nothing and removes its half-filled index (D-50). `/ready` reports Elasticsearch as up or down and never fails on it. The API creates the index at startup without waiting and without failing if Elasticsearch is away. The outage scenario is one test body run two ways: with the network to Elasticsearch cut by a TCP relay, in every run, and with the container really stopped and started, on request (D-49).
 - **Acceptance:** With Elasticsearch stopped: scheduling and sending succeed, search returns `503`; after restart, index jobs catch up; `search:reindex` rebuilds from PostgreSQL.
-- **Tests:** stop the container in a test, assert behavior, start it, assert catch-up; reindex into an empty index.
-- **Done when:** tests pass.
+- **Tests:** outage: five emails scheduled and sent on the first try, lists working, search `503` in under four seconds, `/ready` `200` with `elasticsearch: down`, six index jobs failing and retrying with none lost; then all six complete and search returns the five as sent. Passed with the network cut, and on 2026-10-07 with `docker compose stop elasticsearch` and `start` (`npm run test:outage -w backend`, 17 s; the container was up 13 seconds afterwards). Reindex, 8 tests: into nothing, over a drifted index, during changes, twice, over an index Elasticsearch made up, and failing part way. Processes, 5 tests: the API creating the index, leaving it alone, and starting without Elasticsearch; the script exiting 0, and 1 with nothing from the emails in its output. Ten deliberate breaks, each failing a test.
+- **Done when:** tests pass. Full suite after Phase 11: 1449 passed, 6 skipped (the live Ethereal tests; the container outage test is also skipped in a plain run).
 
 **STOP.**
 
@@ -775,7 +775,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 12 — Bull Board
 
-### TASK 12.1 — Bull Board · NOT STARTED
+### TASK 12.1 — Bull Board · IN PROGRESS
 - **Purpose:** Live queue visibility.
 - **Depends on:** 6.1.
 - **Files:** `backend/src/http/routes/admin.ts`.

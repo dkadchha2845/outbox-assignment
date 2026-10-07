@@ -140,12 +140,9 @@ export function createApp(deps: AppDependencies): Express {
   });
   const slackController = createSlackController({ config, slack: slackService, logger });
 
+  const searchClient = deps.searchClient ?? createSearchClient(config.elasticsearch);
   const searchController = createSearchController(
-    createSearchService({
-      client: deps.searchClient ?? createSearchClient(config.elasticsearch),
-      alias: config.elasticsearch.index,
-      logger,
-    }),
+    createSearchService({ client: searchClient, alias: config.elasticsearch.index, logger }),
   );
 
   const emailRepository = createEmailRepository(deps.db);
@@ -172,7 +169,7 @@ export function createApp(deps: AppDependencies): Express {
 
   // Probes come from infrastructure, not browsers: no CORS, no limits, no
   // cookies, and no access-log line every few seconds.
-  app.use(healthRouter({ db: deps.db, redis: deps.redis }));
+  app.use(healthRouter({ db: deps.db, redis: deps.redis, search: searchClient }));
 
   app.use(requestLogger(logger));
   app.use(corsPolicy(config));

@@ -17,3 +17,19 @@ export function liveEtherealTestsEnabled(): boolean {
   testDatabaseUrl();
   return ['1', 'true', 'yes'].includes((process.env.LIVE_ETHEREAL_TESTS ?? '').toLowerCase());
 }
+
+/**
+ * Whether the tests that really stop and start the Elasticsearch container
+ * should run:
+ *
+ *   npm run test:outage -w backend
+ *
+ * (which sets DOCKER_OUTAGE_TESTS=1). They take the container away from
+ * everything else on the machine for half a minute, so they are off unless
+ * asked for. The same scenario runs in every `npm test` with a network cut in
+ * place of the stop (search-outage.test.ts).
+ */
+export function dockerOutageTestsEnabled(): boolean {
+  testDatabaseUrl();
+  return ['1', 'true', 'yes'].includes((process.env.DOCKER_OUTAGE_TESTS ?? '').toLowerCase());
+}

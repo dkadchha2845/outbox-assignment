@@ -1,6 +1,6 @@
 # Queue Design
 
-Status: `email-send` and `notifications` implemented (Phases 6 to 10); `search-index` is Phase 11 · 2026-10-07 · BullMQ 6 on Redis 7
+Status: all three queues implemented (Phases 6 to 11) · 2026-10-07 · BullMQ 6 on Redis 7
 
 ## 1. Queues
 
@@ -229,6 +229,27 @@ The notifications worker is a second BullMQ `Worker` in the same process as the 
 
 A `429` from Slack with `Retry-After` moves the job to delayed with `deferJob`, the same helper the email worker uses for the rate limiter, so no worker sleeps and no attempt is used.
 
-## 14. What this design does not use
+## 14. The `search-index` queue
+
+```ts
+// index-campaign   jobId: `index-campaign-${campaignId}`
+interface IndexCampaignJobData { campaignId: string }
+// index-emails     no custom job ID
+interface IndexEmailsJobData { emailIds: string[] }
+```
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Producers | the API (one `index-campaign` per schedule request) and the `email-send` processor (one `index-emails` per send, failure, or deferral), through `createSearchIndexJobs` | Each add has a two-second limit and comes after the database commit. A failure to add is logged and nothing else changes. |
+| Consumer | `createSearchIndexWorker`, in the worker process, concurrency 4 | Each job is one or two bulk requests. |
+| Attempts | 10, exponential backoff from 7 s: about an hour in all | Far more patient than an email job, because nothing is lost by waiting. An hour without Elasticsearch should end with the index caught up, not with failed jobs. |
+| `removeOnComplete` | an hour, at most 1,000 | There is one per change to every email; the index is the record. |
+| `removeOnFail` | a week | A job that used up its hour stays visible on the dashboard until `npm run search:reindex` has put the index right. |
+
+The campaign job has an ID made from the campaign, so a repeated schedule request adds nothing. The email jobs have none: each change is news, and two jobs for one email are put in order by the index, not by the queue. Every write carries the row's `version` as an external version, and Elasticsearch refuses one that is not newer than what it holds; the worker counts that refusal as success. So jobs may run late, twice, or in any order, and the index ends the same.
+
+What a job stores when it fails is a description of the failure and nothing from the emails ([ELASTICSEARCH.md](ELASTICSEARCH.md#3-indexing)).
+
+## 15. What this design does not use
 
 No cron library, no BullMQ cron patterns or repeatable jobs, no `setInterval`, no database polling for due emails, and no in-process timers holding the schedule.

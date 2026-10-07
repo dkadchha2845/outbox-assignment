@@ -119,6 +119,8 @@ Run from the repository root.
 | `npm run db:generate -w backend` | Regenerate the Prisma client (also runs on `npm install`). |
 | `npm run db:deploy -w backend` | Apply migrations to `DATABASE_URL`. |
 | `npm run db:diff -w backend` | Exit non-zero if the database and `schema.prisma` differ. Run after any migration. |
+| `npm run search:reindex -w backend` | Rebuild the search index from PostgreSQL into a new index and switch the alias to it. Safe while the application is running. |
+| `npm run test:outage -w backend` | The Elasticsearch outage test with the container really stopped and started. Takes Elasticsearch away from everything else for about half a minute; a plain `npm test` runs the same scenario with the network cut instead. |
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 
 | `npm run dev -w backend` | Start the API with reload (reads the root `.env`). |
@@ -168,6 +170,15 @@ Run from the repository root.
   - The email worker never calls Slack. It calls `alerts.limitReached(...)`, which adds a job to the `notifications` queue; a failure there must not stop the email.
   - The only place the alert job ID format is written is `rateLimitAlertJobId` (`src/queues/names.ts`).
   - Tests use `useSlackStub()` (`test/helpers/slack-stub.ts`): the real client over real HTTP against a local stand-in. Passing them shows what we send, not that Slack accepts it; say so in reports.
+- Search (Phase 11):
+  - Elasticsearch is reached only through the alias (`config.elasticsearch.index`), and every write passes `require_alias`. Never write to a concrete index name except in the reindex.
+  - A search request is built only by `buildSearchRequest(userId, params)` (`src/modules/search/query.ts`), which writes the user filter itself. Never build a query elsewhere, and never put user text anywhere but in a query's value.
+  - Never log, rethrow, or store an Elasticsearch error object: it carries the request, and the request carries emails. Use `describeSearchError(error)`; in a job, throw `SearchIndexJobError`.
+  - After changing an email's row, tell the index with `searchIndex.emailsChanged([id])`, after the commit, inside a try/catch that only logs. Indexing is never part of scheduling or sending.
+  - Jobs carry IDs; the indexer reads the row and writes it with its `version` as an external version. Any new write to an email row must go through a repository method that increments `version`.
+  - Highlights leave the API as `{ text, match }` segments. Never return HTML built from email content.
+  - A mapping change means raising `INDEX_VERSION` and running `npm run search:reindex -w backend`.
+  - Tests use `useTestSearch()` (`test/helpers/search.ts`): the real Elasticsearch, alias `emails-test`, emptied before each test. To take Elasticsearch away in a test, put the client behind `startTcpProxy` (`test/helpers/tcp-proxy.ts`) and `cut()` it.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

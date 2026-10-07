@@ -329,3 +329,32 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Chosen:** (b), using BullMQ's `attemptsStarted`.
 - **Reason:** With (a) the unique constraint guaranteed one row and not one message: two jobs for a window running at the same moment both found `PENDING` and both posted. That cannot happen while the job ID layer holds, but each layer is meant to be enough alone. Found by breaking the job ID on purpose.
 - **Trade-off:** If the job that made the record is lost for good before posting (removed by hand, say), no other job will take the alert over. It stays `PENDING`, which is visible, and nothing is posted.
+
+## D-47 The Elasticsearch client is pinned to the server's major version
+
+- **Options:** `@elastic/elasticsearch` 9.x (the latest); 8.19.2.
+- **Chosen:** 8.19.2, with Elasticsearch 8.19.23 in Compose.
+- **Reason:** The client declares its own major version in the `Accept` and `Content-Type` headers of every request, and an 8.x server refuses a 9.x client's. The official client is used, not `fetch`, because it carries the typed request and response shapes and classifies connection and timeout errors, which the error handling here is built on.
+- **Trade-off:** Moving to Elasticsearch 9 means bumping both together.
+
+## D-48 Search highlights are returned as text segments, not HTML
+
+- **Options:** (a) Let Elasticsearch wrap matches in `<em>` and render the fragment as HTML in the dashboard. (b) The same with Elasticsearch's HTML encoder switched on. (c) Mark matches with two characters that cannot occur in the text, and have the API return an array of `{ text, match }`.
+- **Chosen:** (c). The marks are U+E000 and U+E001, private-use code points, removed from every field at indexing time.
+- **Reason:** A subject or a body is text written by a user and sent to someone else's dashboard only in the sense that it is their own, but (a) turns it into markup the moment it is highlighted, and the usual fix for that is `dangerouslySetInnerHTML` plus trust in an encoder two systems away. With (c) there is no HTML at any point: the dashboard renders strings, and React escapes them like any other. The property is local and testable: the segments of a subject always join back to exactly the subject.
+- **Trade-off:** The client has slightly more to do than setting `innerHTML`, and the format is ours, not Elasticsearch's.
+
+## D-49 The outage scenario runs with the network cut in every test run, and with the container stopped on request
+
+- **Options:** (a) Stop and start the Elasticsearch container inside the normal suite. (b) Point the client at a dead port. (c) Put a TCP relay in front of the real Elasticsearch that a test can cut and restore, and keep the container version as an opt-in run of the same test body.
+- **Chosen:** (c).
+- **Reason:** (a) is the most literal, but the container is shared by every test file: a failure between stop and start leaves everything after it failing for an unrelated reason, and it needs Docker access that a CI job with service containers does not have. (b) cannot show recovery, which is the half that matters. With (c) the application sees refused connections and broken sockets, then a working service again, with real retries in between, and the scenario is written once (`search-outage.shared.ts`) so the two runs cannot drift apart. The container run exists so that the claim "with Elasticsearch stopped" has been exercised as stated: `npm run test:outage -w backend`.
+- **Trade-off:** The everyday run does not prove that Elasticsearch itself comes back with its data after a restart. The on-request run does.
+
+## D-50 Reindexing writes a new index and moves the alias; it never edits the one in use
+
+- **Options:** Delete and refill the index in place; update documents in place; or fill a new index and switch the alias.
+- **Chosen:** The third, followed by a second pass over every email changed since the run began.
+- **Reason:** In place, searches see a partly filled index for as long as the run takes, and a document that should no longer exist is never removed. With a new index, searches see the old one, whole, until one atomic `_aliases` request, and then the new one, whole; a failed run changes nothing. The second pass is needed because, during the run, the index worker is still writing changes through the alias to the old index.
+- **Trade-off:** Twice the disk space for the length of the run. And a change committed in the instant between the catch-up read and the end of the run reaches the new index only through its own index job, which is the normal path anyway.
+

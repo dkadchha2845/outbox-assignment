@@ -41,12 +41,14 @@ export function useTestApp(
     overrides?: Partial<AppDependencies>;
     /** Attempts per job and the first backoff, for tests that need retries to happen quickly. */
     queue?: { attempts?: number; backoffMs?: number };
+    /** The same for the search-index queue. By default three quick tries. */
+    searchIndexQueue?: { attempts?: number; backoffMs?: number };
   } = {},
 ): TestApp {
   const db = useTestDatabase();
   const redis = useTestRedis();
   const { queue } = useTestQueue(options.queue);
-  const { queue: searchIndexQueue } = useTestSearchIndexQueue();
+  const { queue: searchIndexQueue } = useTestSearchIndexQueue(options.searchIndexQueue);
   const logs = captureLogs();
   const config = options.configure ? options.configure(testConfig()) : testConfig();
 
