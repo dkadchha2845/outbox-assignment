@@ -21,6 +21,11 @@ export function testEnv(overrides: Record<string, string> = {}): Record<string, 
     SESSION_SECRET: TEST_SESSION_SECRET,
     ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
     E2E_AUTH_BYPASS_SECRET: TEST_LOGIN_SECRET,
+    // Set to nothing, which counts as not set, so that a developer's own Slack
+    // app in the root `.env` is never picked up by a process under test.
+    SLACK_CLIENT_ID: '',
+    SLACK_CLIENT_SECRET: '',
+    SLACK_REDIRECT_URI: '',
     ...overrides,
   };
 }

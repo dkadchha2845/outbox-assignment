@@ -1,5 +1,9 @@
 import { afterAll, beforeAll } from 'vitest';
 import { createEmailQueue, type EmailQueue } from '../../src/queues/email-queue.js';
+import {
+  createNotificationsQueue,
+  type NotificationsQueue,
+} from '../../src/queues/notifications.js';
 import { createQueueConnection, type RedisClient } from '../../src/redis/client.js';
 import { testRedisUrl } from './env.js';
 
@@ -43,6 +47,33 @@ export function useTestQueue(options: { attempts?: number; backoffMs?: number } 
   });
 
   return { queue, connect };
+}
+
+/**
+ * The real notifications queue on the test Redis database. Use together with
+ * `useTestRedis()` or `useTestApp()`, which empty that database before each test.
+ */
+export function useTestNotificationsQueue(options: { backoffMs?: number } = {}): {
+  queue: NotificationsQueue;
+} {
+  const connection = createQueueConnection({
+    url: testRedisUrl(),
+    name: 'test-notifications-producer',
+    role: 'producer',
+    onError: () => {},
+  });
+  // A 40 ms backoff unless told otherwise, so a retried alert happens within the test.
+  const queue = createNotificationsQueue({ connection, backoffMs: options.backoffMs ?? 40 });
+
+  beforeAll(async () => {
+    await queue.waitUntilReady();
+  });
+  afterAll(async () => {
+    await queue.close();
+    await connection.quit().catch(() => undefined);
+  });
+
+  return { queue };
 }
 
 /**

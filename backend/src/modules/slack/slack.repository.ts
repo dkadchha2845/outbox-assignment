@@ -56,6 +56,12 @@ export interface SlackRepository {
   readSecrets(userId: string): Promise<SlackSecrets | null>;
   /** Deletes the user's connection. Returns whether there was one. */
   remove(userId: string, audit: { ip: string | null }): Promise<boolean>;
+  /** A message was delivered: note when, and clear any earlier error. */
+  markNotified(userId: string, at: Date): Promise<void>;
+  /** Slack no longer accepts the webhook. The user has to connect again. */
+  markRevoked(userId: string, reason: string): Promise<void>;
+  /** A message could not be delivered, though the connection may be fine. */
+  noteError(userId: string, reason: string): Promise<void>;
 }
 
 const publicFields = {
@@ -134,6 +140,26 @@ export function createSlackRepository(db: Database, secrets: SecretBox): SlackRe
         webhookUrl: secrets.decrypt(row.webhookUrlEncrypted, webhookContext(row.id)),
         accessToken: secrets.decrypt(row.accessTokenEncrypted, tokenContext(row.id)),
       };
+    },
+
+    // These three use updateMany so that a connection deleted in the meantime
+    // (the user disconnected while an alert was on its way) is not an error.
+    async markNotified(userId, at) {
+      await db.slackConnection.updateMany({
+        where: { userId },
+        data: { lastNotifiedAt: at, lastError: null },
+      });
+    },
+
+    async markRevoked(userId, reason) {
+      await db.slackConnection.updateMany({
+        where: { userId },
+        data: { status: 'REVOKED', lastError: reason },
+      });
+    },
+
+    async noteError(userId, reason) {
+      await db.slackConnection.updateMany({ where: { userId }, data: { lastError: reason } });
     },
 
     remove(userId, audit) {

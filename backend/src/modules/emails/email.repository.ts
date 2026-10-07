@@ -153,6 +153,14 @@ export interface EmailRepository {
    */
   findForSending(id: string): Promise<EmailForSending | null>;
 
+  /**
+   * How many of a sender's emails were planned for before `before` and are
+   * still waiting. Asked when the sender reaches its limit: these are the
+   * ones the limit is holding back. `exceptIds` leaves out emails that are on
+   * their way: released by the limiter, and not yet marked as sending.
+   */
+  countScheduledBefore(senderId: string, before: Date, exceptIds?: string[]): Promise<number>;
+
   // --- Queue bookkeeping ----------------------------------------------------------
 
   /**
@@ -288,6 +296,18 @@ export function createEmailRepository(db: Database): EmailRepository {
 
     findForSending(id) {
       return db.email.findUnique({ where: { id }, select: sendingSelect });
+    },
+
+    countScheduledBefore(senderId, before, exceptIds = []) {
+      // Served by the index on (sender_id, status, scheduled_at).
+      return db.email.count({
+        where: {
+          senderId,
+          status: 'SCHEDULED',
+          scheduledAt: { lt: before },
+          ...(exceptIds.length > 0 ? { id: { notIn: exceptIds } } : {}),
+        },
+      });
     },
 
     findPendingEnqueue({ campaignId, afterId, limit }) {

@@ -51,6 +51,7 @@ describe('the claim: one email, one send', () => {
       claimStaleAfterMs: 70_000,
       limiter: noLimit(),
       sendingLimits: { maxPerWindow: 100_000, minDelayMs: 0 },
+      alerts: { limitReached: () => Promise.resolve() },
     }),
   });
   const row = (id: string) => db.email.findUniqueOrThrow({ where: { id } });
@@ -130,6 +131,7 @@ describe('the claim: one email, one send', () => {
         claimStaleAfterMs: 70_000,
         limiter: noLimit(),
         sendingLimits: { maxPerWindow: 100_000, minDelayMs: 0 },
+        alerts: { limitReached: () => Promise.resolve() },
       })(jobFor(email));
 
       expect(statusSeenByTransport).toEqual(['PROCESSING']);

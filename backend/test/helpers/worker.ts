@@ -1,20 +1,96 @@
 import { afterEach } from 'vitest';
+import type { Config } from '../../src/config/index.js';
 import type { Database } from '../../src/db/client.js';
+import { createSecretBox } from '../../src/lib/crypto.js';
 import type { AppLogger } from '../../src/lib/logger.js';
 import {
   createEmailRepository,
   type EmailRepository,
 } from '../../src/modules/emails/email.repository.js';
 import type { MailTransport } from '../../src/modules/mail/transport.js';
-import type { SendLimiter } from '../../src/modules/rate-limit/limiter.js';
+import { createSendLimiter, type SendLimiter } from '../../src/modules/rate-limit/limiter.js';
+import { createRateLimitEventRepository } from '../../src/modules/rate-limit/rate-limit-event.repository.js';
+import { createSenderRepository } from '../../src/modules/senders/sender.repository.js';
+import type { SlackClient } from '../../src/modules/slack/client.js';
+import { createSlackRepository } from '../../src/modules/slack/slack.repository.js';
+import type { RateLimitAlerts } from '../../src/queues/notifications.js';
 import { createQueueConnection } from '../../src/redis/client.js';
 import { createEmailProcessor } from '../../src/workers/email-send.processor.js';
 import {
   createEmailSendWorker,
   type EmailSendWorker,
 } from '../../src/workers/email-send.worker.js';
+import { createNotificationProcessor } from '../../src/workers/notifications.processor.js';
+import {
+  createNotificationsWorker,
+  type NotificationsWorker,
+} from '../../src/workers/notifications.worker.js';
 import { testRedisUrl } from './env.js';
 import { noLimit } from './limiter.js';
+
+/**
+ * Starts real notification workers on the test Redis, with the real
+ * processor. Every worker a test starts is closed when that test ends.
+ */
+export function useTestNotificationWorkers(deps: {
+  db: Database;
+  config: Config;
+  logger: AppLogger;
+}): {
+  start: (options: { slack: SlackClient | null }) => Promise<NotificationsWorker>;
+} {
+  const running: { worker: NotificationsWorker; disconnect: () => void }[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      running.splice(0).map(async ({ worker, disconnect }) => {
+        await worker.close();
+        disconnect();
+      }),
+    );
+  });
+
+  return {
+    async start({ slack }) {
+      const connection = createQueueConnection({
+        url: testRedisUrl(),
+        name: 'test-notifications-worker',
+        role: 'worker',
+        onError: () => {},
+      });
+      const senders = createSenderRepository(deps.db);
+      const reads = createQueueConnection({
+        url: testRedisUrl(),
+        name: 'test-notifications-reads',
+        role: 'producer',
+        onError: () => {},
+      });
+      const worker = createNotificationsWorker({
+        connection,
+        logger: deps.logger,
+        processor: createNotificationProcessor({
+          events: createRateLimitEventRepository(deps.db),
+          emails: createEmailRepository(deps.db),
+          released: createSendLimiter({ redis: reads, windowMs: deps.config.sending.windowMs }),
+          connections: createSlackRepository(deps.db, createSecretBox(deps.config.encryptionKey)),
+          senderEmail: async (userId, senderId) =>
+            (await senders.find(userId, senderId))?.email ?? null,
+          slack,
+          logger: deps.logger,
+        }),
+      });
+      running.push({
+        worker,
+        disconnect: () => {
+          connection.disconnect();
+          reads.disconnect();
+        },
+      });
+      await worker.waitUntilReady();
+      return worker;
+    },
+  };
+}
 
 /**
  * Starts real workers on the test queue, with the real processor. Every worker
@@ -36,6 +112,8 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
     limiter?: SendLimiter;
     /** The system's sending bounds. Defaults to "no gap, effectively no limit". */
     sendingLimits?: { maxPerWindow: number; minDelayMs: number };
+    /** Where "limit reached" goes. Without it, nowhere. */
+    alerts?: RateLimitAlerts;
   }) => Promise<EmailSendWorker>;
 } {
   const running: { worker: EmailSendWorker; disconnect: () => void }[] = [];
@@ -59,6 +137,7 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
       limiter,
       sendingLimits,
       postponeMs,
+      alerts,
     }) {
       const connection = createQueueConnection({
         url: testRedisUrl(),
@@ -78,6 +157,7 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
           limiter: limiter ?? noLimit(),
           ...(postponeMs === undefined ? {} : { postponeMs }),
           sendingLimits: sendingLimits ?? { maxPerWindow: 100_000, minDelayMs: 0 },
+          alerts: alerts ?? { limitReached: () => Promise.resolve() },
           sleep: () => Promise.resolve(),
           logger: deps.logger,
         }),

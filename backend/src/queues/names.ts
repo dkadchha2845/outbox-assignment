@@ -19,3 +19,18 @@ export const SEND_EMAIL_JOB = 'send-email';
 export function emailJobId(emailId: string): string {
   return `email-${emailId}`;
 }
+
+/** Alerts for people, sent apart from email so that neither can hold up the other. */
+export const NOTIFICATIONS_QUEUE = 'notifications';
+
+/** A sender has reached its limit for a window. */
+export const RATE_LIMIT_ALERT_JOB = 'rate-limit-alert';
+
+/**
+ * The job ID of the alert for one sender in one window. Like `emailJobId`, it
+ * is a pure function of what the job is about, so however many workers notice
+ * that the limit was reached, BullMQ keeps one job.
+ */
+export function rateLimitAlertJobId(senderId: string, windowStart: number): string {
+  return `rl-alert-${senderId}-${windowStart}`;
+}

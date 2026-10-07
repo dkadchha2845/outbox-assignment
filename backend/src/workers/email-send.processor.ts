@@ -7,6 +7,7 @@ import { emailLimits } from '../modules/rate-limit/effective-limits.js';
 import type { SendLimiter, SlotDecision } from '../modules/rate-limit/limiter.js';
 import { MailSendError, type MailTransport, type SendResult } from '../modules/mail/transport.js';
 import type { SendEmailJob, SendEmailJobResult } from '../queues/email-queue.js';
+import type { RateLimitAlerts } from '../queues/notifications.js';
 import { deferJob } from './defer.js';
 
 /**
@@ -104,6 +105,8 @@ export interface EmailProcessorDependencies {
   limiter: SendLimiter;
   /** The system's bounds on sending, which a sender or a campaign can only tighten. */
   sendingLimits: { maxPerWindow: number; minDelayMs: number };
+  /** Told when a sender reaches its limit. It adds a job for the alert; it does not send one. */
+  alerts: RateLimitAlerts;
   now?: () => Date;
   /** Pauses between tries at recording a send. Replaced in tests so they do not wait. */
   sleep?: (ms: number) => Promise<void>;
@@ -300,6 +303,20 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
         windowStart: new Date(decision.windowStart).toISOString(),
         limit: limits.hourlyLimit,
       });
+      // One small job on another queue, for another worker. If even that
+      // fails, the email goes ahead: an alert is never worth an email.
+      try {
+        await deps.alerts.limitReached({
+          userId: email.userId,
+          senderId: email.sender.id,
+          emailId,
+          windowStart: decision.windowStart,
+          windowEnd: decision.windowEnd,
+          limit: limits.hourlyLimit,
+        });
+      } catch (error) {
+        log.error({ event: 'SLACK_ALERT_FAILED', reason: 'could_not_enqueue', err: error });
+      }
     }
     // The fraction of a second that makes the gap exact. See INLINE_WAIT_MAX_MS.
     if (decision.startInMs > 0) await pause(decision.startInMs);

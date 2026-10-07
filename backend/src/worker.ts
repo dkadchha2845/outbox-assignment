@@ -7,18 +7,26 @@ import { registerShutdown, shutdownLogger } from './lib/shutdown.js';
 import { createEmailRepository } from './modules/emails/email.repository.js';
 import { createMailTransport } from './modules/mail/index.js';
 import { createSendLimiter } from './modules/rate-limit/limiter.js';
+import { createRateLimitEventRepository } from './modules/rate-limit/rate-limit-event.repository.js';
+import { createSenderRepository } from './modules/senders/sender.repository.js';
 import { smtpPasswordReader } from './modules/senders/smtp-password.js';
+import { createSlackClient } from './modules/slack/client.js';
+import { createSlackRepository } from './modules/slack/slack.repository.js';
+import { createNotificationsQueue, createRateLimitAlerts } from './queues/notifications.js';
 import { createQueueConnection } from './redis/client.js';
 import { createEmailProcessor } from './workers/email-send.processor.js';
 import { createEmailSendWorker } from './workers/email-send.worker.js';
+import { createNotificationProcessor } from './workers/notifications.processor.js';
+import { createNotificationsWorker } from './workers/notifications.worker.js';
 
 /**
  * The worker process: takes email jobs from Redis as they come due and sends
  * them. It serves no HTTP. Run as many copies as needed.
  */
 async function main(config: Config, logger: AppLogger): Promise<void> {
+  const secrets = createSecretBox(config.encryptionKey);
   const transport = createMailTransport(config, {
-    readSmtpPassword: smtpPasswordReader(createSecretBox(config.encryptionKey)),
+    readSmtpPassword: smtpPasswordReader(secrets),
   });
 
   const db = createDatabase({
@@ -57,21 +65,59 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     windowMs: config.sending.windowMs,
   });
 
+  // Where the email worker says "this sender just reached its limit". Adding
+  // a job needs a connection that fails fast, unlike the worker's own.
+  const producerConnection = createQueueConnection({
+    url: config.redis.url,
+    name: 'worker-producer',
+    role: 'producer',
+    onError: (error) => {
+      logger.error({ event: 'REDIS_ERROR', err: error });
+    },
+  });
+  const notificationsQueue = createNotificationsQueue({ connection: producerConnection });
+  notificationsQueue.on('error', (error) => {
+    logger.error({ event: 'REDIS_ERROR', err: error });
+  });
+
+  const emailRepository = createEmailRepository(db);
+  const senderRepository = createSenderRepository(db);
+
   const worker = createEmailSendWorker({
     connection,
     concurrency: config.worker.concurrency,
     lockDurationMs: config.worker.lockDurationMs,
     processor: createEmailProcessor({
-      emails: createEmailRepository(db),
+      emails: emailRepository,
       transport,
       logger,
       claimStaleAfterMs: config.worker.claimStaleAfterMs,
       limiter,
       sendingLimits: config.sending,
+      alerts: createRateLimitAlerts({ queue: notificationsQueue }),
     }),
     logger,
   });
-  await worker.waitUntilReady();
+
+  // The second worker in this process: Slack alerts, from their own queue.
+  const notificationsWorker = createNotificationsWorker({
+    connection,
+    processor: createNotificationProcessor({
+      events: createRateLimitEventRepository(db),
+      emails: emailRepository,
+      released: limiter,
+      connections: createSlackRepository(db, secrets),
+      senderEmail: async (userId, senderId) =>
+        (await senderRepository.find(userId, senderId))?.email ?? null,
+      slack: config.slack
+        ? createSlackClient(config.slack, { apiBaseUrl: config.slack.apiBaseUrl })
+        : null,
+      logger,
+    }),
+    logger,
+  });
+
+  await Promise.all([worker.waitUntilReady(), notificationsWorker.waitUntilReady()]);
 
   // Before anything says "started". Whoever is watching for that line may
   // send a signal the moment they read it, and a signal that arrives before
@@ -83,6 +129,15 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
       // Stops taking jobs and waits for the ones in progress, so a clean stop
       // leaves no email half-sent.
       { name: 'worker', run: () => worker.close() },
+      // After the email worker: a send that is finishing may still raise an alert.
+      { name: 'notifications-worker', run: () => notificationsWorker.close() },
+      {
+        name: 'notifications-queue',
+        run: async () => {
+          await notificationsQueue.close();
+          producerConnection.disconnect();
+        },
+      },
       { name: 'mail-transport', run: () => transport.close() },
       { name: 'database', run: () => db.$disconnect() },
       {
