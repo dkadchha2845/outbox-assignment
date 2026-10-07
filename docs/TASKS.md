@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 to 15.4 done.
+Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 to 15.5 done.
 
 ## Rules
 
@@ -955,14 +955,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 7, for both views: the skeleton and what it says, its rows against a real row's height and divider, its replacement by the emails, and a background refresh (rows kept, icon turning and marked busy, then still). Six deliberate breaks, each failing a test.
 - **Done when:** verified with a throttled network. Done 2026-10-07 in the browser with list requests held back four seconds (the browser tool has no network throttle, so `fetch` was delayed in the page): the first three skeleton rows were at 75, 131, and 187 px from the top and 56 px high, and the first three real rows, when they arrived, at exactly the same.
 
-### TASK 15.5 — Empty states · NOT STARTED
+### TASK 15.5 — Empty states · COMPLETED
 - **Purpose:** Guide a new user.
 - **Depends on:** 15.2, 15.3.
-- **Files:** `EmptyState.tsx`.
-- **Notes:** One `EmptyState` component with icon, title, text, and an optional action.
+- **Files:** `frontend/src/components/ui/EmptyState.tsx`, `ScheduledPage.tsx`, `SentPage.tsx`.
+- **Notes:** One `EmptyState` component with icon, title, text, and an optional action drawn as the Figma's outlined green button. Three uses: nothing scheduled (offers Compose), nothing sent yet (explains what will appear), and a status filter that matches nothing (offers "Show all"). It replaces the table; an empty list is "total 0" from the server, never an empty page of a list that has rows.
 - **Acceptance:** Scheduled empty state offers Compose; Sent empty state explains.
-- **Tests:** render with empty data.
-- **Done when:** verified in the browser.
+- **Tests:** 8: the component with and without an action; both views with no emails; Compose followed to `/compose`; not shown while loading; each filter's own wording. Six deliberate breaks, each failing a test.
+- **Done when:** verified in the browser. Done 2026-10-07: signed in as a user with no emails on the test-mode backend, `/scheduled` showed "Nothing scheduled" with a Compose link and `/sent` showed "Nothing sent yet", both with the sidebar counts at 0.
 
 ### TASK 15.6 — Error states and email detail · NOT STARTED
 - **Purpose:** Recoverable failures; FR-26.

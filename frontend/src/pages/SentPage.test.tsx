@@ -204,7 +204,7 @@ describe('the status filter of the Sent view', () => {
     serverWith([aSentEmail()]);
     renderApp('/sent?status=failed');
 
-    expect(await screen.findByText(/No failed emails/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No failed emails' })).toBeInTheDocument();
     expect(await filter()).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Show all' })).toHaveAttribute('href', '/sent');
   });
