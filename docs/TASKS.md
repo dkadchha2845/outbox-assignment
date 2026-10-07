@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 18 complete. Phase 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 19.1 done.
+Last updated: 2026-10-08 · Phases 0 to 18 complete. Phase 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 19.1 and 19.2 done.
 
 ## Rules
 
@@ -1132,14 +1132,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** side-by-side screenshots for all frames (`docs/design/frames-comparison.png`, the Figma's seven beside the application's). Automated: the new token test, which failed on exactly the five classes before they were fixed; 8 tests for the rebuilt filter popover (what it offers; Done writes sender and days to the address and the list becomes a search for them, with whole days in the reader's zone and the page reset; the funnel says how many are set and the form starts from the address; Cancel and Escape discard and return the focus; Clear filters keeps the search; a range that ends before it starts is refused in the popover's words; no filter means the search endpoint is not asked). Twelve deliberate breaks; two showed the browser's own date validation doing the work, so the form now validates itself.
 - **Done when:** the list is closed. Closed 2026-10-08: seven fixed, the rest kept with reasons. After the fixes, measured at 1440 × 900: logo box at (20, 20), 30 high; user card y = 59; Compose 125; entries 204 and 241; search 672 × 38 at (276, 21); funnel centered at x = 974; login card 496 wide with the button 127 below its top. 673 frontend tests; typecheck and lint clean. Not done: the Figma's colors were not sampled again (section 1's method); no color token changed.
 
-### TASK 19.2 — Accessibility pass · NOT STARTED
+### TASK 19.2 — Accessibility pass · COMPLETED
 - **Purpose:** Usable by keyboard and screen reader.
 - **Depends on:** 19.1.
-- **Files:** components as needed.
-- **Notes:** Radix primitives already handle focus trapping and roles; this pass checks our own components and the color tokens.
-- **Acceptance:** Every control reachable and operable by keyboard; visible focus; labels and roles correct; text contrast at least 4.5:1; dialogs trap and return focus.
-- **Tests:** automated axe checks in component tests; a manual keyboard walkthrough of each flow.
-- **Done when:** axe reports no serious or critical issues.
+- **Files:** `test/a11y.ts`, `test/a11y.test.tsx`, `test/focus-trap.test.tsx`, `styles/contrast.test.ts` (all new); `styles/tokens.css`, `app/guards.tsx`, `components/layout/NavItem.tsx`, `components/emails/DeliveryFacts.tsx`; `components/ui/Dialog.tsx` (in Task 18.4); `package.json` (`axe-core`).
+- **Notes:** Radix primitives already handle focus trapping and roles; this pass checks our own components and the color tokens. Three checks (D-61): axe over 25 screens and states in the tests; the contrast of every token pair in use, computed from `tokens.css`; and the keyboard, in tests and by hand in a browser. **Found and fixed:** the shared dialog did not return the focus when it closed (fixed in 18.4, where it was found); sidebar links were named "Scheduled12" and "Sent785", the label and the count run together; `role="alert"` was on a `main` element; the derived green `primary-strong` gave 4.3:1 on `primary-tint` (a hovered "Connect") and 4.4:1 on `surface`, and is now `#07802f` (4.6:1 and 4.7:1); the count on the active sidebar entry was 4.4:1 and the "DELIVERY" label 2.1:1.
+- **Acceptance:** Every control reachable and operable by keyboard; visible focus; labels and roles correct; text contrast at least 4.5:1; dialogs trap and return focus. Met, with one exception that is the design's: five pairs the Figma itself draws are below 4.5:1 (the green labels of "Compose" and "Send" at 3.2:1, initials on the avatar, placeholders and the row preview, "CORE", and the grey icons) and are followed as drawn (DESIGN.md, section 3, as decided in Task 13.3). Everything the application adds passes, except "INTEGRATIONS", which is set as "CORE" is. `contrast.test.ts` lists the five so that the list cannot grow.
+- **Tests:** automated axe checks in component tests; a manual keyboard walkthrough of each flow. 49 new: 26 axe (25 scenarios: login and its error, the session check failing, each state of each list, search with results, with none, and unavailable, the filter popover, the account menu, four Slack states, the disconnect dialog, an email, a failed one, a missing one, Compose empty, with errors, with Send Later and with the sender list open, not found; and one that removes a name and expects axe to say so); 19 contrast; 4 keyboard (the Tab order of a mail view by name, thirteen stops; a dialog keeps Tab and Shift+Tab inside and returns the focus; a menu; a popover's order). The keyboard walkthrough by hand is in the QA log.
+- **Done when:** axe reports no serious or critical issues. In the tests it reports none, with `aria-hidden-focus` and `region` filtered on the nodes Radix hides behind an open layer, for the reason in D-61, and the focus trap tested instead. In a real browser, with contrast measured, it reports `color-contrast` (serious) for the Figma's own pairs above and nothing else. So this line is met for everything the application decides, and not for those colors of the design. Changing them is one token each. 722 frontend tests; typecheck and lint clean.
 
 ### TASK 19.3 — Responsive and state consistency · NOT STARTED
 - **Purpose:** Nothing breaks off the design width.

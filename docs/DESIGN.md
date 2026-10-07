@@ -161,7 +161,7 @@ The Figma shows no hover, focus, disabled, or error state, and no failed email. 
 
 | Token | Value | For | Derivation |
 | --- | --- | --- | --- |
-| `primary-strong` | `#088531` | Hover and pressed states of green controls | `primary`, darkened. |
+| `primary-strong` | `#07802f` | Green text the application adds, and hover and pressed states of green controls | `primary`, darkened until 12 px text in it passes 4.5:1 on white, on `surface`, and on `primary-tint` (Task 19.2; it was `#088531`, which gave 4.3:1 on `primary-tint`). |
 | `danger` | `#c3370f` | Failed emails, validation errors | The time pill's red: the only red in the design. |
 | `danger-tint` | `#fdece7` | Background of an error message | `danger` at low strength. |
 | `text-heading` | 20 / 28 | A second-level heading inside an email's body | Between `text-base` and `text-title`. The Figma shows no heading in a message. |
@@ -176,12 +176,18 @@ Focus is shown with a 2 px `primary` outline on keyboard focus only.
 | `ink-soft` on `sent-tint` | 6.9:1 | "Sent" pill | Passes |
 | `muted` on white / on `surface` | 4.9:1 / 4.6:1 | Secondary text | Passes |
 | `time` on `time-tint` | 4.7:1 | Time pill | Passes |
-| `primary-strong` on white | 4.8:1 | Green text the application adds | Passes |
-| `primary` on white, white on `primary` | 3.2:1 | "Compose", "Send", the Login button's label | Fails; passes for large text and for control outlines |
+| `primary-strong` on white / on `surface` / on `primary-tint` | 5.1:1 / 4.7:1 / 4.6:1 | Green text the application adds ("Connect", "Send test message"), also when hovered | Passes |
+| `danger` on white / on `danger-tint` | 5.4:1 / 4.7:1 | Failures | Passes |
+| `ink-soft` on `primary-tint` | 6.5:1 | The count on the active sidebar entry | Passes (it was `muted`, 4.4:1; changed in Task 19.2) |
+| `primary` on white, white on `primary` | 3.2:1 | "Compose", "Send", "Done", "Upload List", the Login button's label | Fails; passes for large text and for control outlines |
+| white on `avatar` | 2.2:1 | Initials on the green avatar | Fails |
 | `placeholder` on white | 2.6:1 | Placeholders, the body preview in a row | Fails |
-| `faint` on white | 2.1:1 | "CORE", the login divider text | Fails |
+| `faint` on white | 2.1:1 | "CORE", and "INTEGRATIONS" beside it | Fails |
+| `icon` on white | 2.6:1 | Chevrons, filter, refresh (3:1 is asked of an icon) | Fails |
 
-The last three are the Figma's own choices and are followed as drawn, with two limits: nothing a user needs in order to act is shown only in `placeholder` or `faint` (a placeholder never stands in for a label, and the preview repeats what the detail view shows in `ink`), and green text that the application adds itself uses `primary-strong`.
+The last five are the Figma's own choices and are followed as drawn, with three limits: nothing a user needs in order to act is shown only in `placeholder` or `faint` (a placeholder never stands in for a label, and the preview repeats what the detail view shows in `ink`); every icon that is a control has a name and a 32 px target; and text that the application adds itself passes. "INTEGRATIONS" is the one addition that does not: it is set as "CORE" is, because two section labels in one sidebar in two greys would be a difference of its own. The detail view's "DELIVERY" label, which stands alone, is `muted`.
+
+`styles/contrast.test.ts` computes every one of these ratios from `tokens.css`: the passing pairs must stay at 4.5:1 or more, and the five that fail are listed there, so that a sixth cannot join them unnoticed. axe, run in a real browser on the five signed-in screens (2026-10-08), reports these pairs under `color-contrast` and nothing else.
 
 ## 4. Type
 

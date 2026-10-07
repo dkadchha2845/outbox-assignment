@@ -16,14 +16,14 @@ function CheckingSession() {
 /** The server could not be asked. Not the same as being signed out, and not shown as it. */
 function SessionCheckFailed({ retry }: { retry: () => void }) {
   return (
-    <main
-      role="alert"
-      className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center p-8 text-center"
-    >
-      <h1 className="text-title text-ink">Can’t reach the server</h1>
-      <p className="mt-2 text-sm text-muted">
-        We could not check whether you are signed in. Your emails and schedules are not affected.
-      </p>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center p-8 text-center">
+      {/* The announcement is the message, not the page: a landmark keeps its own role. */}
+      <div role="alert">
+        <h1 className="text-title text-ink">Can’t reach the server</h1>
+        <p className="mt-2 text-sm text-muted">
+          We could not check whether you are signed in. Your emails and schedules are not affected.
+        </p>
+      </div>
       <button
         type="button"
         onClick={retry}

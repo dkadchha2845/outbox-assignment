@@ -24,7 +24,7 @@ const moment = (iso: string) => <time dateTime={iso}>{formatFullDateTime(iso)}</
 export function DeliveryFacts({ email }: { email: EmailDetail }) {
   return (
     <section aria-labelledby="delivery-title" className="mt-10 border-t border-line-soft pt-5">
-      <h2 id="delivery-title" className="text-label font-medium tracking-wide text-faint uppercase">
+      <h2 id="delivery-title" className="text-label font-medium tracking-wide text-muted uppercase">
         Delivery
       </h2>
       <dl className="mt-2 text-sm">

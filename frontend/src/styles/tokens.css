@@ -61,7 +61,8 @@
    * Not in the Figma, which shows no hover, focus, or error state. Derived
    * from the tokens above and listed as additions in docs/DESIGN.md.
    */
-  --color-primary-strong: #088531; /* primary, darkened: hover and pressed */
+  /* primary, darkened until it reads as 12 px text on white, on surface, and on primary-tint (4.5:1) */
+  --color-primary-strong: #07802f;
   --color-danger: #c3370f; /* failures: the time pill's red, the only red in the design */
   --color-danger-tint: #fdece7;
 
