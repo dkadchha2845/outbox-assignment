@@ -110,3 +110,23 @@ export function renderApp(path: string, { strict = false } = {}) {
 
   return { ...view, router, queryClient, visited };
 }
+
+/**
+ * Makes the window wide or narrow for the application, which asks through
+ * `matchMedia` (jsdom has none, and without one the application takes the
+ * design's width). Returns a way to resize it while the test runs.
+ */
+export function fakeViewport(wide: boolean): (wide: boolean) => void {
+  let matches = wide;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    media: query,
+    matches,
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+  }));
+  return (next) => {
+    matches = next;
+    listeners.forEach((listener) => listener());
+  };
+}

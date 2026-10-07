@@ -1,4 +1,5 @@
 import { RotateCw } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { SearchField } from './SearchField';
 import { FilterPopover } from './FilterPopover';
@@ -8,10 +9,13 @@ import { FilterPopover } from './FilterPopover';
  * to its right, as in the Figma.
  */
 export function TopBar({
+  leading,
   searchLabel,
   onRefresh,
   isRefreshing,
 }: {
+  /** Before the search field: on a narrow window, the button that opens the sidebar. */
+  leading?: ReactNode;
   /** What the search field searches, for a screen reader: "Search scheduled emails". */
   searchLabel: string;
   onRefresh: () => void;
@@ -19,6 +23,7 @@ export function TopBar({
 }) {
   return (
     <div className="flex items-center gap-2.5">
+      {leading}
       <SearchField label={searchLabel} />
 
       <FilterPopover />

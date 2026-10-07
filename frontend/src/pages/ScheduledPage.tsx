@@ -1,25 +1,15 @@
 import { Clock } from 'lucide-react';
 import { EmailListPanel } from '../components/emails/EmailListPanel';
 import { EmptyState } from '../components/ui/EmptyState';
+import { useViewSearch } from '../hooks/useEmailSearch';
 import { usePageParam, useScheduledEmails } from '../hooks/useEmails';
 import { paths } from '../lib/paths';
-
-import { useListFilters } from '../hooks/useSearchParamsState';
-import { useEmailSearch } from '../hooks/useEmailSearch';
 
 /** Emails that are waiting to be sent, or being sent, soonest first (FR-24). */
 export function ScheduledPage() {
   const page = usePageParam();
-  const { filters } = useListFilters();
-  const isSearch = Boolean(filters.q || filters.senderId || filters.from || filters.to);
-
-  const listQuery = useScheduledEmails(page, { enabled: !isSearch });
-  const searchQuery = useEmailSearch(
-    { ...filters, status: 'scheduled,processing', page, pageSize: 25 },
-    { enabled: isSearch },
-  );
-  const query = isSearch ? searchQuery : listQuery;
-  const { set: setFilters } = useListFilters();
+  const { query: searchQuery, search } = useViewSearch('scheduled,processing', page);
+  const listQuery = useScheduledEmails(page, { enabled: !search });
 
   return (
     <section aria-labelledby="scheduled-title">
@@ -29,11 +19,8 @@ export function ScheduledPage() {
       <EmailListPanel
         view="scheduled"
         caption="Scheduled emails"
-        query={query}
-        isSearch={isSearch}
-        onClearSearch={() =>
-          setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })
-        }
+        query={search ? searchQuery : listQuery}
+        search={search}
         empty={
           <EmptyState
             icon={Clock}

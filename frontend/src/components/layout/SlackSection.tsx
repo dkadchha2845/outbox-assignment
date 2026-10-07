@@ -1,10 +1,10 @@
 import { Hash, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSlackStatus } from '../../hooks/useSlack';
-import { useSlackOutcome } from '../../hooks/useSlackOutcome';
 import { SLACK_CONNECT_URL } from '../../services/slack';
 import { SlackConnection, SlackNote as Note } from './SlackConnection';
 import { SlackDisconnect } from './SlackDisconnect';
+import { useSlackOutcomeContext } from './slack-outcome-context';
 
 /** The small outlined pill that starts the Slack flow: "Compose", at the size of a count. */
 const actionPill =
@@ -20,12 +20,13 @@ const actionPill =
  *
  * "Connect" is a link, not a button with a click handler: connecting is the
  * browser going to the API, which sends it to Slack and, afterwards, back,
- * with the outcome in the address (useSlackOutcome).
+ * with the outcome in the address. The shell reads it (useSlackOutcome) and
+ * hands a failure here to be shown.
  */
 export function SlackSection() {
   const status = useSlackStatus();
   const slack = status.data;
-  const outcome = useSlackOutcome();
+  const outcome = useSlackOutcomeContext();
 
   // After a disconnect, the button that had the focus is gone. The focus goes
   // to what took its place, "Connect", and not to the top of the page.

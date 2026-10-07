@@ -130,6 +130,24 @@ Every difference found, by frame. "Fixed" means changed in this task; "kept" mea
 | --- | --- |
 | The toolbar is above the message; "Remove formatting" stands where the Figma has line spacing; no paperclip and no attachment under the editor; a chip has a remove button; the number boxes hold the sender's limits where the Figma shows "00"; the date field is the browser's own; a line names the time zone. | Kept (section 2, Compose; D-58; PRD, OQ-2). Nothing in this view had changed since Phase 16. |
 
+## 2b. Off the design width (Task 19.3, 2026-10-08)
+
+The Figma defines 1440 px and nothing else. Narrower layouts follow from its structure; nothing new is designed.
+
+![Scheduled, Compose, and an email at 768, 1024, and 1440 px, the drawer, and a search with no match](design/responsive.png)
+
+| Width | What changes |
+| --- | --- |
+| 1440 | The Figma's layout. |
+| 1024 to 1439 | The same. The search field, which is 672 px at 1440, gives up width (655 at 1024); a row's subject and preview are cut sooner. Compose and the detail view keep their column and lose their side margins. |
+| Below 1024 | The sidebar leaves the page and becomes a drawer, opened by a menu button at the start of the top bar: the same sidebar, in a panel over the page, as a Radix dialog. The list has the whole width. At 768 the subject column is 278 px, where with the sidebar kept it was under 20. |
+
+Measured in the browser at each width on Scheduled, Compose, and an email: the document is never wider than the window (no horizontal scroll). One sidebar exists at a time, chosen by a media query, not two with one hidden: a hidden copy would still be a second set of every link.
+
+A long address or subject is cut with an ellipsis in a row (the address at 231 px, the subject at 70% of what is left) and given in full in a tooltip; a long title is cut in the page header; the user's name and address, and the Slack workspace and channel, are cut in the sidebar.
+
+**States, the same in every view.** A list that is loading is skeleton rows in the real rows' geometry. A list with nothing in it, and a search that matches nothing, are the same component (an icon on a `surface` disc, a 16 px semibold title, a line of `muted` text, the outlined button): "Nothing scheduled" with "Compose", or "No emails match" with "Clear search". A request that failed is the same component in `danger`, with "Retry", and when what failed was a search, "Clear search" beside it as a text button. The words of a search are never repeated in a message: they are in the search field.
+
 ## 3. Colors
 
 | Token | Value | Figma element | Notes |

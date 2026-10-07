@@ -3,25 +3,16 @@ import { EmailListPanel } from '../components/emails/EmailListPanel';
 import { StatusFilter } from '../components/emails/StatusFilter';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useEmailCounts } from '../hooks/useEmailCounts';
+import { useViewSearch } from '../hooks/useEmailSearch';
 import { usePageParam, useSentEmails, useStatusParam } from '../hooks/useEmails';
 import { paths } from '../lib/paths';
-
-import { useListFilters } from '../hooks/useSearchParamsState';
-import { useEmailSearch } from '../hooks/useEmailSearch';
 
 /** Emails that were sent, and emails that could not be, most recent first (FR-25). */
 export function SentPage() {
   const page = usePageParam();
   const status = useStatusParam();
-  const { filters, set: setFilters } = useListFilters();
-  const isSearch = Boolean(filters.q || filters.senderId || filters.from || filters.to);
-
-  const listQuery = useSentEmails(page, status, { enabled: !isSearch });
-  const searchQuery = useEmailSearch(
-    { ...filters, status: status ?? 'sent,failed', page, pageSize: 25 },
-    { enabled: isSearch },
-  );
-  const query = isSearch ? searchQuery : listQuery;
+  const { query: searchQuery, search } = useViewSearch(status ?? 'sent,failed', page);
+  const listQuery = useSentEmails(page, status, { enabled: !search });
   const counts = useEmailCounts().data;
   // Nothing has failed and nothing is filtered: the view is the Figma's, with no filter row.
   const showFilter = status !== undefined || (counts?.failed ?? 0) > 0;
@@ -34,10 +25,8 @@ export function SentPage() {
       {showFilter ? <StatusFilter active={status} counts={counts} /> : null}
       <EmailListPanel
         view="sent"
-        onClearSearch={() =>
-          setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })
-        }
-        isSearch={isSearch}
+        query={search ? searchQuery : listQuery}
+        search={search}
         caption={
           status === 'failed'
             ? 'Failed emails'
@@ -45,7 +34,6 @@ export function SentPage() {
               ? 'Sent emails'
               : 'Sent and failed emails'
         }
-        query={query}
         empty={
           status ? (
             <EmptyState

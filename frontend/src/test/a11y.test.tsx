@@ -165,7 +165,7 @@ const scenarios: [name: string, arrive: () => Promise<unknown>][] = [
     async () => {
       backend((server) => server.on('GET /api/search/emails', () => jsonResponse(200, aPage([]))));
       renderApp(`${paths.sent}?q=nothing`);
-      await screen.findByRole('button', { name: /clear search/i });
+      await screen.findByRole('heading', { name: 'No emails match' });
     },
   ],
   [
@@ -177,7 +177,7 @@ const scenarios: [name: string, arrive: () => Promise<unknown>][] = [
         ),
       );
       renderApp(`${paths.scheduled}?q=acme`);
-      await screen.findByRole('button', { name: /clear search/i });
+      await screen.findByRole('heading', { name: 'Search is temporarily unavailable' });
     },
   ],
   [

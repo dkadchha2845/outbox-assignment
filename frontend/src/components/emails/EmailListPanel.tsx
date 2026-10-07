@@ -1,7 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import { SearchX } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { EmailPage } from '../../services/emails';
+import type { ViewSearch } from '../../hooks/useEmailSearch';
+import { ApiError } from '../../services/api';
+import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
 import { EmailList } from './EmailList';
 import { EmailListSkeleton } from './EmailListSkeleton';
@@ -44,8 +48,7 @@ export function EmailListPanel({
   caption,
   query,
   empty,
-  onClearSearch,
-  isSearch = false,
+  search,
 }: {
   view: EmailView;
   /** Names the table for assistive technology: "Scheduled emails". */
@@ -53,29 +56,27 @@ export function EmailListPanel({
   query: UseQueryResult<EmailPage>;
   /** Shown when the list has no emails at all. */
   empty: ReactNode;
-  onClearSearch?: () => void;
-  isSearch?: boolean;
+  /** Given when `query` is a search standing in for the list: its "nothing" means "no match". */
+  search?: ViewSearch | undefined;
 }) {
   const { data } = query;
   const pastTheEnd = useStepBackFromPastTheEnd(data, query.isPlaceholderData);
 
   if (data === undefined) {
-    const isSearchError =
-      query.error &&
-      typeof query.error === 'object' &&
-      'code' in query.error &&
-      query.error.code === 'SEARCH_UNAVAILABLE';
+    // Elasticsearch is down. That is a failure of the search, not of the list.
+    const searchIsDown =
+      query.error instanceof ApiError && query.error.code === 'SEARCH_UNAVAILABLE';
 
     return query.isError ? (
       <ErrorState
         title={
-          isSearchError
+          searchIsDown
             ? 'Search is temporarily unavailable'
             : `Could not load ${caption.toLowerCase()}`
         }
         error={query.error}
         onRetry={() => void query.refetch()}
-        {...(isSearchError && onClearSearch ? { onClearSearch } : {})}
+        secondary={search ? { label: search.label, onClick: search.clear } : undefined}
       />
     ) : (
       <EmailListSkeleton view={view} caption={caption} />
@@ -85,20 +86,17 @@ export function EmailListPanel({
   // Until the page that does exist arrives, there is nothing true to show.
   if (pastTheEnd) return null;
   if (data.meta.total === 0) {
-    return isSearch ? (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <p className="text-sm text-ink font-semibold">No results found</p>
-        <p className="mt-1 text-sm text-muted">We couldn't find any emails matching your search.</p>
-        {onClearSearch ? (
-          <button
-            type="button"
-            onClick={onClearSearch}
-            className="mt-5 h-(--size-control) rounded-full border border-line px-6 text-sm text-ink transition-colors hover:bg-surface"
-          >
-            Clear Search
-          </button>
-        ) : null}
-      </div>
+    // "Nothing here" and "nothing like that here" are different answers. The
+    // query is not repeated in the message: it is in the search field, and
+    // words taken from the address are never written into a sentence of ours.
+    return search ? (
+      <EmptyState
+        icon={SearchX}
+        title="No emails match"
+        action={{ label: search.label, onClick: search.clear }}
+      >
+        Nothing in {caption.toLowerCase()} matches the search and filters above.
+      </EmptyState>
     ) : (
       <>{empty}</>
     );

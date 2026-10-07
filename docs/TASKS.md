@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 18 complete. Phase 19 in progress (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task): 19.1 and 19.2 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete (`GO PHASE 18 & 19` given 2026-10-08, committed to `main` task by task). Next: Phase 20, on `GO PHASE 20`.
 
 ## Rules
 
@@ -44,7 +44,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 16 | Compose UI | 6 | COMPLETED |
 | 17 | Search UI | 4 | COMPLETED |
 | 18 | Slack UI | 4 | COMPLETED |
-| 19 | UX polish | 3 | IN PROGRESS |
+| 19 | UX polish | 3 | COMPLETED |
 | 20 | Testing | 9 | NOT STARTED |
 | 21 | Load and reliability validation | 7 | NOT STARTED |
 | 22 | Security review | 1 | NOT STARTED |
@@ -1141,14 +1141,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** automated axe checks in component tests; a manual keyboard walkthrough of each flow. 49 new: 26 axe (25 scenarios: login and its error, the session check failing, each state of each list, search with results, with none, and unavailable, the filter popover, the account menu, four Slack states, the disconnect dialog, an email, a failed one, a missing one, Compose empty, with errors, with Send Later and with the sender list open, not found; and one that removes a name and expects axe to say so); 19 contrast; 4 keyboard (the Tab order of a mail view by name, thirteen stops; a dialog keeps Tab and Shift+Tab inside and returns the focus; a menu; a popover's order). The keyboard walkthrough by hand is in the QA log.
 - **Done when:** axe reports no serious or critical issues. In the tests it reports none, with `aria-hidden-focus` and `region` filtered on the nodes Radix hides behind an open layer, for the reason in D-61, and the focus trap tested instead. In a real browser, with contrast measured, it reports `color-contrast` (serious) for the Figma's own pairs above and nothing else. So this line is met for everything the application decides, and not for those colors of the design. Changing them is one token each. 722 frontend tests; typecheck and lint clean.
 
-### TASK 19.3 — Responsive and state consistency · NOT STARTED
+### TASK 19.3 — Responsive and state consistency · COMPLETED
 - **Purpose:** Nothing breaks off the design width.
 - **Depends on:** 19.1.
-- **Files:** layout components.
-- **Notes:** The Figma defines only 1440 px. Narrower layouts follow from its structure; nothing new is designed.
+- **Files:** `hooks/useMediaQuery.ts`, `components/layout/SidebarDrawer.tsx`, `slack-outcome-context.ts`, `AppShell.tsx`, `TopBar.tsx`, `SlackSection.tsx`; `hooks/useEmailSearch.ts`, `components/emails/EmailListPanel.tsx`, `components/ui/EmptyState.tsx`, `ErrorState.tsx`, `pages/ScheduledPage.tsx`, `SentPage.tsx`; `test/app.tsx`; `docs/DESIGN.md`, `docs/design/responsive.png`.
+- **Notes:** The Figma defines only 1440 px. Narrower layouts follow from its structure; nothing new is designed. Measured first: no page scrolled sideways at 1024 or 768 as it was, and Compose and the detail view held. The one failure was the mail views at 768, where the sidebar stayed and the subject column was one letter wide. Below 1024 px the sidebar is now a drawer (a Radix dialog) opened from a button at the start of the top bar; one sidebar exists at a time, chosen by a media query. Because the Slack section is then not on the page until the drawer is opened, the outcome of connecting Slack is read by the shell and handed to the section through a context; a connection is still announced by the toast, and a failure opens the drawer so that its reason is seen. **States:** a search that matches nothing was a bare paragraph and is now the same empty state as "Nothing scheduled"; "Clear Search" on an unavailable search was a grey pill of its own and is now the text button beside "Retry". The message does not repeat the query (text from the address is never written into a sentence of ours; the Task 17.4 note that asked for it is superseded by that rule). The two list pages no longer each carry the search wiring; it is `useViewSearch`. **Found here:** the cross in the search field and the empty state's button were both named "Clear search" and did different things when filters were set. The state's button is now "Clear search and filters" when it clears both.
 - **Acceptance:** Usable from 1024 px up; no horizontal scroll at 768 px (sidebar collapses); long subjects and addresses truncate; loading, empty, and error states consistent across views.
-- **Tests:** screenshots at 768, 1024, 1440.
-- **Done when:** screenshots recorded.
+- **Tests:** screenshots at 768, 1024, 1440 (`docs/design/responsive.png`: Scheduled, Compose, and an email at each width, the open drawer, and the no-match state). Automated, 21 new: the drawer (9: absent when wide; on a narrow window the sidebar is not on the page and the button comes before the search field; it opens the whole sidebar and passes axe; a link in it navigates and closes it; Escape and its close button return the focus; "Slack connected" is announced with it closed; a failed connection opens it; resizing moves the sidebar both ways) and the search states (12: the view's own statuses in the request; matches marked in the subject and the excerpts; hostile markup shown as text; no highlights; no match as an empty state with no alert and no echo of the query; the way out named for what it clears, clearing it, keeping the status; not confused with an empty list; unavailable in the server's words with its request ID after three tries; Retry; Clear search back to a list that works; another failure not called a search failure). These are also the tests Tasks 17.2 and 17.4 list and did not have. Twelve deliberate breaks, each failing a test.
+- **Done when:** screenshots recorded. Recorded 2026-10-08. Measured in the browser: at 768 no sidebar on the page, the menu button present, the subject column 278 px, no horizontal scroll; at 1024 the sidebar on the page, the search field 655 px, no horizontal scroll; the same on Compose and an email at both. 743 frontend tests; typecheck, lint, and a production build clean. Not done: nothing narrower than 768 was examined, and no phone layout is claimed.
 
 **STOP.**
 

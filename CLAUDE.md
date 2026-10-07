@@ -203,6 +203,11 @@ Run from the repository root.
   - Menus, popovers, and dialogs are Radix primitives. While one is open the page behind it is hidden from the accessibility tree, so a test that looks behind it passes `hidden: true`.
   - Text taken from the address bar is never shown. A query parameter selects one of our own sentences (see `lib/login-errors.ts`) or is ignored.
   - To compare a screen with the Figma, capture it at one screenshot pixel per CSS pixel: set `document.documentElement.style.zoom = innerWidth / 800` first (the pane's width varies). Replace any real user's name, address, or data with the Figma's sample text before a capture that will be committed.
+  - A class that names a color, text size, radius, or shadow must name a token: `tokens.test.ts` fails on `bg-hover` or `shadow-xl`, which Tailwind accepts and which draw nothing here. A new text-and-background pair goes into `styles/contrast.test.ts`.
+  - A new screen or state gets a scenario in `test/a11y.test.tsx` (axe over the whole document). Wait for the state itself, not for a control that is already there.
+  - The sidebar is on the page from 1024 px and in `SidebarDrawer` below it; `fakeViewport(false)` (`test/app.tsx`) makes a test narrow. Anything that must happen whether or not the sidebar is open belongs in `AppShell`, not in a sidebar section.
+  - A dialog opened by state uses `components/ui/Dialog.tsx`, which returns the focus to what opened it; Radix alone would not, without a `Trigger`.
+  - Slack in the dashboard is `SlackSection` and its three siblings in `components/layout/`. `?slack=` is read by `useSlackOutcome`; "connected" is announced only after the status endpoint agrees (D-60).
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow
