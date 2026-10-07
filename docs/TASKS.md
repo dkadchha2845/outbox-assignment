@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 done.
+Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 and 15.2 done.
 
 ## Rules
 
@@ -928,14 +928,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 14 for the date formats (zones, the week boundary, another year, a value that is not a date); 16 for the rows and the list (cells and their order, column names, tooltips, the link, a click on the row and on the link, a moved email, a failed one, no preview). Ten deliberate breaks, each failing a test.
 - **Done when:** comparison recorded. Done 2026-10-07: `docs/design/rows-comparison.png`, with the measurements in `DESIGN.md`.
 
-### TASK 15.2 — Scheduled view · NOT STARTED
+### TASK 15.2 — Scheduled view · COMPLETED
 - **Purpose:** FR-24.
 - **Depends on:** 15.1, backend 5.3.
-- **Files:** `ScheduledPage.tsx`, `hooks/useEmails.ts`, `services/emails.ts`.
-- **Notes:** `keepPreviousData` between pages. Refetch on focus, on the refresh icon, and on a short interval while visible.
+- **Files:** `frontend/src/pages/ScheduledPage.tsx`, `frontend/src/hooks/useEmails.ts`, `frontend/src/services/emails.ts`, `frontend/src/components/emails/EmailListPanel.tsx`, `frontend/src/components/emails/Pagination.tsx`.
+- **Notes:** The page number is in the address (`?page=2`), so a reload and Back keep it; the arrows are links. The server pages (25 rows); the previous page stays on screen, dimmed and marked busy, until the next arrives (`keepPreviousData`). The list is fetched again on window focus, on the refresh icon, and every 15 seconds while the tab is in view (TanStack Query's interval: screen freshness, not scheduling). A page that has stopped existing because the worker sent its emails is corrected, in place, to the last page there is. Loading, empty, and error are plain text here; Tasks 15.4 to 15.6 replace them.
 - **Acceptance:** Shows email, subject, scheduled time, status; deferred emails show their new time; paginates on the server; sidebar count is live.
-- **Tests:** with mocked API: rows, pagination, deferred display.
-- **Done when:** verified against the running backend.
+- **Tests:** 22 with a fake backend that pages as the real one does: rows and their order, the request's `page` and `pageSize`, next, previous, the last page, a page number that is not one, no controls for one page, the previous page kept while the next loads, a page past the end, refresh, the interval, and an email leaving the list with the count following. Sixteen deliberate breaks, each failing a test. The tests found one fault: after a page past the end was corrected, an empty table showed for a moment.
+- **Done when:** verified against the running backend. Done 2026-10-07 against a second API and worker run from this worktree in test mode (own database, Redis database, and index; signed in through `POST /auth/test-login`, not Google): 60 emails scheduled through the API listed in order with "1–25 of 60"; page 2 and 3 fetched from the server (`page=2&pageSize=25` → `200`); `?page=9` corrected to `?page=3`; five more scheduled for now with an hourly limit of 3: the worker sent three through Ethereal and moved two, which the view showed at their new time (8:30:00 PM for a 7:56:33 PM plan) as "Rescheduled", with "Scheduled 62" and "Sent 3" in the sidebar.
 
 ### TASK 15.3 — Sent view · NOT STARTED
 - **Purpose:** FR-25.

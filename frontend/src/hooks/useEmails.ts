@@ -1,0 +1,44 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
+import { listScheduledEmails } from '../services/emails';
+import { emailKeys } from './useEmailCounts';
+
+/** Rows per page. The server pages; the browser never holds more than this. */
+export const PAGE_SIZE = 25;
+
+/**
+ * How often a list is fetched again while its tab is in view. Emails leave
+ * the Scheduled list and arrive in Sent as the worker sends them, and a list
+ * that only changed on reload would look stuck. This keeps the screen
+ * current; it has no part in scheduling, which is BullMQ's.
+ */
+export const LIST_REFRESH_MS = 15_000;
+
+/**
+ * Which page is shown, read from the address (`?page=3`), so that a reload
+ * and the Back button keep it. Anything that is not a positive whole number
+ * is page 1.
+ */
+export function usePageParam(): number {
+  const [search] = useSearchParams();
+  const page = Number(search.get('page'));
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+/** What every list query shares. */
+const listOptions = {
+  // While the next page is on its way, the current one stays on screen.
+  placeholderData: keepPreviousData,
+  // Not while the tab is hidden: TanStack Query pauses the interval then.
+  refetchInterval: LIST_REFRESH_MS,
+} as const;
+
+/** One page of the Scheduled list. */
+export function useScheduledEmails(page: number) {
+  const params = { page, pageSize: PAGE_SIZE };
+  return useQuery({
+    queryKey: emailKeys.scheduled(params),
+    queryFn: ({ signal }) => listScheduledEmails(params, signal),
+    ...listOptions,
+  });
+}

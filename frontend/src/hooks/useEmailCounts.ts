@@ -5,6 +5,9 @@ import { getEmailCounts } from '../services/emails';
 export const emailKeys = {
   all: ['emails'] as const,
   counts: ['emails', 'counts'] as const,
+  scheduled: (params: object) => ['emails', 'scheduled', params] as const,
+  sent: (params: object) => ['emails', 'sent', params] as const,
+  detail: (id: string) => ['emails', 'detail', id] as const,
 };
 
 /**

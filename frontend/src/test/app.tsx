@@ -24,7 +24,8 @@ export const unauthenticated = (): Response =>
   });
 export const noContent = (): Response => new Response(null, { status: 204 });
 
-type Handler = (init: RequestInit) => Response | Promise<Response>;
+/** `query` is the request's query string, parsed: `query.get('page')`. */
+type Handler = (init: RequestInit, query: URLSearchParams) => Response | Promise<Response>;
 
 export interface FakeApi {
   /** Replaces or adds the answer to one endpoint, for example `'GET /api/auth/me'`. */
@@ -46,12 +47,13 @@ export function fakeApi(initial: Record<string, Handler> = {}): FakeApi {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init: RequestInit = {}) => {
-      const endpoint = `${init.method ?? 'GET'} ${url.split('?')[0] ?? url}`;
+      const [path = url, search = ''] = url.split('?');
+      const endpoint = `${init.method ?? 'GET'} ${path}`;
       requests.push(endpoint);
       const handler = handlers.get(endpoint);
       return Promise.resolve().then(() =>
         handler
-          ? handler(init)
+          ? handler(init, new URLSearchParams(search))
           : jsonResponse(404, {
               success: false,
               error: { code: 'NOT_FOUND', message: `No test handler for ${endpoint}` },

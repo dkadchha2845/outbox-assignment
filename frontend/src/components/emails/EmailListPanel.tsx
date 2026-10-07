@@ -1,0 +1,78 @@
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import type { EmailPage } from '../../services/emails';
+import { EmailList } from './EmailList';
+import type { EmailView } from './EmailRow';
+import { Pagination } from './Pagination';
+
+/**
+ * A page number past the end, which happens honestly: someone is on page 3
+ * of Scheduled while the worker sends, and page 3 stops existing. The address
+ * is corrected to the last page there is, without adding to the history.
+ */
+function useStepBackFromPastTheEnd(data: EmailPage | undefined, isPlaceholder: boolean) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const lastPage = data ? Math.max(1, data.meta.totalPages) : null;
+  const pastTheEnd = data !== undefined && lastPage !== null && data.meta.page > lastPage;
+  // Once the address is corrected, the answer for the old one is still held
+  // as a placeholder until the right page arrives. It must not correct twice.
+  const correct = pastTheEnd && !isPlaceholder;
+
+  useEffect(() => {
+    if (!correct || lastPage === null) return;
+    const search = new URLSearchParams(location.search);
+    if (lastPage === 1) search.delete('page');
+    else search.set('page', String(lastPage));
+    const query = search.toString();
+    void navigate(`${location.pathname}${query ? `?${query}` : ''}`, { replace: true });
+  }, [correct, lastPage, location.pathname, location.search, navigate]);
+
+  return pastTheEnd;
+}
+
+/**
+ * What both mail views show under the top bar: one page of a list, in
+ * whichever state it is in. The views differ in the query they pass and in
+ * what they say when there is nothing to list.
+ */
+export function EmailListPanel({
+  view,
+  caption,
+  query,
+  empty,
+}: {
+  view: EmailView;
+  /** Names the table for assistive technology: "Scheduled emails". */
+  caption: string;
+  query: UseQueryResult<EmailPage>;
+  /** Shown when the list has no emails at all. */
+  empty: ReactNode;
+}) {
+  const { data } = query;
+  const pastTheEnd = useStepBackFromPastTheEnd(data, query.isPlaceholderData);
+
+  if (data === undefined) {
+    return query.isError ? (
+      <p role="alert" className="p-6 text-sm text-danger">
+        This list could not be loaded.
+      </p>
+    ) : (
+      <p role="status" className="p-6 text-sm text-muted">
+        Loading…
+      </p>
+    );
+  }
+
+  // Until the page that does exist arrives, there is nothing true to show.
+  if (pastTheEnd) return null;
+  if (data.meta.total === 0) return <>{empty}</>;
+
+  return (
+    <>
+      <EmailList view={view} caption={caption} emails={data.items} busy={query.isPlaceholderData} />
+      {data.meta.totalPages > 1 ? <Pagination meta={data.meta} shown={data.items.length} /> : null}
+    </>
+  );
+}
