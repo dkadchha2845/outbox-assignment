@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 to 13.4 complete, Task 13.5 in progress.
+Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 to 13.5 complete, Task 13.6 in progress.
 
 ## Rules
 
@@ -844,16 +844,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 18 router tests: each route shows its page; `/` goes to `/scheduled` and replaces the history entry; Compose loads lazily; five unknown addresses show the not-found page with a way back; which views have the sidebar; a throwing route. Six deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 13.5 — API client · IN PROGRESS
+### TASK 13.5 — API client · COMPLETED
 - **Purpose:** One typed way to call the backend.
 - **Depends on:** 13.1.
-- **Files:** `frontend/src/services/api.ts`, `frontend/src/types/api.ts`, QueryClient provider.
-- **Notes:** Fetch wrapper that unwraps the envelope, throws a typed `ApiError`, sends credentials, and signals `401` globally.
+- **Files:** `frontend/src/services/api.ts`, `frontend/src/types/api.ts`, `frontend/src/app/query-client.ts`, and their tests.
+- **Notes:** A `fetch` wrapper with two outcomes: the envelope's `data`, or an `ApiError` (status, the API's code, message, per-field details, request ID, `Retry-After`). A network failure, a proxy's HTML error page, a body cut short, and an error status carrying a success body all become an `ApiError` too, with a message written here and never the foreign body. A cancelled request stays cancelled. Every request sends the session cookie; there is no token in memory or storage. A `401` on any request is announced to listeners (`onUnauthorized`), which is how Task 13.6 signs the user out in one place. The query client retries a read only for failures that could pass (no response, `429`, `5xx`), at most twice, and never repeats a write. The API's address is same-origin by default and can be set at build time with `VITE_API_BASE_URL`.
 - **Acceptance:** Success and error envelopes are handled.
-- **Tests:** unit tests with mocked fetch for success, error, network failure, `401`.
+- **Tests:** 38 unit tests with `fetch` replaced: success, lists with pagination, `204`, what is sent (cookie, JSON body, headers, forms, query string, signal), error envelopes, `Retry-After`, four kinds of malformed response, network failure, cancellation, `401` and its listeners; 13 for the retry rules. Twelve deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 13.6 — Authentication state · NOT STARTED
+### TASK 13.6 — Authentication state · IN PROGRESS
 - **Purpose:** Know the user everywhere.
 - **Depends on:** 13.4, 13.5.
 - **Files:** `frontend/src/hooks/useAuth.ts`, guard.
