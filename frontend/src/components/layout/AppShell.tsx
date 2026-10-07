@@ -2,6 +2,7 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { Outlet, useLocation } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { emailKeys } from '../../hooks/useEmailCounts';
+import { paths } from '../../lib/paths';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -26,6 +27,7 @@ export function AppShell() {
       <Sidebar user={auth.user} />
       <main className="min-w-0 flex-1 pt-[1.3125rem] pr-4 pl-6">
         <TopBar
+          searchLabel={pathname === paths.sent ? 'Search sent emails' : 'Search scheduled emails'}
           isRefreshing={refreshing}
           // Everything about emails: the counts now, the lists when they exist.
           onRefresh={() => void queryClient.invalidateQueries({ queryKey: emailKeys.all })}

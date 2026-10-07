@@ -1,6 +1,7 @@
 import { Clock, Send } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { useEmailCounts } from '../../hooks/useEmailCounts';
+import { readFilters } from '../../hooks/useSearchParamsState';
 import { paths } from '../../lib/paths';
 import type { User } from '../../types/api';
 import { NavItem } from './NavItem';
@@ -16,6 +17,9 @@ export function Sidebar({ user }: { user: User }) {
   // If the counts cannot be fetched, the navigation works without them.
   const counts = useEmailCounts().data;
   const location = useLocation();
+  // A search goes with the user from one view to the other: "acme" in Scheduled, then in Sent.
+  const { q } = readFilters(location.search);
+  const search = q ? `?${new URLSearchParams({ q }).toString()}` : '';
 
   return (
     <aside className="w-(--size-sidebar) shrink-0 px-2 pt-5 pb-4" aria-label="Sidebar">
@@ -41,14 +45,14 @@ export function Sidebar({ user }: { user: User }) {
         <ul className="mt-1 space-y-px">
           <li>
             <NavItem
-              to={paths.scheduled}
+              to={`${paths.scheduled}${search}`}
               icon={Clock}
               label="Scheduled"
               count={counts?.scheduled}
             />
           </li>
           <li>
-            <NavItem to={paths.sent} icon={Send} label="Sent" count={counts?.sent} />
+            <NavItem to={`${paths.sent}${search}`} icon={Send} label="Sent" count={counts?.sent} />
           </li>
         </ul>
       </nav>

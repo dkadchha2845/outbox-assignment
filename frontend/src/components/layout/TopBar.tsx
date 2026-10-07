@@ -1,40 +1,33 @@
-import { ListFilter, RotateCw, Search } from 'lucide-react';
+import { ListFilter, RotateCw } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import { SearchField } from './SearchField';
 
 /**
  * The row above the list: the search field, and the filter and refresh icons
  * to its right, as in the Figma.
  *
- * Refresh works. Search and filter are drawn here and given their behavior in
- * Phase 17; until then they are disabled, and say so, so that nothing on the
- * screen looks usable and is not.
+ * Search and refresh work. The filter icon is drawn disabled, and says so,
+ * until Task 17.3 gives it its popover (D-54).
  */
 export function TopBar({
+  searchLabel,
   onRefresh,
   isRefreshing,
 }: {
+  /** What the search field searches, for a screen reader: "Search scheduled emails". */
+  searchLabel: string;
   onRefresh: () => void;
   isRefreshing: boolean;
 }) {
   return (
     <div className="flex items-center gap-2.5">
-      <label className="flex h-(--size-search) w-full max-w-[42rem] min-w-0 items-center gap-2 rounded-full bg-surface px-4">
-        <Search className="size-4 shrink-0 text-icon" aria-hidden />
-        <span className="sr-only">Search emails</span>
-        <input
-          type="search"
-          placeholder="Search"
-          disabled
-          title="Search arrives with the list views"
-          className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
-        />
-      </label>
+      <SearchField label={searchLabel} />
 
       <button
         type="button"
         disabled
         aria-label="Filter"
-        title="Filters arrive with the list views"
+        title="Filters are added in a later step"
         className="flex size-8 items-center justify-center rounded-full text-icon disabled:cursor-not-allowed"
       >
         <ListFilter className="size-[1.125rem]" aria-hidden />

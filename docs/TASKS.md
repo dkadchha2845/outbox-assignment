@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 16 complete. Waiting for `GO PHASE 17`.
+Last updated: 2026-10-07 · Phases 0 to 16 complete. Phase 17 in progress (`GO PHASE 17` given 2026-10-08): 17.1 done.
 
 ## Rules
 
@@ -42,7 +42,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 14 | Auth UI | 5 | COMPLETED |
 | 15 | Dashboard UI | 6 | COMPLETED |
 | 16 | Compose UI | 6 | COMPLETED |
-| 17 | Search UI | 4 | NOT STARTED |
+| 17 | Search UI | 4 | IN PROGRESS |
 | 18 | Slack UI | 4 | NOT STARTED |
 | 19 | UX polish | 3 | NOT STARTED |
 | 20 | Testing | 9 | NOT STARTED |
@@ -1039,14 +1039,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 17 — Search UI
 
-### TASK 17.1 — Search input · NOT STARTED
+### TASK 17.1 — Search input · COMPLETED
 - **Purpose:** The Figma search field, working.
 - **Depends on:** 14.3.
-- **Files:** `TopBar.tsx`, `hooks/useSearchParamsState.ts`.
-- **Notes:** The URL is the state: `?q=` drives the query, so results are shareable and survive reload.
+- **Files:** `frontend/src/hooks/useSearchParamsState.ts`, `frontend/src/components/layout/SearchField.tsx`, `TopBar.tsx`, `AppShell.tsx`, `Sidebar.tsx`.
+- **Notes:** The URL is the state (D-57): `?q=` drives the query, so results are shareable and survive reload. The field holds only the text on its way to the address, and writes it 300 ms after the last keystroke, replacing the history entry, so that a word is one search and Back leaves the search in one step. Enter writes at once; a cross in the field, and Escape, clear it. The query is trimmed and limited to the server's 200 characters; a new query drops `?page=` and keeps the other filters. The sidebar's two links carry `?q=` to the other view. The same hook reads the filters Task 17.3 adds (`status`, `senderId`, `from`, `to`), and reads anything the API would refuse as absent. The debounce is a `setTimeout` that delays one write to the address bar; it schedules nothing. The filter icon stays disabled until Task 17.3 (D-54).
 - **Acceptance:** Typing updates `?q=` after a debounce; the query survives reload; clear button.
-- **Tests:** debounce; URL sync.
-- **Done when:** tests pass.
+- **Tests:** 28: the debounce (not before 300 ms, one search for a word), the replaced history entry, Enter, trimming, spaces alone, the page reset, the other filters kept, the length limit; a query in the address after a reload, after Back, and carried to the other view; the clear button, Escape, deleting by hand; reading filters from an address, including eight values that are not ones. Twenty deliberate breaks, each failing a test.
+- **Done when:** tests pass. Done 2026-10-08: 589 frontend tests; typecheck and lint clean.
 
 ### TASK 17.2 — Search API integration · NOT STARTED
 - **Purpose:** Results from Elasticsearch.

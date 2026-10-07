@@ -123,7 +123,7 @@ describe('the top bar', () => {
   it('has the search field, filter, and refresh', async () => {
     await open();
 
-    expect(screen.getByRole('searchbox', { name: 'Search emails' })).toHaveAttribute(
+    expect(screen.getByRole('searchbox', { name: 'Search scheduled emails' })).toHaveAttribute(
       'placeholder',
       'Search',
     );
@@ -131,12 +131,10 @@ describe('the top bar', () => {
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
   });
 
-  it('does not offer what does not work yet: search and filter are disabled until they do', async () => {
-    await open();
+  it('names the search field after the view it searches', async () => {
+    await open(paths.sent);
 
-    expect(screen.getByRole('searchbox', { name: 'Search emails' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Filter' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+    expect(screen.getByRole('searchbox', { name: 'Search sent emails' })).toBeEnabled();
   });
 
   it('refresh fetches the counts again', async () => {
