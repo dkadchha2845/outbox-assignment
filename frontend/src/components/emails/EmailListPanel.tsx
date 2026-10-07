@@ -2,6 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { EmailPage } from '../../services/emails';
+import { ErrorState } from '../ui/ErrorState';
 import { EmailList } from './EmailList';
 import { EmailListSkeleton } from './EmailListSkeleton';
 import type { EmailView } from './EmailRow';
@@ -56,9 +57,11 @@ export function EmailListPanel({
 
   if (data === undefined) {
     return query.isError ? (
-      <p role="alert" className="p-6 text-sm text-danger">
-        This list could not be loaded.
-      </p>
+      <ErrorState
+        title={`Could not load ${caption.toLowerCase()}`}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+      />
     ) : (
       <EmailListSkeleton view={view} caption={caption} />
     );
@@ -70,6 +73,21 @@ export function EmailListPanel({
 
   return (
     <>
+      {query.isError ? (
+        // The rows below are from the last answer that did arrive. They stay:
+        // an old list is more use than none, as long as it says that it is old.
+        <p role="alert" className="mb-2 ml-4 flex items-center gap-3 text-xs text-danger">
+          Could not refresh this list. It may be out of date.
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+            className="rounded-sm font-semibold underline disabled:opacity-60"
+          >
+            {query.isFetching ? 'Trying again…' : 'Retry'}
+          </button>
+        </p>
+      ) : null}
       <EmailList view={view} caption={caption} emails={data.items} busy={query.isPlaceholderData} />
       {data.meta.totalPages > 1 ? <Pagination meta={data.meta} shown={data.items.length} /> : null}
     </>

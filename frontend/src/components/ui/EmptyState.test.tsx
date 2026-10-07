@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Clock } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
@@ -67,7 +67,8 @@ describe('the Scheduled view with nothing scheduled', () => {
 
     await userEvent.click(within(main()).getByRole('link', { name: 'Compose' }));
 
-    expect(router.state.location.pathname).toBe('/compose');
+    // The Compose page's code is fetched when first needed, so the address changes a moment later.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/compose'));
   });
 
   it('is not shown while the list is still loading', async () => {

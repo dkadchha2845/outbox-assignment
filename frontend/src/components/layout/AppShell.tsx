@@ -1,7 +1,8 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { emailKeys } from '../../hooks/useEmailCounts';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
@@ -14,6 +15,7 @@ export function AppShell() {
   const auth = useAuth();
   const queryClient = useQueryClient();
   const refreshing = useIsFetching({ queryKey: emailKeys.all }) > 0;
+  const { pathname } = useLocation();
 
   // The shell is only ever rendered inside RequireAuth. This is for the type
   // checker, and for the instant between a sign-out and the redirect.
@@ -29,7 +31,10 @@ export function AppShell() {
           onRefresh={() => void queryClient.invalidateQueries({ queryKey: emailKeys.all })}
         />
         <div className="mt-4">
-          <Outlet />
+          {/* A screen that fails to draw is replaced by a message; the sidebar is not. */}
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </div>
