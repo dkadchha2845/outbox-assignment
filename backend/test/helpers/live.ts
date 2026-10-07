@@ -19,8 +19,8 @@ export function liveEtherealTestsEnabled(): boolean {
 }
 
 /**
- * Whether the tests that really stop and start the Elasticsearch container
- * should run:
+ * Whether the tests that really stop and start containers should run
+ * (Elasticsearch's own, and a Redis started for the purpose):
  *
  *   npm run test:outage -w backend
  *

@@ -1,9 +1,32 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach } from 'vitest';
 
 const backendRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+/**
+ * Compiles the backend into `dist/`, exactly as `npm run build` does, which
+ * is also what copies the limiter's Lua script beside the compiled code. For
+ * tests that run the compiled entry points.
+ */
+export async function buildBackend(): Promise<void> {
+  // From nothing: a file left by an earlier build would stand in for one this build forgot.
+  await rm(join(backendRoot, 'dist'), { recursive: true, force: true });
+  await new Promise<void>((resolve, reject) => {
+    execFile(
+      'npm',
+      ['run', 'build'],
+      { cwd: backendRoot, timeout: 120_000 },
+      (error, stdout, stderr) => {
+        if (error) reject(new Error(`The build failed:\n${stdout}\n${stderr}`));
+        else resolve();
+      },
+    );
+  });
+}
 
 /** Asks the operating system for a port nothing is listening on. */
 export function freePort(): Promise<number> {
@@ -36,7 +59,10 @@ export interface RunningProcess {
  * need this: nothing in-process can stand in for a crash.
  */
 export function startProcess(entry: string, env: Record<string, string>): RunningProcess {
-  const child = spawn(process.execPath, ['--import', 'tsx', entry], {
+  // A `.ts` entry is run from source. A `.js` entry is the compiled output and
+  // is run as production runs it: by Node alone, with nothing to translate it.
+  const args = entry.endsWith('.js') ? [entry] : ['--import', 'tsx', entry];
+  const child = spawn(process.execPath, args, {
     cwd: backendRoot,
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],

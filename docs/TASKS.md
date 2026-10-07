@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.3 done.
+Last updated: 2026-10-08 · Phases 0 to 19 complete. Phase 20 in progress (`GO PHASE 20` given 2026-10-08, committed to `main` task by task): 20.1 to 20.4 done.
 
 ## Rules
 
@@ -1183,14 +1183,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run test:acceptance`. 7 new (82 in the suite). Six deliberate breaks to `acquire.lua`: five failed a test once the mixed-limit runs were added (the script's second check of the count at release, and the once-only mark for the alert, cannot be seen with one limit per sender); the sixth, spacing reservations without the gap, changes how long emails are told to wait and not when they are released, which `limiter-gap.test.ts` covers.
 - **Done when:** suite passes three times in a row. 2026-10-08: 7 files, 82 tests, three consecutive runs, 143 s, 144 s, 145 s.
 
-### TASK 20.4 — Restart persistence test · NOT STARTED
+### TASK 20.4 — Restart persistence test · COMPLETED
 - **Purpose:** AT-3 hardened.
 - **Depends on:** 8.3.
-- **Files:** `backend/test/acceptance/restart.*`.
-- **Notes:** Child processes are started from the compiled output so the test exercises the real entry points.
-- **Acceptance:** AT-3 passes reliably; includes a Redis container restart variant if practical.
-- **Tests:** run five times.
-- **Done when:** five consecutive passes.
+- **Files:** `backend/test/acceptance/at-03-compiled.test.ts`, `backend/test/acceptance/redis-restart.docker.test.ts` (new); `backend/test/helpers/process.ts` (`buildBackend`, and `.js` entries run by Node alone); beside `at-03-restart-persistence.test.ts` and `worker-crash.test.ts`.
+- **Notes:** Child processes are started from the compiled output so the test exercises the real entry points. Until now they were not: AT-3's four scenarios (killed and restarted before the time; down across the time; killed several times; a whole campaign) run `src/server.ts` and `src/worker.ts` through a loader. That is the same code and a different artifact. The new file builds into an empty `dist/` and runs `node dist/server.js` and `node dist/worker.js`: they start, survive SIGKILL and restart with the email sent once on time, and hold a limit per window, which requires the limiter's Lua script to have been copied beside the compiled module. The Redis variant was practical, on a container of the test's own so that nothing else loses its Redis: restart, hard kill, and stopped across the scheduled time, with the API and worker left running throughout.
+- **Acceptance:** AT-3 passes reliably; includes a Redis container restart variant if practical. Both.
+- **Tests:** run five times. 4 new from the compiled output and 3 new behind `npm run test:outage` for Redis. One deliberate break: with the `cp acquire.lua` step removed from the build, all four compiled tests fail (and a `dist/` left over from an earlier build would have hidden that, which is why the helper builds from nothing).
+- **Done when:** five consecutive passes. 2026-10-08: AT-3 from source and compiled, 8 tests, five consecutive runs, 46 to 48 s. The Redis restart test, three runs, 40 s each, no container left behind. Not covered: a Redis killed within a second of the schedule request, inside the append-only file's fsync interval; that loss is by design and is what the startup repair is for.
 
 ### TASK 20.5 — Idempotency test · NOT STARTED
 - **Purpose:** AT-4 hardened.

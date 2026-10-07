@@ -123,7 +123,7 @@ Run from the repository root.
 | `npm run db:deploy -w backend` | Apply migrations to `DATABASE_URL`. |
 | `npm run db:diff -w backend` | Exit non-zero if the database and `schema.prisma` differ. Run after any migration. |
 | `npm run search:reindex -w backend` | Rebuild the search index from PostgreSQL into a new index and switch the alias to it. Safe while the application is running. |
-| `npm run test:outage -w backend` | The Elasticsearch outage test with the container really stopped and started. Takes Elasticsearch away from everything else for about half a minute; a plain `npm test` runs the same scenario with the network cut instead. |
+| `npm run test:outage -w backend` | The tests that really stop and start containers (`*.docker.test.ts`). The Elasticsearch outage test takes Elasticsearch away from everything else for about half a minute; a plain `npm test` runs the same scenario with the network cut instead. The Redis restart test starts a Redis container of its own and touches nothing else. |
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 
 | `npm run dev -w frontend` | Start the dashboard on port 5173, proxying `/api` and `/auth` to the API on 4000. The token sheet is at `/tokens` (development only). |
@@ -166,6 +166,7 @@ Run from the repository root.
   - Every send asks the limiter first (`createSendLimiter`, `src/modules/rate-limit/limiter.ts`; the logic is `acquire.lua`). The worker sends only on an explicit `go`. On `wait` it defers the job by the duration given; never turn that into a clock time taken from Redis. The limits passed in come from `emailLimits` and nowhere else.
   - A failure before the claim (reading the email, the limiter, writing the claim) calls `postpone`, which defers the job; it must not throw, because a thrown error uses one of the email's SMTP attempts and after the last one strands the email (D-42).
   - In-process worker tests get `noLimit()` by default; pass `limiter: limiters.create({ windowMs })` from `useTestLimiters()` when pacing is the subject. Process-level tests always run the real limiter: give them `MIN_SEND_DELAY_MS: '0'` and a campaign with `delayMs: 0` unless pacing is the subject.
+  - A process-level test whose subject is the build runs the compiled entry points: `await buildBackend()` in `beforeAll`, then `processes.start('dist/worker.js', env)`. A `.js` entry is run by Node alone. Anything the build must copy that is not TypeScript (today: `acquire.lua`) needs to be loaded by such a test, or the first deploy is its test.
   - To make a running job wait, use `deferJob` (`src/workers/defer.ts`). Never sleep in the worker to wait for a time. The one exception is the limiter's `startInMs`, which is at most half a second and is what makes the gap exact (`INLINE_WAIT_MAX_MS`).
   - Anything started at process startup that uses the database or Redis must be registered as a shutdown step and awaited before those connections close.
   - `docker compose exec -T ...` reads stdin; in a shell loop give it `</dev/null` or it eats the loop's input.
