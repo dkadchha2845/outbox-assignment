@@ -5,6 +5,7 @@ import type { CampaignsController } from '../controllers/campaigns.controller.js
 import type { EmailsController } from '../controllers/emails.controller.js';
 import type { RecipientsController } from '../controllers/recipients.controller.js';
 import type { SendersController } from '../controllers/senders.controller.js';
+import type { SlackController } from '../controllers/slack.controller.js';
 import type { RequestHandler } from 'express';
 import { requireAuth } from '../middleware/require-auth.js';
 
@@ -15,6 +16,7 @@ export interface ApiRouterDependencies {
   emailsController: EmailsController;
   recipientsController: RecipientsController;
   campaignsController: CampaignsController;
+  slackController: SlackController;
   /** Reads one uploaded file into memory, within the configured size limit. */
   upload: RequestHandler;
   /** A tighter request limit for scheduling, which is expensive. */
@@ -39,6 +41,11 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   // --- Public routes ---------------------------------------------------------
   // Logging out with no session is a no-op, not an error, so it needs no guard.
   router.post('/auth/logout', deps.authController.logout);
+  // Where Slack sends the browser back to. It is authenticated by the
+  // single-use state in its query string, not by the session: Slack requires
+  // an HTTPS address, which in development is a tunnel's hostname, and the
+  // session cookie is not sent there.
+  router.get('/slack/callback', deps.slackController.callback);
 
   router.use(requireAuth(deps.users));
 
@@ -57,6 +64,10 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   router.get('/emails/sent', deps.emailsController.listSent);
   router.get('/emails/counts', deps.emailsController.counts);
   router.get('/emails/:id', deps.emailsController.detail);
+
+  // GET, because the browser reaches it by navigating. Like the Google login,
+  // it starts an OAuth flow and is protected by that flow's state.
+  router.get('/slack/connect', deps.slackController.connect);
 
   return router;
 }

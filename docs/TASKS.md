@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 9 complete. Next: Phase 10 (Slack), awaiting approval.
+Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Task 10.2 next.
 
 ## Rules
 
@@ -35,7 +35,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 7 | SMTP | 5 | COMPLETED |
 | 8 | Reliability | 5 | COMPLETED |
 | 9 | Rate limiting | 6 | COMPLETED |
-| 10 | Slack | 6 | NOT STARTED |
+| 10 | Slack | 6 | IN PROGRESS |
 | 11 | Elasticsearch | 6 | NOT STARTED |
 | 12 | Bull Board | 3 | NOT STARTED |
 | 13 | Frontend foundation | 6 | NOT STARTED |
@@ -654,13 +654,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 10 — Slack
 
-### TASK 10.1 — Slack OAuth · NOT STARTED
+### TASK 10.1 — Slack OAuth · BLOCKED
 - **Purpose:** Real connect flow.
 - **Depends on:** 4.6; Slack app credentials and an HTTPS redirect for live verification.
-- **Files:** `backend/src/modules/slack/{oauth.service,client}.ts`, routes, controller.
-- **Notes:** Single-use state in Redis bound to the user; confirm Slack's HTTPS redirect requirement in the official documentation.
+- **Blocked on:** the live connect. The code is written and passes its tests against a local stand-in for Slack, but this task is done only when a real workspace has been connected, and that needs `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, and `SLACK_REDIRECT_URI` (an HTTPS address, so a tunnel) in the root `.env`. None is set yet. The steps were given to the user on 2026-10-07.
+- **Files:** `backend/src/modules/slack/{client,slack.service,slack.repository}.ts`, `backend/src/http/controllers/slack.controller.ts`, `backend/src/http/routes/api.ts`, `backend/src/http/app.ts`, `backend/test/helpers/slack-stub.ts`, `backend/test/integration/slack/connect.test.ts`.
+- **Notes:** Single-use state in Redis bound to the user: 32 random bytes, ten minutes, read and deleted in one step (`GETDEL`). Slack's HTTPS redirect requirement is confirmed in its documentation (quoted in `SLACK.md`). The callback is public and authenticated by the state, because through a tunnel the session cookie does not arrive; if a session is present it must be the user who started the flow, or an attacker could get a signed-in victim to finish the attacker's flow. The state is checked before anything else in the request is believed. The client secret goes to Slack in an `Authorization` header. The webhook address in Slack's answer is accepted only on Slack's webhook host, since a background worker will later POST to it. The file is `slack.service.ts`, not `oauth.service.ts`: status, disconnect, and the test message join it in later tasks. The repository encrypts both secrets from the first commit; proving that is Task 10.2.
 - **Acceptance:** Connect redirects to Slack; the callback rejects bad, expired, and reused state.
-- **Tests:** stubbed Slack: each state failure, user cancel, success; **live connect by hand**.
+- **Tests:** stubbed Slack: each state failure, user cancel, success; **live connect by hand**. 27 tests pass against the stand-in; five deliberate breaks each failed a test. These prove the request shapes and the control flow, not that Slack accepts them.
 - **Done when:** a real workspace has been connected and recorded.
 
 ### TASK 10.2 — Secure credential storage · NOT STARTED

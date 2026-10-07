@@ -1,6 +1,6 @@
 # Slack Integration
 
-Status: draft for review · 2026-10-06
+Status: the connect flow (sections 3, 4, 9) is built and tested against a local stand-in for Slack; not yet verified against Slack itself · 2026-10-07
 
 ## 1. What it does
 
@@ -37,6 +37,20 @@ Browser                    API                                   Slack
 The state value is what ties the callback to a user. It is random, single-use, expires in ten minutes, and maps to the user who started the flow, so a forged or replayed callback cannot attach a workspace to someone else's account. The callback does not depend on the session cookie, because Slack requires an HTTPS redirect URL and in local development that is a tunnel hostname the cookie is not sent to. If a session cookie is present, it must match the state's user.
 
 If the user cancels on Slack's screen, the callback carries `error=access_denied` and the UI shows a neutral "Slack was not connected" message.
+
+The callback always answers with a redirect to the dashboard, to a fixed address: `/?slack=connected`, or `/?slack=error&reason=<code>`. Nothing from the request is reflected into it.
+
+| Reason | Meaning |
+| --- | --- |
+| `not_configured` | Slack credentials are not set on the server. |
+| `invalid_state` | The state is missing, was never issued, has expired, or was already used. These are deliberately not told apart. |
+| `user_mismatch` | The browser is signed in as someone other than the user who started the flow. |
+| `access_denied` | The user declined on Slack's screen. |
+| `exchange_failed` | Slack refused the code, could not be reached, or answered without a webhook. |
+| `invalid_webhook` | The webhook address Slack returned is not on Slack's webhook host. |
+| `server_error` | Something of ours failed. The cause is in the log. |
+
+The state is checked first, and nothing else in the request is believed until it has been: a callback that claims the user cancelled, without a valid state, is an invalid state. The client secret is sent to `oauth.v2.access` in an `Authorization: Basic` header, not in the body.
 
 ## 4. Storage
 
@@ -109,7 +123,7 @@ One alert per sender per window, enforced three times over:
 3. Scopes → Bot Token Scopes: `incoming-webhook`.
 4. Copy the client ID and secret into `.env` as `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET`, and set `SLACK_REDIRECT_URI`.
 
-Slack requires redirect URLs to use HTTPS. For local development that means either a tunnel to port 4000 (for example `cloudflared tunnel --url http://localhost:4000` or ngrok), or a locally trusted certificate. This requirement will be confirmed against Slack's current documentation in Task 10.1 before the README states it as fact.
+Slack requires redirect URLs to use HTTPS. Confirmed in Slack's documentation on 2026-10-07 ("Installing via OAuth authorization code flow": "The `redirect_uri` must use HTTPS. ... A Redirect URL must also use HTTPS"). For local development that means a tunnel to port 4000 (for example `cloudflared tunnel --url http://localhost:4000`, or ngrok for an address that does not change), or a locally trusted certificate. `SLACK_REDIRECT_URI` is then `https://<tunnel-host>/api/slack/callback`, and the same address goes under Redirect URLs in the Slack app.
 
 ## 10. Tests and verification
 

@@ -16,6 +16,9 @@ import { createEtherealProvisioner } from '../modules/senders/ethereal.provision
 import type { MailboxProvisioner } from '../modules/senders/mailbox-provisioner.js';
 import { createSenderRepository } from '../modules/senders/sender.repository.js';
 import { createSenderService } from '../modules/senders/sender.service.js';
+import { createSlackClient, type SlackClient } from '../modules/slack/client.js';
+import { createSlackRepository } from '../modules/slack/slack.repository.js';
+import { createSlackService } from '../modules/slack/slack.service.js';
 import type { EmailEnqueuer } from '../queues/enqueue.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
@@ -23,6 +26,7 @@ import { createCampaignsController } from './controllers/campaigns.controller.js
 import { createEmailsController } from './controllers/emails.controller.js';
 import { createRecipientsController } from './controllers/recipients.controller.js';
 import { createSendersController } from './controllers/senders.controller.js';
+import { createSlackController } from './controllers/slack.controller.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { originCheck } from './middleware/origin-check.js';
 import { createRateLimiters } from './middleware/rate-limit.js';
@@ -54,6 +58,12 @@ export interface AppDependencies {
    * off", so that no test reaches the network unless it means to.
    */
   mailboxProvisioner?: MailboxProvisioner | null;
+  /**
+   * The Slack client. Left out in normal use, where it is built from the
+   * configuration (and is null if no credentials are configured). Tests pass
+   * one that talks to a local stand-in for Slack.
+   */
+  slack?: SlackClient | null;
   /** Creates the delayed queue jobs for stored emails. */
   emailEnqueuer: EmailEnqueuer;
 }
@@ -103,6 +113,20 @@ export function createApp(deps: AppDependencies): Express {
   });
   const authController = createAuthController({ config, auth, logger });
   const sendersController = createSendersController(senderService);
+
+  const slackClient =
+    deps.slack !== undefined
+      ? deps.slack
+      : config.slack
+        ? createSlackClient(config.slack, { apiBaseUrl: config.slack.apiBaseUrl })
+        : null;
+  const slackService = createSlackService({
+    client: slackClient,
+    connections: createSlackRepository(deps.db, secrets),
+    redis: deps.redis,
+    logger,
+  });
+  const slackController = createSlackController({ config, slack: slackService, logger });
 
   const emailRepository = createEmailRepository(deps.db);
   const emailsController = createEmailsController(createEmailService(emailRepository));
@@ -157,6 +181,7 @@ export function createApp(deps: AppDependencies): Express {
       emailsController,
       recipientsController,
       campaignsController,
+      slackController,
       upload: singleFileUpload(config),
       scheduleLimiter: limiters.schedule,
     }),

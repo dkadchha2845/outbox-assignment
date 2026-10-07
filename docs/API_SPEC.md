@@ -298,11 +298,11 @@ Response: the list item shape plus `highlights` (`subject`, `body` fragments) pe
 
 ### `GET /api/slack/connect`
 
-Creates a single-use state bound to the user (stored in Redis for 10 minutes) and redirects to Slack's authorization page.
+Creates a single-use state bound to the user (stored in Redis for 10 minutes) and redirects to Slack's authorization page. If Slack is not configured on the server it redirects to `FRONTEND_URL/?slack=error&reason=not_configured` instead.
 
 ### `GET /api/slack/callback` (public; authenticated by state)
 
-Query: `code`, `state`, or `error`. Looks up the state to find the user, exchanges the code, stores the encrypted webhook and token, and redirects to `FRONTEND_URL/?slack=connected` or `?slack=error&reason=<code>`. The state is the credential here because the callback may arrive on a different host from the one holding the session cookie (Slack requires an HTTPS redirect URL, which in local development is a tunnel).
+Query: `code`, `state`, or `error`. Looks up the state to find the user, exchanges the code, stores the encrypted webhook and token, and redirects to `FRONTEND_URL/?slack=connected` or `?slack=error&reason=<code>`, where the code is one of `not_configured`, `invalid_state`, `user_mismatch`, `access_denied`, `exchange_failed`, `invalid_webhook`, `server_error` (see [SLACK.md](SLACK.md)). The state is the credential here because the callback may arrive on a different host from the one holding the session cookie (Slack requires an HTTPS redirect URL, which in local development is a tunnel).
 
 ### `GET /api/slack/status`
 

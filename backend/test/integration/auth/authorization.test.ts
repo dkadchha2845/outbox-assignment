@@ -32,7 +32,7 @@ const DOCUMENTED_API_ENDPOINTS: [method: 'get' | 'post' | 'patch', path: string]
 ];
 
 /** The only /api routes meant to work without a session. Adding one is a reviewed decision. */
-const PUBLIC_API_ROUTES = ['POST /auth/logout'];
+const PUBLIC_API_ROUTES = ['POST /auth/logout', 'GET /slack/callback'];
 
 describe('authorization', () => {
   const { app } = useTestApp();
@@ -68,6 +68,7 @@ describe('authorization', () => {
         emailsController: anyController(),
         recipientsController: anyController(),
         campaignsController: anyController(),
+        slackController: anyController(),
         upload: () => undefined,
         scheduleLimiter: () => undefined,
       });
