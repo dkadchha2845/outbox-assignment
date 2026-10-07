@@ -57,6 +57,24 @@ function sentCells(email: EmailListItem) {
   };
 }
 
+import type { HighlightSegment, SearchResultItem } from '../../services/search';
+
+function HighlightedText({ segments }: { segments: HighlightSegment[] }) {
+  return (
+    <>
+      {segments.map((segment, i) =>
+        segment.match ? (
+          <em key={i} className="not-italic bg-primary-tint text-primary font-bold">
+            {segment.text}
+          </em>
+        ) : (
+          <span key={i}>{segment.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 /**
  * One email, drawn as the Figma's row: "To: …", a pill, the subject in
  * medium weight, and the start of the message in grey.
@@ -69,13 +87,15 @@ function sentCells(email: EmailListItem) {
  * keyboard and opened in a new tab. A click anywhere else on the row opens it
  * too, as a mail client's rows do.
  */
-export function EmailRow({ email, view }: { email: EmailListItem; view: EmailView }) {
+export function EmailRow({ email, view }: { email: EmailListItem | SearchResultItem; view: EmailView }) {
   const navigate = useNavigate();
   const location = useLocation();
   const to = paths.email(email.id);
   // Where the detail view's back arrow returns to: this list, on this page of it.
   const state = { from: `${location.pathname}${location.search}` };
   const cells = view === 'scheduled' ? scheduledCells(email) : sentCells(email);
+
+  const highlights = 'highlights' in email ? email.highlights : undefined;
 
   return (
     <tr
@@ -99,12 +119,21 @@ export function EmailRow({ email, view }: { email: EmailListItem; view: EmailVie
             state={state}
             className="max-w-[70%] shrink-0 truncate rounded-sm font-medium text-ink"
           >
-            {email.subject}
+            {highlights?.subject ? <HighlightedText segments={highlights.subject} /> : email.subject}
           </Link>
-          {email.preview ? (
+          {(highlights?.body?.length || email.preview) ? (
             <span className="min-w-0 truncate whitespace-pre text-placeholder">
               {' - '}
-              {email.preview}
+              {highlights?.body?.length ? (
+                highlights.body.map((excerpt, i) => (
+                  <span key={i}>
+                    {i > 0 ? ' … ' : ''}
+                    <HighlightedText segments={excerpt} />
+                  </span>
+                ))
+              ) : (
+                email.preview
+              )}
             </span>
           ) : null}
         </div>

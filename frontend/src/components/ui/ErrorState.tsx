@@ -19,11 +19,13 @@ export function ErrorState({
   title,
   error,
   onRetry,
+  onClearSearch,
 }: {
   title: string;
   error: unknown;
   /** Asks again. The caller shows its loading state while the answer is on its way. */
   onRetry: () => void;
+  onClearSearch?: () => void;
 }) {
   const requestId = error instanceof ApiError ? error.requestId : null;
 
@@ -37,13 +39,24 @@ export function ErrorState({
       </span>
       <h2 className="mt-4 text-base font-semibold text-ink">{title}</h2>
       <p className="mt-1 text-sm text-muted">{messageOf(error)}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-5 inline-flex h-(--size-control) items-center rounded-full border border-primary px-6 text-sm text-primary transition-colors hover:bg-primary-tint"
-      >
-        Retry
-      </button>
+      <div className="mt-5 flex gap-3">
+        {onClearSearch ? (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="inline-flex h-(--size-control) items-center rounded-full bg-surface px-6 text-sm text-ink transition-colors hover:bg-hover"
+          >
+            Clear Search
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex h-(--size-control) items-center rounded-full border border-primary px-6 text-sm text-primary transition-colors hover:bg-primary-tint"
+        >
+          Retry
+        </button>
+      </div>
       {requestId ? (
         <p className="mt-4 text-2xs text-muted">
           Request ID: <span className="select-all">{requestId}</span>

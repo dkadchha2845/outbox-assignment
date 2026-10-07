@@ -44,6 +44,8 @@ export function EmailListPanel({
   caption,
   query,
   empty,
+  onClearSearch,
+  isSearch = false,
 }: {
   view: EmailView;
   /** Names the table for assistive technology: "Scheduled emails". */
@@ -51,16 +53,25 @@ export function EmailListPanel({
   query: UseQueryResult<EmailPage>;
   /** Shown when the list has no emails at all. */
   empty: ReactNode;
+  onClearSearch?: () => void;
+  isSearch?: boolean;
 }) {
   const { data } = query;
   const pastTheEnd = useStepBackFromPastTheEnd(data, query.isPlaceholderData);
 
   if (data === undefined) {
+    const isSearchError =
+      query.error &&
+      typeof query.error === 'object' &&
+      'code' in query.error &&
+      query.error.code === 'SEARCH_UNAVAILABLE';
+
     return query.isError ? (
       <ErrorState
-        title={`Could not load ${caption.toLowerCase()}`}
+        title={isSearchError ? 'Search is temporarily unavailable' : `Could not load ${caption.toLowerCase()}`}
         error={query.error}
         onRetry={() => void query.refetch()}
+        {...(isSearchError && onClearSearch ? { onClearSearch } : {})}
       />
     ) : (
       <EmailListSkeleton view={view} caption={caption} />
@@ -69,7 +80,25 @@ export function EmailListPanel({
 
   // Until the page that does exist arrives, there is nothing true to show.
   if (pastTheEnd) return null;
-  if (data.meta.total === 0) return <>{empty}</>;
+  if (data.meta.total === 0) {
+    return isSearch ? (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <p className="text-sm text-ink font-semibold">No results found</p>
+        <p className="mt-1 text-sm text-muted">We couldn't find any emails matching your search.</p>
+        {onClearSearch ? (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="mt-5 h-(--size-control) rounded-full border border-divider px-6 text-sm text-ink transition-colors hover:bg-surface"
+          >
+            Clear Search
+          </button>
+        ) : null}
+      </div>
+    ) : (
+      <>{empty}</>
+    );
+  }
 
   return (
     <>

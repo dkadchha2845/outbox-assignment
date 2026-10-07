@@ -1,13 +1,11 @@
-import { ListFilter, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { SearchField } from './SearchField';
+import { FilterPopover } from './FilterPopover';
 
 /**
  * The row above the list: the search field, and the filter and refresh icons
  * to its right, as in the Figma.
- *
- * Search and refresh work. The filter icon is drawn disabled, and says so,
- * until Task 17.3 gives it its popover (D-54).
  */
 export function TopBar({
   searchLabel,
@@ -23,15 +21,7 @@ export function TopBar({
     <div className="flex items-center gap-2.5">
       <SearchField label={searchLabel} />
 
-      <button
-        type="button"
-        disabled
-        aria-label="Filter"
-        title="Filters are added in a later step"
-        className="flex size-8 items-center justify-center rounded-full text-icon disabled:cursor-not-allowed"
-      >
-        <ListFilter className="size-[1.125rem]" aria-hidden />
-      </button>
+      <FilterPopover />
 
       <button
         type="button"

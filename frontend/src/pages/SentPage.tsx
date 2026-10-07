@@ -6,11 +6,19 @@ import { useEmailCounts } from '../hooks/useEmailCounts';
 import { usePageParam, useSentEmails, useStatusParam } from '../hooks/useEmails';
 import { paths } from '../lib/paths';
 
+import { useListFilters } from '../hooks/useSearchParamsState';
+import { useEmailSearch } from '../hooks/useEmailSearch';
+
 /** Emails that were sent, and emails that could not be, most recent first (FR-25). */
 export function SentPage() {
   const page = usePageParam();
   const status = useStatusParam();
-  const query = useSentEmails(page, status);
+  const { filters, set: setFilters } = useListFilters();
+  const isSearch = Boolean(filters.q || filters.senderId || filters.from || filters.to);
+
+  const listQuery = useSentEmails(page, status, { enabled: !isSearch });
+  const searchQuery = useEmailSearch({ ...filters, status: status ?? 'sent,failed', page, pageSize: 25 }, { enabled: isSearch });
+  const query = isSearch ? searchQuery : listQuery;
   const counts = useEmailCounts().data;
   // Nothing has failed and nothing is filtered: the view is the Figma's, with no filter row.
   const showFilter = status !== undefined || (counts?.failed ?? 0) > 0;
@@ -23,6 +31,8 @@ export function SentPage() {
       {showFilter ? <StatusFilter active={status} counts={counts} /> : null}
       <EmailListPanel
         view="sent"
+        onClearSearch={() => setFilters({ q: '', senderId: '', from: '', to: '' }, { replace: true })}
+        isSearch={isSearch}
         caption={
           status === 'failed'
             ? 'Failed emails'

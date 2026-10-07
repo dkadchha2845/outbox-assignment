@@ -6,7 +6,6 @@ import { paths } from '../../lib/paths';
 import type { User } from '../../types/api';
 import { NavItem } from './NavItem';
 import { UserCard } from './UserCard';
-import { Wordmark } from './Wordmark';
 
 /**
  * The left column of the mail views, as in the Figma: the wordmark, who is
@@ -23,8 +22,8 @@ export function Sidebar({ user }: { user: User }) {
 
   return (
     <aside className="w-(--size-sidebar) shrink-0 px-2 pt-5 pb-4" aria-label="Sidebar">
-      <Link to={paths.home} className="ml-3 block w-fit rounded-sm" aria-label="ONB home">
-        <Wordmark className="block h-[1.875rem] w-[4.5625rem] text-black" />
+      <Link to={paths.home} className="ml-3 mb-6 block w-fit rounded-sm" aria-label="ONB home">
+        <img src="/reachinbox-full-logo.png" alt="ReachInbox" className="block h-[1.5rem] w-auto object-contain" />
       </Link>
 
       <div className="mt-[0.5625rem]">

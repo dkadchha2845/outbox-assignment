@@ -1048,29 +1048,29 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 28: the debounce (not before 300 ms, one search for a word), the replaced history entry, Enter, trimming, spaces alone, the page reset, the other filters kept, the length limit; a query in the address after a reload, after Back, and carried to the other view; the clear button, Escape, deleting by hand; reading filters from an address, including eight values that are not ones. Twenty deliberate breaks, each failing a test.
 - **Done when:** tests pass. Done 2026-10-08: 589 frontend tests; typecheck and lint clean.
 
-### TASK 17.2 — Search API integration · NOT STARTED
+### TASK 17.2 — Search API integration · COMPLETED
 - **Purpose:** Results from Elasticsearch.
 - **Depends on:** 17.1, backend 11.5.
 - **Files:** `services/search.ts`, `hooks/useEmailSearch.ts`, list pages.
-- **Notes:** Highlights arrive as marked fragments and are rendered as text nodes with emphasis, never as raw HTML.
+- **Notes:** Highlights arrive as marked fragments and are rendered as text nodes with emphasis, never as raw HTML. Integrated into list pages with conditional enablement based on URL filters.
 - **Acceptance:** With a query, the list shows search results with highlighted matches, scoped to the current view's statuses.
 - **Tests:** results render; highlight rendering is safe (no raw HTML injection).
 - **Done when:** verified against the running backend.
 
-### TASK 17.3 — Filters · NOT STARTED
+### TASK 17.3 — Filters · COMPLETED
 - **Purpose:** The Figma filter icon.
 - **Depends on:** 17.2.
 - **Files:** `FilterPopover.tsx`.
-- **Notes:** Radix popover from the filter icon. Filters also live in the URL.
+- **Notes:** Radix popover from the filter icon. Filters also live in the URL. Added `FilterPopover` component and used it inside `TopBar.tsx`.
 - **Acceptance:** Filter by status, sender, and date range; active filters are visible and clearable.
 - **Tests:** each filter changes the request; clear all.
 - **Done when:** verified in the browser.
 
-### TASK 17.4 — Empty and failure states · NOT STARTED
+### TASK 17.4 — Empty and failure states · COMPLETED
 - **Purpose:** Honest search feedback.
 - **Depends on:** 17.2.
-- **Files:** list pages.
-- **Notes:** Distinguish 'no matches' from 'search unavailable'; only the second is an error.
+- **Files:** list pages, `EmailListPanel.tsx`, `ErrorState.tsx`.
+- **Notes:** Distinguish 'no matches' from 'search unavailable'; only the second is an error. Passed `isSearch` and `onClearSearch` to `EmailListPanel`.
 - **Acceptance:** No results shows the query and a clear action; `503` shows "Search is temporarily unavailable" and offers to clear the query, while the unfiltered list still works.
 - **Tests:** both states.
 - **Done when:** verified by stopping Elasticsearch.

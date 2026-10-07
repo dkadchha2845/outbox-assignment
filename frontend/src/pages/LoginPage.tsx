@@ -14,9 +14,13 @@ export function LoginPage() {
   const error = loginErrorMessage(params.get('error'));
 
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
-      <div className="w-full max-w-(--size-login-card) rounded-xl border border-line px-6 pt-[3.25rem] pb-[3.25rem] sm:px-[3.5625rem]">
-        <h1 className="text-center text-display font-bold tracking-snug text-ink">Login</h1>
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className="flex h-[4rem] items-center justify-center border-b border-line bg-white px-6">
+        <img src="/reachinbox-full-logo.png" alt="ReachInbox" className="h-[1.875rem] object-contain" />
+      </header>
+      <main className="flex flex-1 items-center justify-center p-6">
+        <div className="w-full max-w-(--size-login-card) rounded-xl border border-line bg-white px-6 pt-[3.25rem] pb-[3.25rem] sm:px-[3.5625rem]">
+          <h1 className="text-center text-display font-bold tracking-snug text-ink">Login</h1>
 
         {error ? (
           <p role="alert" className="mt-6 rounded-lg bg-danger-tint px-4 py-3 text-sm text-danger">
@@ -32,6 +36,7 @@ export function LoginPage() {
           Use your Google account to schedule emails and follow them as they are sent.
         </p>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }
