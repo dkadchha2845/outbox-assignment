@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { getSlackStatus, sendSlackTest } from '../services/slack';
+import { disconnectSlack, getSlackStatus, sendSlackTest } from '../services/slack';
+import type { SlackStatus } from '../types/api';
 
 export const slackKeys = {
   status: ['slack', 'status'] as const,
@@ -49,4 +50,23 @@ export function useSendSlackTest() {
       mutation.mutate();
     },
   };
+}
+
+/**
+ * Removes the connection. Only once the server has confirmed it is the
+ * section shown as not connected: at once, from what is now known, and then
+ * from a fresh answer.
+ */
+export function useDisconnectSlack() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: disconnectSlack,
+    onSuccess: () => {
+      queryClient.setQueryData<SlackStatus>(slackKeys.status, (current) => ({
+        configured: current?.configured ?? true,
+        connected: false,
+      }));
+      void queryClient.invalidateQueries({ queryKey: slackKeys.status });
+    },
+  });
 }

@@ -23,3 +23,12 @@ export function getSlackStatus(signal?: AbortSignal): Promise<SlackStatus> {
 export function sendSlackTest(): Promise<{ sent: true }> {
   return api.post<{ sent: true }>('/api/slack/test');
 }
+
+/**
+ * `POST /api/slack/disconnect`: the server revokes the token at Slack as far
+ * as it can and deletes what it stored. Resolves whether or not there was a
+ * connection: afterwards there is none.
+ */
+export function disconnectSlack(): Promise<void> {
+  return api.post<void>('/api/slack/disconnect');
+}

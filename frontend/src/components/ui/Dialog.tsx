@@ -1,11 +1,17 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 /**
  * A question the user has to answer before going on, over a dimmed page.
- * Radix keeps focus inside it, returns focus to where it was, closes on
- * Escape, and hides the page behind it from assistive technology. The look
- * is the Figma's "Send Later" popover: white, radius 12, its shadow.
+ * Radix keeps focus inside it, closes on Escape, and hides the page behind
+ * it from assistive technology. The look is the Figma's "Send Later"
+ * popover: white, radius 12, its shadow.
+ *
+ * Returning the focus is done here. Radix returns it to the dialog's
+ * `Trigger`, and these dialogs have none: they are opened by state (a
+ * request's result, a blocked navigation, a button elsewhere). Without this
+ * the focus would be left on the page's body when one closes, and a keyboard
+ * user would start again from the top.
  */
 export function Dialog({
   open,
@@ -26,6 +32,9 @@ export function Dialog({
   /** A warning that must be answered: announced as an alert, and not dismissed by a click outside. */
   alert?: boolean;
 }) {
+  /** What had the focus when the dialog opened. */
+  const opener = useRef<Element | null>(null);
+
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -34,6 +43,19 @@ export function Dialog({
           role={alert ? 'alertdialog' : 'dialog'}
           onInteractOutside={(event) => {
             if (alert) event.preventDefault();
+          }}
+          // Called before Radix moves the focus in.
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            const from = opener.current;
+            opener.current = null;
+            // If it is gone (the dialog's answer removed it), whoever removed it places the focus.
+            if (from instanceof HTMLElement && from.isConnected) {
+              event.preventDefault();
+              from.focus();
+            }
           }}
           // Without a description Radix warns; `undefined` says there is none on purpose.
           {...(description ? {} : { 'aria-describedby': undefined })}

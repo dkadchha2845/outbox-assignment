@@ -1,8 +1,10 @@
 import { Hash, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useSlackStatus } from '../../hooks/useSlack';
 import { useSlackOutcome } from '../../hooks/useSlackOutcome';
 import { SLACK_CONNECT_URL } from '../../services/slack';
 import { SlackConnection, SlackNote as Note } from './SlackConnection';
+import { SlackDisconnect } from './SlackDisconnect';
 
 /** The small outlined pill that starts the Slack flow: "Compose", at the size of a count. */
 const actionPill =
@@ -25,6 +27,17 @@ export function SlackSection() {
   const slack = status.data;
   const outcome = useSlackOutcome();
 
+  // After a disconnect, the button that had the focus is gone. The focus goes
+  // to what took its place, "Connect", and not to the top of the page.
+  const connect = useRef<HTMLAnchorElement>(null);
+  const [disconnected, setDisconnected] = useState(false);
+  const canConnect = slack !== undefined && slack.configured && !slack.connected;
+  useEffect(() => {
+    if (!disconnected || !canConnect) return;
+    connect.current?.focus();
+    setDisconnected(false);
+  }, [disconnected, canConnect]);
+
   return (
     <section aria-labelledby="integrations-title" className="mt-6">
       <h2
@@ -37,8 +50,13 @@ export function SlackSection() {
       <div className="mt-1 flex h-(--size-control) items-center gap-3 pr-5 pl-4 text-sm text-ink-soft">
         <Hash className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">Slack</span>
-        {slack?.configured && !slack.connected ? (
-          <a href={SLACK_CONNECT_URL} aria-label="Connect Slack" className={actionPill}>
+        {canConnect ? (
+          <a
+            ref={connect}
+            href={SLACK_CONNECT_URL}
+            aria-label="Connect Slack"
+            className={actionPill}
+          >
             Connect
           </a>
         ) : null}
@@ -100,7 +118,9 @@ export function SlackSection() {
             : 'Slack is not set up on this server, so it cannot be connected.'}
         </Note>
       ) : (
-        <SlackConnection slack={slack} />
+        <SlackConnection slack={slack}>
+          <SlackDisconnect slack={slack} onDisconnected={() => setDisconnected(true)} />
+        </SlackConnection>
       )}
     </section>
   );
