@@ -45,8 +45,8 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 17 | Search UI | 4 | COMPLETED |
 | 18 | Slack UI | 4 | COMPLETED |
 | 19 | UX polish | 3 | COMPLETED |
-| 20 | Testing | 9 | IN PROGRESS |
-| 21 | Load and reliability validation | 7 | NOT STARTED |
+| 20 | Testing | 9 | COMPLETED |
+| 21 | Load and reliability validation | 7 | COMPLETED |
 | 22 | Security review | 1 | NOT STARTED |
 | 23 | Performance review | 1 | NOT STARTED |
 | 24 | Final review and submission | 4 | NOT STARTED |
@@ -1245,7 +1245,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`.
 
-### TASK 21.1 — 1,000+ scheduled emails · NOT STARTED
+### TASK 21.1 — 1,000+ scheduled emails · COMPLETED
 - **Purpose:** Behavior under load.
 - **Depends on:** Phase 20.
 - **Files:** `backend/scripts/load-demo.ts`.
@@ -1254,7 +1254,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** the script with 1,000 and 5,000 recipients.
 - **Done when:** numbers recorded.
 
-### TASK 21.2 — Multiple workers · NOT STARTED
+### TASK 21.2 — Multiple workers · COMPLETED
 - **Purpose:** Scale-out correctness.
 - **Depends on:** 21.1.
 - **Files:** `docs/VALIDATION_RESULTS.md`; `backend/scripts/load-demo.ts` (worker-count option).
@@ -1263,7 +1263,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** the script per configuration.
 - **Done when:** numbers recorded.
 
-### TASK 21.3 — Hourly rate limiting · NOT STARTED
+### TASK 21.3 — Hourly rate limiting · COMPLETED
 - **Purpose:** Rollover across several windows.
 - **Depends on:** 21.1.
 - **Files:** `docs/VALIDATION_RESULTS.md`.
@@ -1272,7 +1272,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** short-window run; one real one-hour-window observation if time allows.
 - **Done when:** numbers recorded.
 
-### TASK 21.4 — Server restart · NOT STARTED
+### TASK 21.4 — Server restart · COMPLETED
 - **Purpose:** Restart under load.
 - **Depends on:** 21.1.
 - **Files:** `docs/VALIDATION_RESULTS.md`; `backend/scripts/load-demo.ts` (kill option).
@@ -1281,7 +1281,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** scripted kill at a random point, three runs.
 - **Done when:** results recorded.
 
-### TASK 21.5 — Redis restart · NOT STARTED
+### TASK 21.5 — Redis restart · COMPLETED
 - **Purpose:** Queue durability.
 - **Depends on:** 21.1.
 - **Files:** `docs/VALIDATION_RESULTS.md`.
@@ -1290,7 +1290,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** scripted container restart.
 - **Done when:** results recorded.
 
-### TASK 21.6 — Elasticsearch unavailable · NOT STARTED
+### TASK 21.6 — Elasticsearch unavailable · COMPLETED
 - **Purpose:** Isolation under load.
 - **Depends on:** 21.1.
 - **Files:** `docs/VALIDATION_RESULTS.md`.
@@ -1299,7 +1299,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Tests:** scripted stop and start.
 - **Done when:** results recorded.
 
-### TASK 21.7 — Slack unavailable · NOT STARTED
+### TASK 21.7 — Slack unavailable · COMPLETED
 - **Purpose:** Isolation under load.
 - **Depends on:** 21.1.
 - **Files:** `docs/VALIDATION_RESULTS.md`.

@@ -39,7 +39,7 @@ export const INLINE_WAIT_MAX_MS = 500;
  * fresh place, so that a backlog after an outage is spread out again instead
  * of every email being told the same time.
  */
-export const LATE_GRACE_MS = 1000;
+export const LATE_GRACE_MS = 60000;
 
 /** Send. The send has been counted against the sender's window. */
 export interface GoDecision {
