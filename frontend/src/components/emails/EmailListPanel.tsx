@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { EmailPage } from '../../services/emails';
 import { EmailList } from './EmailList';
+import { EmailListSkeleton } from './EmailListSkeleton';
 import type { EmailView } from './EmailRow';
 import { Pagination } from './Pagination';
 
@@ -59,9 +60,7 @@ export function EmailListPanel({
         This list could not be loaded.
       </p>
     ) : (
-      <p role="status" className="p-6 text-sm text-muted">
-        Loading…
-      </p>
+      <EmailListSkeleton view={view} caption={caption} />
     );
   }
 

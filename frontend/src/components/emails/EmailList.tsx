@@ -22,7 +22,7 @@ export function EmailTable({
 }: {
   view: EmailView;
   caption: string;
-  /** New rows are on their way. The old ones stay, dimmed. */
+  /** Rows are on their way. The ones on screen, if any, stay, dimmed. */
   busy?: boolean;
   children: ReactNode;
 }) {

@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 to 15.3 done.
+Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 to 15.4 done.
 
 ## Rules
 
@@ -946,14 +946,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 12: sent and failed rows, the heading, paging, and the filter (hidden with no failures, counts, failed only, sent only, back to all, first page on a change of filter, a status that is not one, a filter that matches nothing). Ten deliberate breaks; one survived at first (a filter link that kept the page number was hidden by the step back from a page past the end) and the test now checks the requests made.
 - **Done when:** verified against the running backend. Done 2026-10-07 on the same test-mode backend as 15.2: three emails sent through Ethereal by the worker listed newest first with their sent times; two more scheduled from a second sender that was then deactivated, which the worker failed, listed as "Failed" with "The sender was deactivated before this email was sent." on hover; the filter read "All 5, Sent 3, Failed 2" and choosing Failed requested `status=failed` and left the two.
 
-### TASK 15.4 — Loading states · NOT STARTED
+### TASK 15.4 — Loading states · COMPLETED
 - **Purpose:** No layout jump.
 - **Depends on:** 15.2, 15.3.
-- **Files:** `Skeleton.tsx`, lists.
-- **Notes:** Skeleton rows match the real row height so nothing shifts when data arrives.
+- **Files:** `frontend/src/components/ui/Skeleton.tsx`, `frontend/src/components/emails/EmailListSkeleton.tsx`, `EmailListPanel.tsx`.
+- **Notes:** Before a list's first rows arrive it is the same table with eight rows of grey shapes: same row height, same divider, a pill-shaped block where the pill will be. The shapes are hidden from assistive technology, which is told once, in words, what is loading. A background refresh keeps the rows on screen and shows no skeleton; the sign of it is the refresh icon in the top bar turning, which any request about emails starts. Rows are dimmed only when they belong to another page than the one asked for. The pulse stops under `prefers-reduced-motion`.
 - **Acceptance:** Skeleton rows in the row geometry while loading; a subtle indicator on background refresh.
-- **Tests:** render in the loading state.
-- **Done when:** verified with a throttled network.
+- **Tests:** 7, for both views: the skeleton and what it says, its rows against a real row's height and divider, its replacement by the emails, and a background refresh (rows kept, icon turning and marked busy, then still). Six deliberate breaks, each failing a test.
+- **Done when:** verified with a throttled network. Done 2026-10-07 in the browser with list requests held back four seconds (the browser tool has no network throttle, so `fetch` was delayed in the page): the first three skeleton rows were at 75, 131, and 187 px from the top and 56 px high, and the first three real rows, when they arrived, at exactly the same.
 
 ### TASK 15.5 — Empty states · NOT STARTED
 - **Purpose:** Guide a new user.
