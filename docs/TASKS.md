@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 8 complete. Next: Phase 9 (Rate limiting), awaiting approval.
+Last updated: 2026-10-07 · Phases 0 to 8 complete. Phase 9 (Rate limiting) in progress: Task 9.1 complete, Task 9.2 next.
 
 ## Rules
 
@@ -34,7 +34,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 6 | BullMQ | 6 | COMPLETED |
 | 7 | SMTP | 5 | COMPLETED |
 | 8 | Reliability | 5 | COMPLETED |
-| 9 | Rate limiting | 6 | NOT STARTED |
+| 9 | Rate limiting | 6 | IN PROGRESS |
 | 10 | Slack | 6 | NOT STARTED |
 | 11 | Elasticsearch | 6 | NOT STARTED |
 | 12 | Bull Board | 3 | NOT STARTED |
@@ -593,11 +593,11 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 9 — Rate limiting
 
-### TASK 9.1 — Configurable worker concurrency · NOT STARTED
+### TASK 9.1 — Configurable worker concurrency · COMPLETED
 - **Purpose:** No hard-coded concurrency.
 - **Depends on:** 6.3.
-- **Files:** config, worker.
-- **Notes:** Read once from config and passed to each `Worker`. Jobs waiting for a slot are in the delayed set, so they do not count against concurrency.
+- **Files:** `backend/test/integration/worker/concurrency.test.ts`, `backend/test/helpers/smtp-server.ts` (a "most connections at once" counter). The setting was wired in Task 6.3 (`WORKER_CONCURRENCY` → `config.worker.concurrency` → the BullMQ `Worker`); no production code changed.
+- **Notes:** Read once from config and passed to each `Worker`. Measured in-process with a slow transport for 1, 2, and 5 (the peak equals the setting exactly: never more, and it is reached), with two workers together (2 + 3 = 5), and with the real worker process for 1 and 3, counted as simultaneous connections at the mail server. Hard-coding the value in either place makes the tests fail. That jobs waiting for a rate-limit slot sit in the delayed set and do not use a concurrency slot can only be shown once the limiter is wired in; it is tested in Task 9.4.
 - **Acceptance:** `WORKER_CONCURRENCY=N` yields at most N active jobs.
 - **Tests:** slow transport; assert peak active count for two values of N.
 - **Done when:** test passes.

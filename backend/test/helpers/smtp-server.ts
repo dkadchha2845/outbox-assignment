@@ -81,6 +81,8 @@ export interface ScriptedSmtpServer {
   bodiesReceived: () => number;
   /** Connections currently open. */
   openConnections: () => number;
+  /** The most connections that were ever open at the same moment since the last reset. */
+  peakConnections: () => number;
   /**
    * Changes what the server does at a stage, from now on, or for the next
    * `times` occurrences. With `delayMs` a reply is sent only after that long,
@@ -124,6 +126,7 @@ export async function startSmtpServer(
     { behavior: SmtpBehavior; remaining: number; delayMs: number }
   >();
   let bodies = 0;
+  let peak = 0;
 
   /** What was scripted for this occurrence of a stage, or undefined for the normal reply. */
   const overrideFor = (
@@ -138,6 +141,7 @@ export async function startSmtpServer(
 
   const onConnection = (socket: Socket): void => {
     sockets.add(socket);
+    peak = Math.max(peak, sockets.size);
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => {});
 
@@ -263,6 +267,7 @@ export async function startSmtpServer(
     accepted,
     bodiesReceived: () => bodies,
     openConnections: () => sockets.size,
+    peakConnections: () => peak,
     at: (stage, behavior, options = {}) => {
       overrides.set(stage, {
         behavior,
@@ -276,6 +281,7 @@ export async function startSmtpServer(
       sessions.length = 0;
       accepted.length = 0;
       bodies = 0;
+      peak = 0;
       api.credentials = { ...TEST_SMTP_CREDENTIALS };
       for (const socket of sockets) socket.destroy();
     },

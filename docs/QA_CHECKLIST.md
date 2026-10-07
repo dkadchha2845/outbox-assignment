@@ -51,7 +51,7 @@ A box is ticked only with evidence: the command that was run and its output, or 
 - [x] Idempotency tested — AT-4, plus per-layer tests (`schedule.test.ts`, `job-ids.test.ts`, `claim.test.ts`)
 
 ### Throughput
-- [x] Concurrency configurable through `WORKER_CONCURRENCY` — read from the environment; peak-concurrency test in Task 9.1
+- [x] Concurrency configurable through `WORKER_CONCURRENCY` — `concurrency.test.ts`: the peak number of simultaneous sends equals the setting, in-process (1, 2, 5) and for the real worker process (1, 3)
 - [ ] Minimum delay configurable and enforced
 - [ ] Hourly limit configurable and enforced
 - [ ] Limiting holds across multiple worker processes
