@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 to 13.3 complete, Task 13.4 in progress.
+Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 13 (Frontend foundation) in progress: Tasks 13.1 to 13.4 complete, Task 13.5 in progress.
 
 ## Rules
 
@@ -835,16 +835,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** visual comparison of a token sheet against the Figma: `docs/design/token-comparison.png`, with the sidebar, both row types, and the login card side by side at the same scale, and the captured colors of five elements equal to the Figma's within one step. `tokens.test.ts`: no hex value, `rgb()`, Tailwind palette class, or arbitrary color class outside `tokens.css`; every token is on the sheet; no token is defined twice. It failed on its first run, on a palette class in an example in `cn.ts`. Seven deliberate breaks, each failing a test. `cn()` was taught the project's text sizes after a test showed it dropping `text-body` beside `text-ink`.
 - **Done when:** the comparison is recorded. Recorded in `docs/DESIGN.md`, section 2.
 
-### TASK 13.4 — Routing · IN PROGRESS
+### TASK 13.4 — Routing · COMPLETED
 - **Purpose:** Pages and guards.
 - **Depends on:** 13.1.
-- **Files:** `frontend/src/app/router.tsx`, route guard, placeholder pages.
-- **Notes:** React Router with a layout route for the shell and lazy loading for the compose route.
+- **Files:** `frontend/src/app/{router,App}.tsx`, `frontend/src/lib/paths.ts`, `frontend/src/components/layout/AppShell.tsx`, `frontend/src/pages/{Login,Scheduled,Sent,EmailDetail,Compose,NotFound,RouteError,Placeholder}Page.tsx`, `frontend/src/app/router.test.tsx`.
+- **Notes:** React Router 8 with one route table, exported as data so the tests walk the same table the browser does. Scheduled and Sent sit inside the shell; the detail view and Compose are full pages, as the Figma draws them. Compose is fetched when first opened (its own chunk in the build). A route that throws shows an error page with a reload button, not a blank screen, and not the error. Every path is written once, in `paths.ts`. The pages are placeholders that say which phase builds them. The guards are in Task 13.6, where the state they read exists: written here they would have had nothing real to read. The token sheet is a development-only route and is not in a production build.
 - **Acceptance:** Routes from `ARCHITECTURE.md` section 8 resolve; unknown routes show a not-found page.
-- **Tests:** router tests for redirect and not-found.
+- **Tests:** 18 router tests: each route shows its page; `/` goes to `/scheduled` and replaces the history entry; Compose loads lazily; five unknown addresses show the not-found page with a way back; which views have the sidebar; a throwing route. Six deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 13.5 — API client · NOT STARTED
+### TASK 13.5 — API client · IN PROGRESS
 - **Purpose:** One typed way to call the backend.
 - **Depends on:** 13.1.
 - **Files:** `frontend/src/services/api.ts`, `frontend/src/types/api.ts`, QueryClient provider.

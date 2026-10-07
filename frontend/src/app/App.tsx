@@ -1,14 +1,12 @@
-import { TokenSheetPage } from '../pages/tokens/TokenSheetPage';
+import { useState } from 'react';
+import { RouterProvider } from 'react-router/dom';
+import { createAppRouter } from './router';
 
-/** The whole application. Providers and the router are added in Tasks 13.4 to 13.6. */
+/** The whole application. Providers are added around the router in Tasks 13.5 and 13.6. */
 export function App() {
-  // The token sheet is a development tool: it is not part of a production build's routes.
-  if (import.meta.env.DEV && window.location.pathname === '/tokens') return <TokenSheetPage />;
+  // Made once per mounted application, not once per module, so that a test
+  // can mount a second one and get a router of its own.
+  const [router] = useState(createAppRouter);
 
-  return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-title text-ink">ReachInbox</h1>
-      <p className="mt-2 text-muted">Schedule outbound email and watch it go.</p>
-    </main>
-  );
+  return <RouterProvider router={router} />;
 }
