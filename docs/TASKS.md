@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Tasks 10.2 and 10.3 complete; Task 10.4 in progress.
+Last updated: 2026-10-07 · Phases 0 to 9 complete. Phase 10 (Slack) in progress. Task 10.1 is built and blocked on the live connect (needs Slack credentials); Tasks 10.2 to 10.4 complete; Task 10.5 in progress.
 
 ## Rules
 
@@ -682,16 +682,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** each state; another user's connection is invisible.
 - **Done when:** tests pass.
 
-### TASK 10.4 — Disconnect · IN PROGRESS
+### TASK 10.4 — Disconnect · COMPLETED
 - **Purpose:** Remove access.
 - **Depends on:** 10.3.
-- **Files:** service, controller.
-- **Notes:** Revoke is best effort with a short timeout. The row is deleted in every case so the user is never stuck.
+- **Files:** `backend/src/modules/slack/{slack.service,client}.ts`, `backend/src/http/controllers/slack.controller.ts`, `backend/src/http/routes/api.ts`, `backend/test/integration/slack/disconnect.test.ts`, `backend/test/helpers/slack-stub.ts`.
+- **Notes:** Revoke is best effort with a short timeout (five seconds). The row is deleted in every case so the user is never stuck: Slack refusing, Slack never answering, and a stored token that can no longer be decrypted are each tested and each ends with the row gone and a `SLACK_REVOKE_FAILED` log line that carries a reason code and no token. `204` whether or not there was a connection; the second call does not contact Slack. POST only, and refused from another origin like every write. Reconnecting upserts: the same row, new channel, new ciphertexts, status back to active. A user can still disconnect on a server whose Slack credentials have since been removed. Whether `auth.revoke` with a real bot token behaves as the stand-in does is part of the live check in Task 10.1.
 - **Acceptance:** Revoke attempted, row deleted, idempotent; reconnect works.
 - **Tests:** disconnect twice; reconnect replaces the channel; revoke failure still deletes.
 - **Done when:** tests pass.
 
-### TASK 10.5 — Rate-limit notification · NOT STARTED
+### TASK 10.5 — Rate-limit notification · IN PROGRESS
 - **Purpose:** The required alert.
 - **Depends on:** 10.2, 9.5.
 - **Files:** `backend/src/queues/notifications.ts`, `backend/src/workers/notifications.worker.ts`, `backend/src/modules/slack/alert.ts`, limiter (`limitReached`).

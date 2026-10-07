@@ -80,6 +80,12 @@ export interface SlackService {
   beginConnect(userId: string): Promise<string>;
   /** Finishes a connection. Throws SlackConnectError if anything does not check out. */
   completeConnect(input: SlackCallbackInput): Promise<{ userId: string; teamName: string }>;
+  /**
+   * Removes the user's connection. Slack is asked to revoke the installation,
+   * and whatever it answers, or if it does not answer, the connection is
+   * deleted here. Safe to call when there is none.
+   */
+  disconnect(userId: string, context: { ip: string | null }): Promise<{ wasConnected: boolean }>;
 }
 
 /** How long a started connection may take to come back. */
@@ -113,6 +119,33 @@ export function createSlackService(deps: {
         lastNotifiedAt: connection.lastNotifiedAt?.toISOString() ?? null,
         lastError: connection.lastError,
       };
+    },
+
+    async disconnect(userId, context) {
+      // Revoking is a courtesy to the workspace: it removes the app there.
+      // It must never be what keeps a user from disconnecting, so nothing in
+      // this block can stop the delete below: not Slack refusing, not Slack
+      // being down, not a stored token that can no longer be read.
+      if (client) {
+        try {
+          const stored = await connections.readSecrets(userId);
+          if (stored) await client.revokeToken(stored.accessToken);
+        } catch (error) {
+          deps.logger.warn({
+            event: 'SLACK_REVOKE_FAILED',
+            userId,
+            // The client's errors are short codes. Anything else is not repeated.
+            reason:
+              error instanceof Error && /^[a-z_]{1,64}$/.test(error.message)
+                ? error.message
+                : 'stored_token_unreadable',
+          });
+        }
+      }
+
+      const wasConnected = await connections.remove(userId, context);
+      if (wasConnected) deps.logger.info({ event: 'SLACK_DISCONNECTED', userId });
+      return { wasConnected };
     },
 
     async beginConnect(userId) {

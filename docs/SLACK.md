@@ -117,7 +117,7 @@ One alert per sender per window, enforced three times over:
 
 ## 8. Disconnect and reconnect
 
-- Disconnect calls Slack's `auth.revoke` with the stored token on a best-effort basis, then deletes the row. If the revoke call fails, the row is still deleted and the failure is logged.
+- Disconnect calls Slack's `auth.revoke` with the stored token on a best-effort basis, with a five-second limit, then deletes the row. If Slack refuses, does not answer, or the stored token can no longer be decrypted, the row is still deleted and the failure is logged (`SLACK_REVOKE_FAILED`, with Slack's short error code and never the token). It answers `204` whether or not there was a connection. It works on a server that no longer has Slack credentials, without the revoke.
 - Reconnect is the connect flow again; the row is upserted, so a new channel choice replaces the old one.
 
 ## 9. Slack app setup (for the README)

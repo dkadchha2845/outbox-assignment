@@ -69,6 +69,7 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   // it starts an OAuth flow and is protected by that flow's state.
   router.get('/slack/connect', deps.slackController.connect);
   router.get('/slack/status', deps.slackController.status);
+  router.post('/slack/disconnect', deps.slackController.disconnect);
 
   return router;
 }

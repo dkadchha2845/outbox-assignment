@@ -93,6 +93,8 @@ export interface SlackClient {
 export interface SlackClientOptions {
   /** Overridden only by tests, to point at a local stand-in for Slack. */
   apiBaseUrl?: string;
+  /** Overrides how long a revoke may take. Shortened in tests. */
+  revokeTimeoutMs?: number;
 }
 
 const installationSchema = z.object({
@@ -255,7 +257,7 @@ export function createSlackClient(
         const response = await fetch(`${apiBaseUrl}/api/auth.revoke`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${accessToken}` },
-          signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+          signal: AbortSignal.timeout(options.revokeTimeoutMs ?? REVOKE_TIMEOUT_MS),
           redirect: 'error',
         });
         answer = (await response.json()) as { ok?: unknown; error?: unknown } | null;

@@ -68,6 +68,10 @@ export interface SlackStub {
   ) => void;
   /** Makes auth.revoke answer `{ ok: false }` until cleared. */
   setRevokeFailing: (failing: boolean) => void;
+  /** Makes auth.revoke accept the request and never answer, until cleared. */
+  setRevokeHanging: (hanging: boolean) => void;
+  /** How many times auth.revoke was called, whatever it answered. */
+  revokeAttempts: () => number;
   /** Makes oauth.v2.access answer with a 500 until cleared. */
   setExchangeDown: (down: boolean) => void;
   reset: () => void;
@@ -87,6 +91,8 @@ export async function startSlackStub(): Promise<SlackStub> {
   const webhookFailures: { status: number; body: string; retryAfter?: number }[] = [];
   let lastInstallation: { webhookUrl: string; accessToken: string } | null = null;
   let revokeFailing = false;
+  let revokeHanging = false;
+  let revokeAttempts = 0;
   let exchangeDown = false;
   let base = '';
 
@@ -165,6 +171,8 @@ export async function startSlackStub(): Promise<SlackStub> {
 
       if (req.method === 'POST' && path === '/api/auth.revoke') {
         const token = (req.headers.authorization ?? '').replace(/^Bearer /, '');
+        revokeAttempts += 1;
+        if (revokeHanging) return;
         if (revokeFailing) return json(res, 200, { ok: false, error: 'invalid_auth' });
         revokedTokens.push(token);
         return json(res, 200, { ok: true, revoked: true });
@@ -231,6 +239,10 @@ export async function startSlackStub(): Promise<SlackStub> {
     setRevokeFailing: (failing) => {
       revokeFailing = failing;
     },
+    setRevokeHanging: (hanging) => {
+      revokeHanging = hanging;
+    },
+    revokeAttempts: () => revokeAttempts,
     setExchangeDown: (down) => {
       exchangeDown = down;
     },
@@ -241,6 +253,8 @@ export async function startSlackStub(): Promise<SlackStub> {
       webhookFailures.length = 0;
       lastInstallation = null;
       revokeFailing = false;
+      revokeHanging = false;
+      revokeAttempts = 0;
       exchangeDown = false;
     },
     close: () =>
@@ -265,7 +279,11 @@ export function useSlackStub(): { slack: SlackClient; stub: () => SlackStub } {
     return stub;
   };
   const real = (): SlackClient => {
-    client ??= createSlackClient(STUB_SLACK_APP, { apiBaseUrl: started().url });
+    client ??= createSlackClient(STUB_SLACK_APP, {
+      apiBaseUrl: started().url,
+      // Half a second instead of five, so a test of a hanging Slack is quick.
+      revokeTimeoutMs: 500,
+    });
     return client;
   };
 

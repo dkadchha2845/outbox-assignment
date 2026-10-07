@@ -46,6 +46,17 @@ export function createSlackController(deps: {
       sendSuccess(res, await slack.status(currentUser(req).id));
     }),
 
+    /**
+     * POST /api/slack/disconnect
+     *
+     * 204 whether or not there was a connection: the caller wanted none, and
+     * now there is none.
+     */
+    disconnect: validated({}, async (_input, req, res) => {
+      await slack.disconnect(currentUser(req).id, { ip: req.ip ?? null });
+      res.status(204).end();
+    }),
+
     /** GET /api/slack/connect */
     connect: async (req: Request, res: Response): Promise<void> => {
       try {
