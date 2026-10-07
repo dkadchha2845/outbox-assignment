@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Tasks 11.1 to 11.4 complete, Task 11.5 in progress.
+Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Tasks 11.1 to 11.5 complete, Task 11.6 in progress.
 
 ## Rules
 
@@ -751,16 +751,16 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** end-to-end through both workers: sent (status, time, Message-ID, and the document at the row's own version); failed (time and reason); moved by the limiter (still scheduled, with `deferredUntil`, then sent); twelve emails all sent before the indexer ran at all, then thirteen jobs run four at a time in any order, ending with twelve documents saying sent; an index job that cannot be added does not stop the send. Seven deliberate breaks across both tasks, each failing a test.
 - **Done when:** test passes.
 
-### TASK 11.5 — Search API · IN PROGRESS
+### TASK 11.5 — Search API · COMPLETED
 - **Purpose:** The search endpoint.
 - **Depends on:** 11.4.
-- **Files:** `backend/src/modules/search/query.ts`, controller, routes, schemas.
-- **Notes:** The query builder adds the `userId` filter itself. Input is passed as values, never concatenated into a query string.
+- **Files:** `backend/src/modules/search/{query,search.service}.ts`, `backend/src/http/{controllers/search.controller,schemas/search,routes/api,app}.ts`; tests `backend/test/acceptance/at-09-search.test.ts`, `backend/test/unit/search/query.test.ts`.
+- **Notes:** The query builder takes the user's ID as its own argument and writes the `userId` filter itself, first, in filter context; a caller cannot leave it out because a caller never writes it. Input is passed as the value of a match, never concatenated into a query string. Three departures from the first draft of `ELASTICSEARCH.md`, each recorded there: every word of the search text must be found but each may be in a different field (one `multi_match` over all words wanted them in the same field, so `acme invoice` found nothing); the last word is matched as a prefix, for results while typing; and highlights are returned as segments of plain text (`{ text, match }`), not as HTML, so nothing from an email's subject or body is ever treated as markup (D-48). A missing index answers `503`, not an empty page.
 - **Acceptance (AT-9):** Search by recipient, subject, and status returns matches; the user filter cannot be bypassed.
-- **Tests:** AT-9; partial address match; date range; pagination cap; two-user isolation.
+- **Tests:** AT-9, 42 tests against the real Elasticsearch: nine ways to find an address and the ways not to; subject and body; words across fields; ranking; status, date range (with a time zone), sender, and combinations; two-user isolation, including eleven attempts to reach the other user's emails through extra parameters, their sender's ID, and query syntax; the result shape compared with the list endpoint's row; markup in a subject returned as text; pages without repeats and the 10,000 cap; eight invalid requests; `401`; `503 SEARCH_UNAVAILABLE` with the lists still working and the search text absent from the log. Plus 25 unit tests of the request that is built. Nineteen deliberate breaks; eighteen failed a test at once, and one (returning the owner's ID in `_source`) had no test until the unit tests were written.
 - **Done when:** AT-9 passes.
 
-### TASK 11.6 — Error and recovery handling · NOT STARTED
+### TASK 11.6 — Error and recovery handling · IN PROGRESS
 - **Purpose:** Search failure stays contained.
 - **Depends on:** 11.5.
 - **Files:** `backend/scripts/reindex.ts`, error mapping, `/ready`.

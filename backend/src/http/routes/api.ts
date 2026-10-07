@@ -5,6 +5,7 @@ import type { CampaignsController } from '../controllers/campaigns.controller.js
 import type { EmailsController } from '../controllers/emails.controller.js';
 import type { RecipientsController } from '../controllers/recipients.controller.js';
 import type { SendersController } from '../controllers/senders.controller.js';
+import type { SearchController } from '../controllers/search.controller.js';
 import type { SlackController } from '../controllers/slack.controller.js';
 import type { RequestHandler } from 'express';
 import { requireAuth } from '../middleware/require-auth.js';
@@ -16,6 +17,7 @@ export interface ApiRouterDependencies {
   emailsController: EmailsController;
   recipientsController: RecipientsController;
   campaignsController: CampaignsController;
+  searchController: SearchController;
   slackController: SlackController;
   /** Reads one uploaded file into memory, within the configured size limit. */
   upload: RequestHandler;
@@ -64,6 +66,8 @@ export function apiRouter(deps: ApiRouterDependencies): Router {
   router.get('/emails/sent', deps.emailsController.listSent);
   router.get('/emails/counts', deps.emailsController.counts);
   router.get('/emails/:id', deps.emailsController.detail);
+
+  router.get('/search/emails', deps.searchController.emails);
 
   // GET, because the browser reaches it by navigating. Like the Google login,
   // it starts an OAuth flow and is protected by that flow's state.

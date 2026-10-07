@@ -84,6 +84,7 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     logger,
     emailEnqueuer,
     searchIndexJobs: createSearchIndexJobs({ queue: searchIndexQueue }),
+    searchClient,
   });
 
   const server = app.listen(config.http.port, () => {

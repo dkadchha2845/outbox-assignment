@@ -16,6 +16,8 @@ import { createEtherealProvisioner } from '../modules/senders/ethereal.provision
 import type { MailboxProvisioner } from '../modules/senders/mailbox-provisioner.js';
 import { createSenderRepository } from '../modules/senders/sender.repository.js';
 import { createSenderService } from '../modules/senders/sender.service.js';
+import { createSearchClient, type SearchClient } from '../modules/search/client.js';
+import { createSearchService } from '../modules/search/search.service.js';
 import { createSlackClient, type SlackClient } from '../modules/slack/client.js';
 import { createSlackRepository } from '../modules/slack/slack.repository.js';
 import { createSlackService } from '../modules/slack/slack.service.js';
@@ -26,6 +28,7 @@ import { createAuthController } from './controllers/auth.controller.js';
 import { createCampaignsController } from './controllers/campaigns.controller.js';
 import { createEmailsController } from './controllers/emails.controller.js';
 import { createRecipientsController } from './controllers/recipients.controller.js';
+import { createSearchController } from './controllers/search.controller.js';
 import { createSendersController } from './controllers/senders.controller.js';
 import { createSlackController } from './controllers/slack.controller.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
@@ -69,6 +72,12 @@ export interface AppDependencies {
   emailEnqueuer: EmailEnqueuer;
   /** Adds the jobs that keep the search index up to date. */
   searchIndexJobs: SearchIndexJobs;
+  /**
+   * The Elasticsearch client that search requests use. Left out in tests that
+   * are not about search, where one is built from the configuration; it
+   * connects to nothing until a search is made.
+   */
+  searchClient?: SearchClient;
 }
 
 /**
@@ -131,6 +140,14 @@ export function createApp(deps: AppDependencies): Express {
   });
   const slackController = createSlackController({ config, slack: slackService, logger });
 
+  const searchController = createSearchController(
+    createSearchService({
+      client: deps.searchClient ?? createSearchClient(config.elasticsearch),
+      alias: config.elasticsearch.index,
+      logger,
+    }),
+  );
+
   const emailRepository = createEmailRepository(deps.db);
   const emailsController = createEmailsController(createEmailService(emailRepository));
   const recipientsController = createRecipientsController(createRecipientsService(config));
@@ -185,6 +202,7 @@ export function createApp(deps: AppDependencies): Express {
       emailsController,
       recipientsController,
       campaignsController,
+      searchController,
       slackController,
       upload: singleFileUpload(config),
       scheduleLimiter: limiters.schedule,

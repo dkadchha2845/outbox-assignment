@@ -29,6 +29,7 @@ const DOCUMENTED_API_ENDPOINTS: [method: 'get' | 'post' | 'patch', path: string]
   ['get', '/api/slack/status'],
   ['post', '/api/slack/disconnect'],
   ['post', '/api/slack/test'],
+  ['get', '/api/search/emails'],
 ];
 
 /** The only /api routes meant to work without a session. Adding one is a reviewed decision. */
@@ -68,6 +69,7 @@ describe('authorization', () => {
         emailsController: anyController(),
         recipientsController: anyController(),
         campaignsController: anyController(),
+        searchController: anyController(),
         slackController: anyController(),
         upload: () => undefined,
         scheduleLimiter: () => undefined,
