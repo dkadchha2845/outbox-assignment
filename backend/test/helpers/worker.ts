@@ -24,6 +24,10 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
     concurrency?: number;
     /** Replaces the email repository, to make its writes fail on purpose. */
     emails?: EmailRepository;
+    /** How soon a dead worker's job is given to another. Short, in tests about that. */
+    lockDurationMs?: number;
+    /** How old a claim must be before it counts as abandoned. Short, in tests about that. */
+    claimStaleAfterMs?: number;
   }) => Promise<EmailSendWorker>;
 } {
   const running: { worker: EmailSendWorker; disconnect: () => void }[] = [];
@@ -38,7 +42,7 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
   });
 
   return {
-    async start({ transport, concurrency = 5, emails }) {
+    async start({ transport, concurrency = 5, emails, lockDurationMs, claimStaleAfterMs }) {
       const connection = createQueueConnection({
         url: testRedisUrl(),
         name: 'test-worker',
@@ -48,10 +52,12 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
       const worker = createEmailSendWorker({
         connection,
         concurrency,
+        lockDurationMs: lockDurationMs ?? 30_000,
         logger: deps.logger,
         processor: createEmailProcessor({
           emails: emails ?? createEmailRepository(deps.db),
           transport,
+          claimStaleAfterMs: claimStaleAfterMs ?? 70_000,
           sleep: () => Promise.resolve(),
           logger: deps.logger,
         }),

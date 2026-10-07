@@ -43,7 +43,12 @@ describe('the claim: one email, one send', () => {
 
   const processorWith = (transport = recordingTransport()) => ({
     transport,
-    process: createEmailProcessor({ emails, transport, logger: logs.logger }),
+    process: createEmailProcessor({
+      emails,
+      transport,
+      logger: logs.logger,
+      claimStaleAfterMs: 70_000,
+    }),
   });
   const row = (id: string) => db.email.findUniqueOrThrow({ where: { id } });
 
@@ -57,7 +62,7 @@ describe('the claim: one email, one send', () => {
       [
         'being sent by another attempt',
         { status: 'PROCESSING' as const, claimToken: newId(), processingStartedAt: NOW },
-        'status_processing',
+        'claimed_by_another_attempt',
       ],
     ])('does nothing when the email is %s', async (_label, fields, reason) => {
       const email = await createEmail(db, fields);
@@ -115,9 +120,12 @@ describe('the claim: one email, one send', () => {
         },
       };
 
-      await createEmailProcessor({ emails, transport: watching, logger: logs.logger })(
-        jobFor(email),
-      );
+      await createEmailProcessor({
+        emails,
+        transport: watching,
+        logger: logs.logger,
+        claimStaleAfterMs: 70_000,
+      })(jobFor(email));
 
       expect(statusSeenByTransport).toEqual(['PROCESSING']);
     });
@@ -181,7 +189,11 @@ describe('the claim: one email, one send', () => {
     it('send each email once, with three workers and three jobs per email', async () => {
       const transport = recordingTransport();
       transport.setDelay(20);
-      for (let i = 0; i < 3; i += 1) await workers.start({ transport, concurrency: 5 });
+      for (let i = 0; i < 3; i += 1) {
+        // A job that finds its email mid-send waits for the claim to reach this
+        // age and looks again; kept short so the test does not wait a minute.
+        await workers.start({ transport, concurrency: 5, claimStaleAfterMs: 300 });
+      }
       const campaign = await createCampaign(db);
       const created = [];
       for (let sequence = 0; sequence < 40; sequence += 1) {
@@ -216,7 +228,10 @@ describe('the claim: one email, one send', () => {
       expect(await db.email.count({ where: { status: 'SENT', attemptCount: 1 } })).toBe(40);
       expect(await db.email.count({ where: { status: { not: 'SENT' } } })).toBe(0);
       expect(logs.byEvent('EMAIL_SENT')).toHaveLength(40);
-      expect(logs.byEvent('EMAIL_CLAIM_SKIPPED')).toHaveLength(80);
+      // Each of the 80 losing jobs says so at least once (twice, if it first
+      // found the email mid-send and came back later).
+      const skips = logs.byEvent('EMAIL_CLAIM_SKIPPED');
+      expect(skips.filter((line) => line.reason !== 'claimed_by_another_attempt')).toHaveLength(80);
     });
 
     it('do nothing for a job whose email was sent long ago', async () => {

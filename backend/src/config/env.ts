@@ -68,10 +68,18 @@ export const envVariables = z.object({
   /** An Ethereal username is the mailbox's address. */
   ETHEREAL_USER: z.email().optional(),
   ETHEREAL_PASS: z.string().optional(),
+  /** The longest one SMTP conversation may take, start to finish. */
+  SMTP_SEND_TIMEOUT_MS: integer(1000, 600_000).default(60_000),
 
   // --- Worker and throttling ---------------------------------------------------
   WORKER_CONCURRENCY: integer(1, 100).default(5),
   EMAIL_JOB_ATTEMPTS: integer(1, 10).default(4),
+  /**
+   * How long a worker may go without renewing its hold on a job before the job
+   * is given to another worker. Renewal is automatic while the process lives,
+   * so this is how quickly the death of a worker is noticed.
+   */
+  WORKER_LOCK_DURATION_MS: integer(1000, 600_000).default(30_000),
   /** Floor for the gap between two sends from one sender. */
   MIN_SEND_DELAY_MS: integer(0, 3_600_000).default(2000),
   /** Ceiling for sends from one sender in one window. */

@@ -23,7 +23,14 @@ describe('buildConfig', () => {
     expect(config.env).toBe('development');
     expect(config.http.port).toBe(4000);
     expect(config.http.frontendOrigin).toBe('http://localhost:5173');
-    expect(config.worker).toEqual({ concurrency: 5, emailJobAttempts: 4 });
+    expect(config.worker).toEqual({
+      concurrency: 5,
+      emailJobAttempts: 4,
+      lockDurationMs: 30_000,
+      // The SMTP time limit (60 s) plus the grace for recording the result.
+      claimStaleAfterMs: 70_000,
+    });
+    expect(config.mail.sendTimeoutMs).toBe(60_000);
     expect(config.sending).toEqual({ windowMs: 3_600_000, maxPerWindow: 200, minDelayMs: 2000 });
     expect(config.limits).toEqual({ maxRecipientsPerCampaign: 10_000, maxUploadBytes: 1_048_576 });
     expect(config.mail.transport).toBe('smtp');

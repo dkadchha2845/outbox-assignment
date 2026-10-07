@@ -110,7 +110,7 @@ One row per recipient. This is the unit the queue processes.
 | sentAt | timestamptz | nullable |
 | failedAt | timestamptz | nullable |
 | finalizedAt | timestamptz | nullable; set on any terminal transition, used to sort the Sent view |
-| failureCode | text | nullable; for example `SMTP_PERMANENT`, `AMBIGUOUS_SMTP_OUTCOME` |
+| failureCode | text | nullable; one of `SMTP_PERMANENT`, `ATTEMPTS_EXHAUSTED`, `AMBIGUOUS_SMTP_OUTCOME`, `SENDER_INACTIVE`, `JOB_ABANDONED` (see `QUEUE_DESIGN.md`, section 4) |
 | failureReason | text | nullable |
 | messageId | text | nullable; SMTP Message-ID |
 | smtpResponse | text | nullable |

@@ -78,8 +78,17 @@ export interface ScriptedSmtpServer {
   bodiesReceived: () => number;
   /** Connections currently open. */
   openConnections: () => number;
-  /** Changes what the server does at a stage, from now on, or for the next `times` occurrences. */
-  at: (stage: SmtpStage, behavior: SmtpBehavior, options?: { times?: number }) => void;
+  /**
+   * Changes what the server does at a stage, from now on, or for the next
+   * `times` occurrences. With `delayMs` a reply is sent only after that long,
+   * which holds a conversation open at a known point. Pass the stage's normal
+   * reply as `behavior` (see `NORMAL_REPLY`) to delay without changing it.
+   */
+  at: (
+    stage: SmtpStage,
+    behavior: SmtpBehavior,
+    options?: { times?: number; delayMs?: number },
+  ) => void;
   /** The login the server accepts. Anything else gets 535. */
   credentials: { user: string; pass: string };
   /** Back to a well-behaved server with nothing recorded. */
@@ -87,7 +96,8 @@ export interface ScriptedSmtpServer {
   close: () => Promise<void>;
 }
 
-const NORMAL: Record<SmtpStage, string> = {
+/** What the server says at each stage when nothing has been scripted. */
+export const NORMAL_REPLY: Readonly<Record<SmtpStage, string>> = {
   greeting: '220 localhost ESMTP scripted test server',
   EHLO: '250-localhost\r\n250-8BITMIME\r\n250 AUTH PLAIN',
   AUTH: '235 2.7.0 Authentication successful',
@@ -106,16 +116,21 @@ export async function startSmtpServer(
   const sessions: SmtpSession[] = [];
   const accepted: ReceivedMessage[] = [];
   const sockets = new Set<Socket>();
-  const overrides = new Map<SmtpStage, { behavior: SmtpBehavior; remaining: number }>();
+  const overrides = new Map<
+    SmtpStage,
+    { behavior: SmtpBehavior; remaining: number; delayMs: number }
+  >();
   let bodies = 0;
 
-  /** The scripted behavior for this occurrence of a stage, or undefined for the normal reply. */
-  const overrideFor = (stage: SmtpStage): SmtpBehavior | undefined => {
+  /** What was scripted for this occurrence of a stage, or undefined for the normal reply. */
+  const overrideFor = (
+    stage: SmtpStage,
+  ): { behavior: SmtpBehavior; delayMs: number } | undefined => {
     const override = overrides.get(stage);
     if (!override) return undefined;
     override.remaining -= 1;
     if (override.remaining <= 0) overrides.delete(stage);
-    return override.behavior;
+    return override;
   };
 
   const onConnection = (socket: Socket): void => {
@@ -134,15 +149,21 @@ export async function startSmtpServer(
      * Does what the script says at a stage. Returns the reply that was sent, or
      * null if the server dropped the connection or stayed silent.
      */
-    const respond = (stage: SmtpStage, normalReply = NORMAL[stage]): string | null => {
+    const respond = (stage: SmtpStage, normalReply = NORMAL_REPLY[stage]): string | null => {
       const override = overrideFor(stage);
-      if (override === 'drop') {
+      if (override?.behavior === 'drop') {
         socket.destroy();
         return null;
       }
-      if (override === 'silent') return null;
-      const reply = override ?? normalReply;
-      socket.write(`${reply}\r\n`);
+      if (override?.behavior === 'silent') return null;
+      const reply = override?.behavior ?? normalReply;
+      if (override && override.delayMs > 0) {
+        setTimeout(() => {
+          if (!socket.destroyed) socket.write(`${reply}\r\n`);
+        }, override.delayMs);
+      } else {
+        socket.write(`${reply}\r\n`);
+      }
       return reply;
     };
 
@@ -159,7 +180,10 @@ export async function startSmtpServer(
           const [, user = '', pass = ''] = Buffer.from(encoded, 'base64').toString().split('\0');
           session.auth = { user, pass };
           const valid = user === api.credentials.user && pass === api.credentials.pass;
-          respond('AUTH', valid ? NORMAL.AUTH : '535 5.7.8 Authentication credentials invalid');
+          respond(
+            'AUTH',
+            valid ? NORMAL_REPLY.AUTH : '535 5.7.8 Authentication credentials invalid',
+          );
           return;
         }
         case 'MAIL':
@@ -230,7 +254,11 @@ export async function startSmtpServer(
     bodiesReceived: () => bodies,
     openConnections: () => sockets.size,
     at: (stage, behavior, options = {}) => {
-      overrides.set(stage, { behavior, remaining: options.times ?? Number.POSITIVE_INFINITY });
+      overrides.set(stage, {
+        behavior,
+        remaining: options.times ?? Number.POSITIVE_INFINITY,
+        delayMs: options.delayMs ?? 0,
+      });
     },
     credentials: { ...TEST_SMTP_CREDENTIALS },
     reset: () => {

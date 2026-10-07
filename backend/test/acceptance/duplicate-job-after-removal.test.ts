@@ -37,7 +37,13 @@ describe('a job re-added after the queue forgot the original', () => {
   const enqueuer = createEmailEnqueuer({ queue, emails: createEmailRepository(db) });
 
   const startWorker = () =>
-    workers.start({ transport: localSmtpTransport(config), concurrency: 5 });
+    workers.start({
+      transport: localSmtpTransport(config),
+      concurrency: 5,
+      // A job that finds its email mid-send waits until the claim is this old
+      // and looks again (over a minute in production).
+      claimStaleAfterMs: 300,
+    });
 
   /** Schedules through the API, lets a running worker handle it, and returns the finished rows. */
   const scheduleAndFinish = async (recipients: string[]): Promise<Email[]> => {

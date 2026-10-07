@@ -51,7 +51,13 @@ describe('AT-4: idempotency across the API, the database, the queue, and the wor
 
   const startWorkers = async (count: number) => {
     for (let i = 0; i < count; i += 1) {
-      await workers.start({ transport: localSmtpTransport(config), concurrency: 5 });
+      await workers.start({
+        transport: localSmtpTransport(config),
+        concurrency: 5,
+        // A duplicate job that finds its email mid-send waits until the claim
+        // is this old before looking again (over a minute in production).
+        claimStaleAfterMs: 400,
+      });
     }
   };
 

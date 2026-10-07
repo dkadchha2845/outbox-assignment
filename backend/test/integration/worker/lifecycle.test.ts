@@ -264,29 +264,38 @@ describe('email job lifecycle', () => {
       expect(transport.sends).toHaveLength(1);
     });
 
-    it('gives up without resending if the database stays down, and says exactly what happened', async () => {
+    it('never resends if the write keeps failing, and gives the email a final status once it can', async () => {
       const transport = recordingTransport();
       const broken = {
         ...emails,
         markSent: () => Promise.reject(new Error('connection terminated unexpectedly')),
       };
-      await workers.start({ transport, emails: broken });
+      // A claim counts as abandoned after 400 ms here, instead of over a minute.
+      await workers.start({ transport, emails: broken, claimStaleAfterMs: 400 });
 
       const email = await dueEmail();
-      await waitFor(async () => (await jobState(email.id)) === 'failed', { timeoutMs: 8000 });
+      const final = await finished(email.id);
 
-      // Sent once, and the job is finished for good.
+      // Sent once. The job came back after the claim expired, found the email
+      // still claimed, and closed it without sending.
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(transport.sends).toHaveLength(1);
-      // The row was left claimed, which nothing will pick up and resend.
-      expect(await row(email.id)).toMatchObject({ status: 'PROCESSING', attemptCount: 1 });
+      expect(final).toMatchObject({
+        status: 'FAILED',
+        attemptCount: 1,
+        failureCode: 'AMBIGUOUS_SMTP_OUTCOME',
+        messageId: null,
+      });
+      // What was known at the time of the send is in the log, Message-ID included.
       expect(logs.byEvent('EMAIL_AMBIGUOUS')).toMatchObject([
         {
           emailId: email.id,
           reason: 'sent_but_not_recorded',
           messageId: `<${email.id}@ethereal.email>`,
         },
+        { emailId: email.id, reason: 'abandoned_claim' },
       ]);
+      await waitFor(async () => (await jobState(email.id)) === 'failed');
     });
   });
 

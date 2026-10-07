@@ -273,3 +273,17 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Reason:** The restart and crash tests need two things at once: the real `src/worker.ts`, unchanged and configured as in production, and a mail server the test controls, so that sends are counted where they land and a crash can be timed against the SMTP conversation. A "no TLS" switch would be a way to send passwords in the clear that exists only to be convenient for tests, and one day someone would set it. With this, the application has no such switch, and a test shows the worker refusing the same server when it has not been told to trust it.
 - **Trade-off:** The process-level tests need `openssl` on the PATH (present on macOS and on every common CI image). The certificate is created per run and never committed.
 
+## D-39 A claim is judged abandoned by its age, measured against the longest a send can take
+
+- **Options:** Treat any email found in `PROCESSING` by a re-run job as abandoned; treat it as abandoned once the claim is older than the BullMQ lock duration (the original design); once it is older than the longest time an attempt can hold a claim.
+- **Chosen:** The third: `SMTP_SEND_TIMEOUT_MS` plus ten seconds. Until then the job waits as a delayed job and looks again.
+- **Reason:** A job reaching the processor a second time does not prove its first worker is dead: a long pause loses the lock without killing the process, and a second job for the same email is possible. The lock duration (30 s) is the wrong yardstick, because a healthy send may take up to 60 s; a claim that is 31 s old can belong to a worker that is about to succeed. Marking that email "failed, maybe delivered" would be wrong in the dashboard even though it would not cause a duplicate. The send's own time limit is the one number that bounds how long a live attempt can hold a claim.
+- **Trade-off:** An email whose worker really did die mid-send shows as "sending" for about 70 seconds before it is marked failed. The comparison uses the clocks of two machines, so the ten seconds also cover modest clock differences; hosts are assumed to run NTP.
+
+## D-40 The limit on a job losing its worker is applied by the processor, not by BullMQ
+
+- **Options:** Keep BullMQ's `maxStalledCount` at 1; raise it; switch it off and apply the limit in the processor.
+- **Chosen:** Switched off (`Number.MAX_SAFE_INTEGER`); the processor fails the email with `JOB_ABANDONED` when the job's stall counter exceeds `MAX_JOB_STALLS` (3).
+- **Reason:** Found by reading BullMQ 6.3.11: a job over the limit is failed by the worker before the processor is called. Our code never runs, so the email's row keeps whatever status it had. An email whose worker crashed twice before claiming it would stay `SCHEDULED` forever with a failed job: lost, silently, which is the one thing the brief rules out. The purpose of the limit (a job that kills every worker must not circulate forever) is kept, and now its effect is written where the user can see it.
+- **Trade-off:** The limit only works if the processor gets as far as reading the counter, which is its first few lines. A job that could kill a worker before that would circulate; nothing in the job's data can do that, since it holds only identifiers.
+

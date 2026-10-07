@@ -89,6 +89,7 @@ Failure codes stored on an email (`failure_code`):
 | `ATTEMPTS_EXHAUSTED` | Every allowed attempt met a temporary failure. | It was, up to `EMAIL_JOB_ATTEMPTS` |
 | `AMBIGUOUS_SMTP_OUTCOME` | The server may or may not have accepted the message, or the transport failed in a way it could not classify. | Never |
 | `SENDER_INACTIVE` | The sender was deactivated after the email was scheduled. The mail server is not contacted. | No |
+| `JOB_ABANDONED` | The job lost its worker more than three times before the email was ever claimed. Nothing was sent. | No |
 
 If the send succeeds and the database write that records it fails, the write is retried (three times, backing off), not the send. If it still fails, the job ends as unrecoverable and the row stays in `PROCESSING`, which recovery treats as "do not resend" (section 7).
 
@@ -129,9 +130,7 @@ The bias is deliberate: only what is provably "the server does not have it" is r
 
 ## 7. Crashes and stalled jobs
 
-BullMQ gives each active job a lock that the worker renews. If the worker dies, the lock expires and the job is moved back to waiting (a "stalled" job). Settings: `lockDuration` 30 s, `maxStalledCount` 1.
-
-What the next attempt finds, and what it does:
+BullMQ gives each active job a lock that its worker renews. If the worker dies, the lock runs out (`WORKER_LOCK_DURATION_MS`, 30 s by default) and a surviving worker moves the job back to waiting: a "stalled" job. The next worker to take it runs the processor from the top, and what it finds on the email's row says how far the dead worker had got.
 
 | Crash point | Row status found | Action | Duplicate risk |
 | --- | --- | --- | --- |
@@ -140,12 +139,18 @@ What the next attempt finds, and what it does:
 | After the claim, during or after SMTP | `PROCESSING` | See below. | This is the ambiguous window. |
 | After the `SENT` update | `SENT` | No-op. | None |
 
-Recovering a claimed email (row found in `PROCESSING`):
+**Recovering a claimed email (row found in `PROCESSING`).** Being handed the job does not prove the previous attempt is dead: its worker may only have paused long enough to lose the lock, or this may be a second job for the same email. What is certain is how long an attempt can hold a claim: the SMTP conversation is bounded by `SMTP_SEND_TIMEOUT_MS` (60 s), plus a short time to record the result. So the test is the age of the claim, not the lock:
 
-- If `processingStartedAt` is younger than the lock duration, another live worker may still own it (for example after a long event-loop pause made BullMQ think it stalled). The job is delayed briefly and re-checked. It does not send.
-- Otherwise the previous attempt is dead and nobody knows whether SMTP accepted the message. The row is marked `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`. It is not resent.
+- Claim younger than `SMTP_SEND_TIMEOUT_MS` + 10 s: a live attempt may still be sending. The job is put back as a delayed job until the claim reaches that age, and looks again. It never sends. If the attempt was alive, it will have finished by then and the job finds `SENT`.
+- Claim older than that: whoever claimed it is gone, and nobody knows whether the server accepted the message. The row is marked `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`, by an UPDATE that names the claim that was seen, so an outcome recorded in the meantime is never overwritten. It is not resent.
 
-Graceful shutdown: on `SIGTERM` or `SIGINT` the worker stops taking jobs, waits for active jobs to finish (bounded by a timeout), then closes Redis and PostgreSQL. A clean stop therefore leaves nothing in `PROCESSING`. The API does the same for in-flight requests, and first stops its startup repair at a batch boundary and waits for it, so nothing is still using a connection when it is closed. Both processes exit explicitly once their shutdown steps have completed, so a handle left open by a library cannot keep a finished process alive.
+The same path closes the case where a send succeeded and the write recording it kept failing: the job comes back after the claim has aged and gives the row its final status, with the Message-ID in the log.
+
+**A job that keeps losing its worker.** BullMQ has its own limit for this (`maxStalledCount`), but when the limit is reached it fails the job without running the processor, which would leave the email's row as it was, `SCHEDULED` or `PROCESSING`, with no job and no explanation. That limit is therefore switched off, and the processor applies its own (`MAX_JOB_STALLS`, 3): an email whose job has lost its worker more often than that, without ever being claimed, is marked `FAILED` with `JOB_ABANDONED`. Nothing was sent, and the row says so.
+
+**Graceful shutdown.** On `SIGTERM` or `SIGINT` the worker stops taking jobs, waits for active jobs to finish (bounded by a timeout), then closes Redis and PostgreSQL. A clean stop therefore leaves nothing in `PROCESSING`. The API does the same for in-flight requests, and first stops its startup repair at a batch boundary and waits for it, so nothing is still using a connection when it is closed. Both processes exit explicitly once their shutdown steps have completed, so a handle left open by a library cannot keep a finished process alive.
+
+All of this is tested with real worker processes killed by `SIGKILL` at a moment chosen by the mail server (`backend/test/acceptance/worker-crash.test.ts`), and branch by branch in `backend/test/integration/worker/recovery.test.ts`.
 
 ## 8. The SMTP exactly-once gap
 

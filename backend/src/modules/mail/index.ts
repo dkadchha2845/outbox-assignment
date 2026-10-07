@@ -17,6 +17,9 @@ export function createMailTransport(
     case 'stream':
       return createStreamTransport();
     case 'smtp':
-      return createSmtpTransport({ readPassword: deps.readSmtpPassword });
+      return createSmtpTransport({
+        readPassword: deps.readSmtpPassword,
+        timeouts: { totalMs: config.mail.sendTimeoutMs },
+      });
   }
 }

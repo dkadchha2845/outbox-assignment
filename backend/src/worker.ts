@@ -44,7 +44,13 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
   const worker = createEmailSendWorker({
     connection,
     concurrency: config.worker.concurrency,
-    processor: createEmailProcessor({ emails: createEmailRepository(db), transport, logger }),
+    lockDurationMs: config.worker.lockDurationMs,
+    processor: createEmailProcessor({
+      emails: createEmailRepository(db),
+      transport,
+      logger,
+      claimStaleAfterMs: config.worker.claimStaleAfterMs,
+    }),
     logger,
   });
   await worker.waitUntilReady();

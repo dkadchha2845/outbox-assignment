@@ -53,6 +53,8 @@ export interface Config {
 
   mail: {
     transport: Env['MAIL_TRANSPORT'];
+    /** The longest one SMTP conversation may take. */
+    sendTimeoutMs: number;
     ethereal: {
       host: string;
       port: number;
@@ -61,7 +63,17 @@ export interface Config {
     };
   };
 
-  worker: { concurrency: number; emailJobAttempts: number };
+  worker: {
+    concurrency: number;
+    emailJobAttempts: number;
+    /** How long a job's worker may be silent before the job is given to another. */
+    lockDurationMs: number;
+    /**
+     * How long after an email was claimed for sending the claim counts as
+     * abandoned. Longer than any live attempt can hold one. See `CLAIM_GRACE_MS`.
+     */
+    claimStaleAfterMs: number;
+  };
 
   /** System-wide bounds on sending. Senders and campaigns can only be stricter. */
   sending: {
@@ -88,6 +100,14 @@ export interface Config {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * An attempt holds its claim on an email for the SMTP conversation, which is
+ * bounded by SMTP_SEND_TIMEOUT_MS, and then for as long as it takes to record
+ * the result, including a few retries of that write. This allows for the
+ * second part, and for clocks on different machines not agreeing exactly.
+ */
+export const CLAIM_GRACE_MS = 10_000;
 
 export function buildConfig(env: Env): Config {
   const isProduction = env.NODE_ENV === 'production';
@@ -149,6 +169,7 @@ export function buildConfig(env: Env): Config {
 
     mail: {
       transport: env.MAIL_TRANSPORT,
+      sendTimeoutMs: env.SMTP_SEND_TIMEOUT_MS,
       ethereal: {
         host: env.ETHEREAL_HOST,
         port: env.ETHEREAL_PORT,
@@ -162,6 +183,8 @@ export function buildConfig(env: Env): Config {
     worker: {
       concurrency: env.WORKER_CONCURRENCY,
       emailJobAttempts: env.EMAIL_JOB_ATTEMPTS,
+      lockDurationMs: env.WORKER_LOCK_DURATION_MS,
+      claimStaleAfterMs: env.SMTP_SEND_TIMEOUT_MS + CLAIM_GRACE_MS,
     },
 
     sending: {

@@ -45,6 +45,8 @@ A box is ticked only with evidence: the command that was run and its output, or 
 - [x] Worker processes jobs — in-process and as a real separate process, with the stream transport and with SMTP
 - [x] Ethereal send works (live), preview link opens — 2026-10-06, see the live verification log
 - [x] Restart persistence tested — AT-3, real processes killed with `SIGKILL`
+- [x] Worker crash mid-send tested — `worker-crash.test.ts`: a real worker killed with `SIGKILL` the moment the mail server has the message; the email ends `FAILED`/`AMBIGUOUS_SMTP_OUTCOME` and the server sees one conversation, ever
+- [x] Graceful stop leaves nothing in `PROCESSING` — `SIGTERM` during a send: the send completes and is recorded before the process exits 0
 - [x] Idempotency tested — AT-4, plus per-layer tests (`schedule.test.ts`, `job-ids.test.ts`, `claim.test.ts`)
 
 ### Throughput

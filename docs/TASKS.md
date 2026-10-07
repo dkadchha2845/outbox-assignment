@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Tasks 8.1 to 8.3 complete, Task 8.4 next.
+Last updated: 2026-10-07 · Phases 0 to 7 complete. Phase 8 (Reliability) in progress: Tasks 8.1 to 8.4 complete, Task 8.5 next.
 
 ## Rules
 
@@ -568,14 +568,15 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Done when:** both variants pass.
 - **Verified by hand (2026-10-07):** a delayed job survived `docker compose restart redis` unchanged (AOF on). Details in the QA live log.
 
-### TASK 8.4 — Crash and stalled-job behavior · NOT STARTED
+### TASK 8.4 — Crash and stalled-job behavior · COMPLETED
 - **Purpose:** Defined behavior when a worker dies mid-job.
 - **Depends on:** 8.3.
-- **Files:** worker (recovery of a claimed email), tests.
-- **Notes:** `QUEUE_DESIGN.md` section 7.
+- **Files:** `backend/src/workers/{email-send.processor,email-send.worker}.ts`, `backend/src/worker.ts`, `backend/src/config/{env,index}.ts`, `backend/src/modules/mail/index.ts`, `.env.example`, `backend/test/integration/worker/recovery.test.ts`, `backend/test/acceptance/worker-crash.test.ts`, `backend/test/helpers/{worker,smtp-server}.ts`, `docs/QUEUE_DESIGN.md` section 7.
+- **Notes:** `QUEUE_DESIGN.md` section 7, rewritten to match. An email found in `PROCESSING` used to be skipped forever; now the processor recovers it. A claim younger than the longest a send can take (`SMTP_SEND_TIMEOUT_MS` + 10 s) may belong to a live attempt, so the job waits as a delayed job and looks again, never sending; an older one is abandoned and the email is marked `FAILED`/`AMBIGUOUS_SMTP_OUTCOME` under the claim that was seen (D-39). The design said "younger than the lock duration", which is the wrong yardstick: a healthy send can outlast the lock. Two things were found and fixed. First, BullMQ's `maxStalledCount` fails a job without calling the processor, which would leave an email `SCHEDULED` forever after two crashes; it is switched off and the processor applies the limit, recording `JOB_ABANDONED` (D-40). Second, a send whose result could not be recorded used to leave its row in `PROCESSING` for good; the job now comes back and settles it. Two settings were added, both needed to test this in seconds, both real operational knobs: `WORKER_LOCK_DURATION_MS` and `SMTP_SEND_TIMEOUT_MS`. Crash tests use real worker processes killed with `SIGKILL` at the moment the mail server reports the message body has arrived. One break survived the first version of the tests (BullMQ's limit switched back on) because the stand-in worker in the tests used its own setting; those tests now use workers built by the production wiring.
 - **Acceptance:** Kill before claim → sent once. Kill after claim → `FAILED` with `AMBIGUOUS_SMTP_OUTCOME`, not resent. Graceful stop → nothing left in `PROCESSING`.
-- **Tests:** child-process tests with a transport that signals when it is mid-send.
+- **Tests:** child-process tests with a mail server that signals when it is mid-send (in place of a test transport inside the worker, which would have needed a test-only switch in production code); in-process tests of every branch of the recovery decision.
 - **Done when:** tests pass.
+- **Limit of the process-level evidence:** "killed before the claim" is shown with real processes for jobs that were waiting or delayed when the worker died (AT-3, and the seven unclaimed emails in the mid-campaign kill). The few milliseconds between a worker taking a job and claiming the email cannot be hit from outside a process; that case is covered in-process, by a worker that takes the job through BullMQ and is then dropped.
 
 ### TASK 8.5 — Ambiguous SMTP result handling · NOT STARTED
 - **Purpose:** No resend when the outcome is unknown.
