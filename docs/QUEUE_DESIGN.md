@@ -192,7 +192,22 @@ A job waiting for a rate-limit slot is in the delayed set, not held by a worker,
 
 ## 11. Bull Board
 
-`@bull-board/express` mounted at `/admin/queues`, showing all three queues with waiting, delayed, active, completed, and failed counts. It sits behind HTTP Basic authentication using `BULL_BOARD_USER` and `BULL_BOARD_PASSWORD`, compared in constant time. In production it is read-only and is not mounted at all if the credentials are unset.
+`@bull-board/express` mounted at `/admin/queues` (`src/http/routes/admin.ts`), showing all three queues with their waiting, delayed, active, completed, and failed jobs.
+
+| Rule | How |
+| --- | --- |
+| No open dashboard, anywhere | The router is mounted only when both `BULL_BOARD_USER` and `BULL_BOARD_PASSWORD` are set. Without them the path answers `404` in every environment, development included (D-51). |
+| A password, checked properly | HTTP Basic (`src/http/middleware/basic-auth.ts`). User and password are both always compared, each in constant time. `401` carries `WWW-Authenticate: Basic realm="ReachInbox queues", charset="UTF-8"`. Every path under the mount is behind it, static files included. The application's own session does not open it. |
+| Guessing is slow | Failed requests are limited per address to the login budget (20 a minute), in Redis. Successful ones are not counted, because the page polls for as long as it is open. |
+| Looking only, in production | Bull Board's own read-only mode, and in front of it a guard that answers `405` to anything but `GET` and `HEAD`. |
+| No writes from other sites | Outside production an operator can retry, pause, and clean. A browser attaches Basic credentials to requests made by any page, so the password does not stop another site from doing the same through the operator's browser. A write is accepted only if the browser says it came from this origin (`Origin` equal to `Host`, `Sec-Fetch-Site: same-origin`). |
+| Nothing private on it | By design, not by filtering: a job holds IDs, and a failed search job stores a description of its failure (section 14). |
+
+It is mounted before the access log, the session, the dashboard-origin check, and the API's rate limits. The access log would get a line every few seconds from the page's polling; instead the router logs what matters, `ADMIN_AUTH_FAILED` and `ADMIN_QUEUE_ACTION`. The origin check for the API allows only the React dashboard's origin, and this page is served from the API's own.
+
+Helmet's default headers apply to it unchanged. The plan was to relax the Content-Security-Policy for this route; viewed in a browser, the board loads and runs under the default policy with no console errors, so nothing was relaxed.
+
+`GET /ready` reports the same counts per queue, as numbers only, from `queue.getJobCounts()` at the moment of the request.
 
 ## 12. Operational scripts
 

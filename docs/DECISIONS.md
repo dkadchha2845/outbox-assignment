@@ -358,3 +358,11 @@ Each entry: the options, the choice, the reason, and what it costs. New decision
 - **Reason:** In place, searches see a partly filled index for as long as the run takes, and a document that should no longer exist is never removed. With a new index, searches see the old one, whole, until one atomic `_aliases` request, and then the new one, whole; a failed run changes nothing. The second pass is needed because, during the run, the index worker is still writing changes through the alias to the old index.
 - **Trade-off:** Twice the disk space for the length of the run. And a change committed in the instant between the catch-up read and the end of the run reaches the new index only through its own index job, which is the normal path anyway.
 
+## D-51 The queue dashboard exists only with credentials, in every environment
+
+- **Options:** (a) Mount Bull Board openly in development and behind Basic authentication in production. (b) Mount it only when credentials are configured, whatever the environment. (c) Put it behind the application's own session and an admin role.
+- **Chosen:** (b). In production it is also read-only.
+- **Reason:** With (a), whether the panel is open depends on `NODE_ENV` being set correctly on a machine someone else configured, and a development machine's port 4000 is reachable more often than its owner thinks (a tunnel was pointed at this one during the Slack work). With (b) there is one rule and no way to get it wrong: no password, no panel. (c) needs a notion of roles that nothing else in the assignment has, and the board is a third-party page that knows nothing of our sessions.
+- **Consequences that had to be handled:** a browser sends Basic credentials with every request to the site, including one made by a page on another site, so writes are accepted only from the board's own origin; failed logins are rate limited per address while successful requests are not counted, because the page polls; and the router sits before the API's own origin check, which allows only the React dashboard.
+- **Trade-off:** A fresh checkout shows no dashboard until two lines are added to `.env`. The example file explains how and cannot contain a default password, by the same test that keeps every other secret out of it.
+

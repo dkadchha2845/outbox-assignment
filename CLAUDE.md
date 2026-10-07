@@ -179,6 +179,11 @@ Run from the repository root.
   - Highlights leave the API as `{ text, match }` segments. Never return HTML built from email content.
   - A mapping change means raising `INDEX_VERSION` and running `npm run search:reindex -w backend`.
   - Tests use `useTestSearch()` (`test/helpers/search.ts`): the real Elasticsearch, alias `emails-test`, emptied before each test. To take Elasticsearch away in a test, put the client behind `startTcpProxy` (`test/helpers/tcp-proxy.ts`) and `cut()` it.
+- Queue dashboard and readiness (Phase 12):
+  - Bull Board is mounted by `adminRouter` (`src/http/routes/admin.ts`) and only when `config.bullBoard` is set. Never add a way to mount it without credentials, and never mount anything else under `/admin` without the same `basicAuth`.
+  - It sits before the access log and the API's origin check on purpose. Anything added to that router needs its own answer to "what if another site makes the browser send this?".
+  - Whatever a job stores (data, return value, failure reason) is shown on the dashboard. Keep jobs to IDs.
+  - A new queue goes into `QueueSet` (`src/queues/queue-set.ts`); the dashboard and `/ready` then show it.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

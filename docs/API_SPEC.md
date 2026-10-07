@@ -53,7 +53,7 @@ Error:
 
 ### Error codes
 
-`BAD_REQUEST`, `VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_FILE`, `INVALID_RECIPIENTS`, `TOO_MANY_RECIPIENTS`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `OAUTH_STATE_MISMATCH`, `OAUTH_FAILED`, `NOT_CONFIGURED`, `MAILBOX_PROVIDER_ERROR`, `UNSUPPORTED_MEDIA_TYPE`, `SLACK_NOT_CONNECTED`, `SLACK_ERROR`, `SEARCH_UNAVAILABLE`, `QUEUE_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
+`BAD_REQUEST`, `VALIDATION_ERROR`, `UNAUTHENTICATED`, `METHOD_NOT_ALLOWED`, `NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_FILE`, `INVALID_RECIPIENTS`, `TOO_MANY_RECIPIENTS`, `RATE_LIMITED`, `ORIGIN_NOT_ALLOWED`, `OAUTH_STATE_MISMATCH`, `OAUTH_FAILED`, `NOT_CONFIGURED`, `MAILBOX_PROVIDER_ERROR`, `UNSUPPORTED_MEDIA_TYPE`, `SLACK_NOT_CONNECTED`, `SLACK_ERROR`, `SEARCH_UNAVAILABLE`, `QUEUE_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
 ### Pagination
 
@@ -72,7 +72,7 @@ Counted in Redis. General API: 300 requests per minute per session. `POST /api/e
 | Method | Path | Response |
 | --- | --- | --- |
 | GET | `/health` | `200` if the process is up. |
-| GET | `/ready` | `200` when PostgreSQL and Redis respond; `503` otherwise. Reports Elasticsearch as `up` or `down` in `checks.elasticsearch` but does not fail on it: without it only search is unavailable. |
+| GET | `/ready` | `200` when PostgreSQL and Redis respond; `503` otherwise. Reports Elasticsearch as `up` or `down` in `checks.elasticsearch` but does not fail on it: without it only search is unavailable. Also reports, under `queues`, how many jobs each queue holds: `{ "email-send": { "waiting": 0, "delayed": 7, "active": 0, "completed": 3, "failed": 0 }, "notifications": {...}, "search-index": {...} }`, or `null` if the counts could not be read in two seconds. Numbers only. |
 
 ## 3. Authentication
 
@@ -380,4 +380,14 @@ The outcome is recorded on the connection (`lastNotifiedAt`, or `lastError` and 
 
 ### `GET /admin/queues`
 
-Bull Board. HTTP Basic authentication with `BULL_BOARD_USER` and `BULL_BOARD_PASSWORD`. Not part of the JSON API.
+Bull Board: a page, its static files, and its own JSON API under the same path. Not part of this JSON API, and not opened by a session.
+
+| | |
+| --- | --- |
+| Credentials | HTTP Basic with `BULL_BOARD_USER` and `BULL_BOARD_PASSWORD`. |
+| Not configured | `404` for every path under it, in every environment. |
+| No or wrong credentials | `401` with `WWW-Authenticate: Basic realm="ReachInbox queues", charset="UTF-8"`. |
+| Too many failures | `429 RATE_LIMITED` after 20 failed requests a minute from one address. |
+| Writes (retry, pause, clean, ...) | Outside production, accepted only from the dashboard's own page; from any other origin `403 ORIGIN_NOT_ALLOWED`. In production `405 METHOD_NOT_ALLOWED`: the dashboard is read-only. |
+
+See [QUEUE_DESIGN.md](QUEUE_DESIGN.md#11-bull-board).

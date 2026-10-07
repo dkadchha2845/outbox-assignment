@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 11 complete. Phase 12 (Bull Board) in progress: Task 12.1 in progress.
+Last updated: 2026-10-07 · Phases 0 to 12 complete. Phase 11 (Elasticsearch) and Phase 12 (Bull Board) were done under one instruction. Waiting for `GO PHASE 13`.
 
 ## Rules
 
@@ -37,7 +37,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 9 | Rate limiting | 6 | COMPLETED |
 | 10 | Slack | 6 | COMPLETED |
 | 11 | Elasticsearch | 6 | COMPLETED |
-| 12 | Bull Board | 3 | IN PROGRESS |
+| 12 | Bull Board | 3 | COMPLETED |
 | 13 | Frontend foundation | 6 | NOT STARTED |
 | 14 | Auth UI | 5 | NOT STARTED |
 | 15 | Dashboard UI | 6 | NOT STARTED |
@@ -775,32 +775,32 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 12 — Bull Board
 
-### TASK 12.1 — Bull Board · IN PROGRESS
+### TASK 12.1 — Bull Board · COMPLETED
 - **Purpose:** Live queue visibility.
 - **Depends on:** 6.1.
-- **Files:** `backend/src/http/routes/admin.ts`.
-- **Notes:** `@bull-board/express` with the BullMQ adapter. Helmet's content security policy is relaxed for this route only.
+- **Files:** `backend/src/http/routes/admin.ts`, `backend/src/queues/queue-set.ts`, `backend/src/http/app.ts`, `backend/src/server.ts`, `backend/test/acceptance/at-10-bull-board.test.ts`.
+- **Notes:** `@bull-board/express` 9.10.4 with the BullMQ adapter, on all three queues; the API holds a handle on the notifications queue for this, though it never adds to it. Mounted before the access log, because the page polls every few seconds; it logs its own failed logins and its own writes. The plan to relax Helmet's Content-Security-Policy for this route was not needed: in a browser the board loads and runs under the default policy with no console errors.
 - **Acceptance:** `/admin/queues` shows all three queues with waiting, delayed, active, completed, and failed.
-- **Tests:** authenticated request returns `200` and the queue names from the board's API.
-- **Done when:** viewed in a browser with live jobs.
+- **Tests:** an authenticated request returns `200`, the page, and the three queue names with counts from the board's API; counts change as jobs are added; a job's detail shows five identifiers and nothing else.
+- **Done when:** viewed in a browser with live jobs. Done 2026-10-07: 9 jobs on `email-send`, the morning's alert on `notifications`; with the worker started, an overdue email was sent and the board followed. Recorded in `QA_CHECKLIST.md`.
 
-### TASK 12.2 — Protection · NOT STARTED
+### TASK 12.2 — Protection · COMPLETED
 - **Purpose:** No open admin panel.
 - **Depends on:** 12.1.
-- **Files:** `backend/src/http/middleware/basic-auth.ts`.
-- **Notes:** Constant-time comparison; not mounted in production without credentials; read-only in production.
+- **Files:** `backend/src/http/middleware/{basic-auth,rate-limit}.ts`, `backend/src/http/routes/admin.ts`, `backend/src/lib/errors.ts`, `.env.example`.
+- **Notes:** Stricter than planned in one respect: the dashboard is not mounted without credentials in any environment, not only in production (D-51). User and password are both always compared, each in constant time. Three things followed from choosing Basic authentication and were handled: a browser attaches the credentials to requests made by other sites' pages, so writes are accepted only from the board's own origin; guessing is limited to 20 failed requests a minute per address, with successful requests not counted; and in production every write answers `405`, in front of Bull Board's own read-only mode. `.env.example` explains the two variables and holds no password, by the existing test that keeps secrets out of it.
 - **Acceptance (AT-10):** `401` with a `WWW-Authenticate` header without credentials; `200` with them.
-- **Tests:** no credentials, wrong credentials, right credentials, production without credentials.
+- **Tests:** AT-10, 41 tests: no credentials, eight kinds of wrong credentials, four malformed headers, every sub-path, a signed-in session, the right credentials; a password containing a colon; writes from five other origins refused and from its own accepted; twenty wrong tries then `429`; forty right ones all `200`; production read-only for seven writes; no credentials configured answering `404` in development and production. Fourteen deliberate breaks, each failing a test.
 - **Done when:** AT-10 passes.
 
-### TASK 12.3 — Queue metrics · NOT STARTED
+### TASK 12.3 — Queue metrics · COMPLETED
 - **Purpose:** Counts for health and the demo.
 - **Depends on:** 12.1.
-- **Files:** `/ready` handler.
-- **Notes:** Uses `queue.getJobCounts()`; no extra storage.
+- **Files:** `backend/src/http/routes/health.ts`, `backend/test/integration/http/readiness.test.ts`.
+- **Notes:** Uses `queue.getJobCounts()` at the moment of the request; no extra storage. Numbers only. If the counts cannot be read within two seconds the report says `queues: null` and readiness is decided as before, by PostgreSQL and Redis.
 - **Acceptance:** `/ready` reports job counts per queue.
-- **Tests:** counts change after adding a job.
-- **Done when:** test passes.
+- **Tests:** counts change after adding jobs to each queue, including completed and failed; nothing of a job but its count appears; with the queues unreachable the endpoint still answers within the limit. Five deliberate breaks, each failing a test.
+- **Done when:** test passes. Full suite after Phase 12: 1494 passed, 6 skipped.
 
 **STOP.**
 
