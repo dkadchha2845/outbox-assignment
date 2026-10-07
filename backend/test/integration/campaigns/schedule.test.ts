@@ -11,6 +11,7 @@ import { useTestApp } from '../../helpers/app.js';
 import { loginAs, twoUsers, type SignedIn } from '../../helpers/auth.js';
 import { createSender } from '../../helpers/factories.js';
 import { dataOf, errorOf } from '../../helpers/http.js';
+import { noSearchIndexJobs } from '../../../src/queues/search-index.js';
 
 const ENDPOINT = '/api/emails/schedule';
 const UNKNOWN_ID = '0192a1b2-c3d4-7e5f-8a6b-0c1d2e3f4a5b';
@@ -691,6 +692,7 @@ describe('schedule service and time', () => {
       campaigns: createCampaignRepository(db),
       // These tests are about the clock, not the queue.
       enqueuer: { enqueuePending: () => Promise.resolve(0) },
+      searchIndex: noSearchIndexJobs,
       logger: logs.logger,
       now: () => clock.now,
     });

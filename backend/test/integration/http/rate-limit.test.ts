@@ -5,6 +5,7 @@ import { useTestApp } from '../../helpers/app.js';
 import { loginAs } from '../../helpers/auth.js';
 import { errorOf } from '../../helpers/http.js';
 import { unreachableRedis } from '../../helpers/redis.js';
+import { noSearchIndexJobs } from '../../../src/queues/search-index.js';
 
 /** Small limits so a test reaches them in a handful of requests. */
 const tightLimits = { windowMs: 60_000, general: 5, auth: 2, schedule: 1 };
@@ -63,6 +64,7 @@ describe('request rate limiting', () => {
       redis: ctx.redis,
       logger: ctx.logs.logger,
       emailEnqueuer: { enqueuePending: () => Promise.resolve(0) },
+      searchIndexJobs: noSearchIndexJobs,
     });
 
     const statuses: number[] = [];

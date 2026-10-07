@@ -5,6 +5,7 @@ import type { EmailCampaign } from '../../generated/prisma/client.js';
 import { AppError, notFound, serviceUnavailable, validationError } from '../../lib/errors.js';
 import type { AppLogger } from '../../lib/logger.js';
 import type { EmailEnqueuer } from '../../queues/enqueue.js';
+import type { SearchIndexJobs } from '../../queues/search-index.js';
 import { senderLimits } from '../rate-limit/effective-limits.js';
 import { classifyRecipients } from '../recipients/validator.js';
 import type { SenderRepository } from '../senders/sender.repository.js';
@@ -58,6 +59,8 @@ export function createScheduleService(deps: {
   senders: SenderRepository;
   campaigns: CampaignRepository;
   enqueuer: EmailEnqueuer;
+  /** Told when a campaign has been stored, so that its emails become searchable. */
+  searchIndex: SearchIndexJobs;
   logger: AppLogger;
   now?: () => Date;
 }): ScheduleService {
@@ -98,6 +101,21 @@ export function createScheduleService(deps: {
           'Retry in a moment: nothing will be scheduled twice.',
         error,
       );
+    }
+
+    // Search comes last and is allowed to fail. The emails are stored and
+    // queued; whether they can be searched yet has no bearing on the answer
+    // to this request. One job for the whole campaign, whose ID makes a
+    // repeated request add nothing.
+    try {
+      await deps.searchIndex.campaignScheduled(campaignId);
+    } catch (error) {
+      logger.warn({
+        event: 'ELASTICSEARCH_INDEX_FAILED',
+        reason: 'could_not_enqueue',
+        campaignId,
+        err: error,
+      });
     }
   };
 

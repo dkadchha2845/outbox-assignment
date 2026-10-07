@@ -8,6 +8,7 @@ import type { SendLimiter, SlotDecision } from '../modules/rate-limit/limiter.js
 import { MailSendError, type MailTransport, type SendResult } from '../modules/mail/transport.js';
 import type { SendEmailJob, SendEmailJobResult } from '../queues/email-queue.js';
 import type { RateLimitAlerts } from '../queues/notifications.js';
+import type { SearchIndexJobs } from '../queues/search-index.js';
 import { deferJob } from './defer.js';
 
 /**
@@ -107,6 +108,8 @@ export interface EmailProcessorDependencies {
   sendingLimits: { maxPerWindow: number; minDelayMs: number };
   /** Told when a sender reaches its limit. It adds a job for the alert; it does not send one. */
   alerts: RateLimitAlerts;
+  /** Told when an email's row has changed, so that the search index can follow. */
+  searchIndex: SearchIndexJobs;
   now?: () => Date;
   /** Pauses between tries at recording a send. Replaced in tests so they do not wait. */
   sleep?: (ms: number) => Promise<void>;
@@ -135,9 +138,24 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
       return { outcome: 'skipped', reason };
     };
 
+    /**
+     * Tells the search index that this email's row has changed. Always after
+     * the change is committed, and never part of sending: it adds one small
+     * job to another queue, and if even that fails, search is out of date for
+     * this email until its next change or a reindex. Nothing else is affected.
+     */
+    const announceChange = async (): Promise<void> => {
+      try {
+        await deps.searchIndex.emailsChanged([emailId]);
+      } catch (error) {
+        log.warn({ event: 'ELASTICSEARCH_INDEX_FAILED', reason: 'could_not_enqueue', err: error });
+      }
+    };
+
     /** Records a final failure under the given claim and ends the job for good. */
     const failAs = async (claimToken: string, code: string, reason: string): Promise<never> => {
       await emails.markFailed(emailId, claimToken, { failedAt: now(), code, reason });
+      await announceChange();
       log.error({ event: 'EMAIL_FAILED', failureCode: code, reason, attempt });
       // Unrecoverable: BullMQ moves the job to "failed" and does not retry it.
       throw new UnrecoverableError(reason);
@@ -179,6 +197,7 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
           reason,
         }));
       if (!settled) return skip('claim_resolved_meanwhile');
+      await announceChange();
 
       log.error({
         event: 'EMAIL_AMBIGUOUS',
@@ -268,6 +287,7 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
               deferredUntil: until.toISOString(),
               limit: limits.hourlyLimit,
             });
+            await announceChange();
           }
         } catch (error) {
           // The note on the row is for people. The move itself is the delayed
@@ -412,6 +432,7 @@ export function createEmailProcessor(deps: EmailProcessorDependencies): EmailPro
     }
 
     log.info({ event: 'EMAIL_SENT', messageId: result.messageId, attempt });
+    await announceChange();
     return { outcome: 'sent', messageId: result.messageId };
   };
 }

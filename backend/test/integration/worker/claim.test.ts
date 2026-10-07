@@ -4,6 +4,7 @@ import { createEmailRepository } from '../../../src/modules/emails/email.reposit
 import type { SendEmailJob } from '../../../src/queues/email-queue.js';
 import { createEmailEnqueuer } from '../../../src/queues/enqueue.js';
 import { emailJobId, SEND_EMAIL_JOB } from '../../../src/queues/names.js';
+import { noSearchIndexJobs } from '../../../src/queues/search-index.js';
 import { createEmailProcessor } from '../../../src/workers/email-send.processor.js';
 import { useTestDatabase } from '../../helpers/db.js';
 import { createCampaign, createEmail, failedAt, sentAt } from '../../helpers/factories.js';
@@ -52,6 +53,7 @@ describe('the claim: one email, one send', () => {
       limiter: noLimit(),
       sendingLimits: { maxPerWindow: 100_000, minDelayMs: 0 },
       alerts: { limitReached: () => Promise.resolve() },
+      searchIndex: noSearchIndexJobs,
     }),
   });
   const row = (id: string) => db.email.findUniqueOrThrow({ where: { id } });
@@ -132,6 +134,7 @@ describe('the claim: one email, one send', () => {
         limiter: noLimit(),
         sendingLimits: { maxPerWindow: 100_000, minDelayMs: 0 },
         alerts: { limitReached: () => Promise.resolve() },
+        searchIndex: noSearchIndexJobs,
       })(jobFor(email));
 
       expect(statusSeenByTransport).toEqual(['PROCESSING']);

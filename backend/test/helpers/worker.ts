@@ -16,6 +16,7 @@ import { createSearchIndexer } from '../../src/modules/search/indexer.js';
 import type { SlackClient } from '../../src/modules/slack/client.js';
 import { createSlackRepository } from '../../src/modules/slack/slack.repository.js';
 import type { RateLimitAlerts } from '../../src/queues/notifications.js';
+import { noSearchIndexJobs, type SearchIndexJobs } from '../../src/queues/search-index.js';
 import { createQueueConnection } from '../../src/redis/client.js';
 import { createEmailProcessor } from '../../src/workers/email-send.processor.js';
 import {
@@ -171,6 +172,8 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
     sendingLimits?: { maxPerWindow: number; minDelayMs: number };
     /** Where "limit reached" goes. Without it, nowhere. */
     alerts?: RateLimitAlerts;
+    /** Where "this email changed" goes, for the search index. Without it, nowhere. */
+    searchIndex?: SearchIndexJobs;
   }) => Promise<EmailSendWorker>;
 } {
   const running: { worker: EmailSendWorker; disconnect: () => void }[] = [];
@@ -195,6 +198,7 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
       sendingLimits,
       postponeMs,
       alerts,
+      searchIndex,
     }) {
       const connection = createQueueConnection({
         url: testRedisUrl(),
@@ -215,6 +219,7 @@ export function useTestWorkers(deps: { db: Database; logger: AppLogger }): {
           ...(postponeMs === undefined ? {} : { postponeMs }),
           sendingLimits: sendingLimits ?? { maxPerWindow: 100_000, minDelayMs: 0 },
           alerts: alerts ?? { limitReached: () => Promise.resolve() },
+          searchIndex: searchIndex ?? noSearchIndexJobs,
           sleep: () => Promise.resolve(),
           logger: deps.logger,
         }),

@@ -10,14 +10,19 @@ import { createSendLimiter } from './modules/rate-limit/limiter.js';
 import { createRateLimitEventRepository } from './modules/rate-limit/rate-limit-event.repository.js';
 import { createSenderRepository } from './modules/senders/sender.repository.js';
 import { smtpPasswordReader } from './modules/senders/smtp-password.js';
+import { createSearchClient } from './modules/search/client.js';
+import { createSearchIndexer } from './modules/search/indexer.js';
 import { createSlackClient } from './modules/slack/client.js';
 import { createSlackRepository } from './modules/slack/slack.repository.js';
 import { createNotificationsQueue, createRateLimitAlerts } from './queues/notifications.js';
+import { createSearchIndexJobs, createSearchIndexQueue } from './queues/search-index.js';
 import { createQueueConnection } from './redis/client.js';
 import { createEmailProcessor } from './workers/email-send.processor.js';
 import { createEmailSendWorker } from './workers/email-send.worker.js';
 import { createNotificationProcessor } from './workers/notifications.processor.js';
 import { createNotificationsWorker } from './workers/notifications.worker.js';
+import { createSearchIndexProcessor } from './workers/search-index.processor.js';
+import { createSearchIndexWorker } from './workers/search-index.worker.js';
 
 /**
  * The worker process: takes email jobs from Redis as they come due and sends
@@ -80,6 +85,12 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     logger.error({ event: 'REDIS_ERROR', err: error });
   });
 
+  // Where the email worker says "this email's row changed", for the search index.
+  const searchIndexQueue = createSearchIndexQueue({ connection: producerConnection });
+  searchIndexQueue.on('error', (error) => {
+    logger.error({ event: 'REDIS_ERROR', err: error });
+  });
+
   const emailRepository = createEmailRepository(db);
   const senderRepository = createSenderRepository(db);
 
@@ -95,6 +106,7 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
       limiter,
       sendingLimits: config.sending,
       alerts: createRateLimitAlerts({ queue: notificationsQueue }),
+      searchIndex: createSearchIndexJobs({ queue: searchIndexQueue }),
     }),
     logger,
   });
@@ -117,7 +129,27 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     logger,
   });
 
-  await Promise.all([worker.waitUntilReady(), notificationsWorker.waitUntilReady()]);
+  // The third worker in this process: copies of emails for the search index.
+  // Nothing else here waits on it, and Elasticsearch being down stops only it.
+  const searchClient = createSearchClient(config.elasticsearch);
+  const searchIndexWorker = createSearchIndexWorker({
+    connection,
+    processor: createSearchIndexProcessor({
+      indexer: createSearchIndexer({
+        client: searchClient,
+        alias: config.elasticsearch.index,
+        emails: emailRepository,
+      }),
+      logger,
+    }),
+    logger,
+  });
+
+  await Promise.all([
+    worker.waitUntilReady(),
+    notificationsWorker.waitUntilReady(),
+    searchIndexWorker.waitUntilReady(),
+  ]);
 
   // Before anything says "started". Whoever is watching for that line may
   // send a signal the moment they read it, and a signal that arrives before
@@ -131,10 +163,19 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
       { name: 'worker', run: () => worker.close() },
       // After the email worker: a send that is finishing may still raise an alert.
       { name: 'notifications-worker', run: () => notificationsWorker.close() },
+      // After the email worker too: a send that is finishing announces its change.
       {
-        name: 'notifications-queue',
+        name: 'search-index-worker',
+        run: async () => {
+          await searchIndexWorker.close();
+          await searchClient.close();
+        },
+      },
+      {
+        name: 'producer-queues',
         run: async () => {
           await notificationsQueue.close();
+          await searchIndexQueue.close();
           producerConnection.disconnect();
         },
       },

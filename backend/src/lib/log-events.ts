@@ -55,7 +55,9 @@ export type LogEvent =
   | 'SLACK_ALERT_FAILED'
   // Search
   | 'ELASTICSEARCH_INDEXED'
-  | 'ELASTICSEARCH_INDEX_FAILED';
+  | 'ELASTICSEARCH_INDEX_FAILED'
+  | 'ELASTICSEARCH_INDEX_CREATED'
+  | 'ELASTICSEARCH_UNAVAILABLE';
 
 /** The fields of a log line. `event` is required; everything else is context. */
 export interface LogFields {

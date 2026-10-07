@@ -5,8 +5,11 @@ import { createApp } from './http/app.js';
 import { createLogger, type AppLogger } from './lib/logger.js';
 import { closeHttpServer, registerShutdown, shutdownLogger } from './lib/shutdown.js';
 import { createEmailRepository } from './modules/emails/email.repository.js';
+import { createSearchClient, describeSearchError } from './modules/search/client.js';
+import { ensureIndex } from './modules/search/index-definition.js';
 import { createEmailQueue } from './queues/email-queue.js';
 import { createEmailEnqueuer } from './queues/enqueue.js';
+import { createSearchIndexJobs, createSearchIndexQueue } from './queues/search-index.js';
 import { connectRedis, createQueueConnection } from './redis/client.js';
 
 async function main(config: Config, logger: AppLogger): Promise<void> {
@@ -53,7 +56,35 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     emails: createEmailRepository(db),
   });
 
-  const app = createApp({ config, db, redis, logger, emailEnqueuer });
+  // The queue that keeps the search index up to date. The API only adds to it.
+  const searchIndexQueue = createSearchIndexQueue({ connection: queueConnection });
+  searchIndexQueue.on('error', (error) => {
+    logger.error({ event: 'REDIS_ERROR', err: error });
+  });
+
+  // Search is the one dependency the API starts without. If Elasticsearch is
+  // away, scheduling and the lists work, search answers 503, and the index is
+  // created by whoever reaches Elasticsearch first: this, or the indexer.
+  const searchClient = createSearchClient(config.elasticsearch);
+  const indexReady = ensureIndex(searchClient, config.elasticsearch.index).then(
+    (created) => {
+      if (created) {
+        logger.info({ event: 'ELASTICSEARCH_INDEX_CREATED', index: config.elasticsearch.index });
+      }
+    },
+    (error: unknown) => {
+      logger.warn({ event: 'ELASTICSEARCH_UNAVAILABLE', ...describeSearchError(error) });
+    },
+  );
+
+  const app = createApp({
+    config,
+    db,
+    redis,
+    logger,
+    emailEnqueuer,
+    searchIndexJobs: createSearchIndexJobs({ queue: searchIndexQueue }),
+  });
 
   const server = app.listen(config.http.port, () => {
     logger.info({ event: 'API_STARTED', ...describeConfig(config) }, 'API listening');
@@ -88,9 +119,17 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
         },
       },
       {
+        name: 'search',
+        run: async () => {
+          await indexReady;
+          await searchClient.close();
+        },
+      },
+      {
         name: 'queue',
         run: async () => {
           await emailQueue.close();
+          await searchIndexQueue.close();
           // BullMQ may already have ended the connection; this ends it either way.
           queueConnection.disconnect();
         },

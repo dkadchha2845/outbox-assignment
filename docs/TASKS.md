@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Tasks 11.1 and 11.2 complete, Task 11.3 in progress.
+Last updated: 2026-10-07 · Phases 0 to 10 complete. Phase 11 (Elasticsearch) in progress: Tasks 11.1 to 11.4 complete, Task 11.5 in progress.
 
 ## Rules
 
@@ -733,25 +733,25 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 17 for the indexer (document shape, routing, versions in and out of order, paging, size limit, missing index, a half-accepted request, Elasticsearch unreachable) and 7 for the queue with a real worker (current state at run time, one job per campaign, only IDs in Redis, three tries then the failed set with nothing private in it, recovery on a later try). A partial failure is produced for real: a row whose `messageId` is longer than Elasticsearch accepts for a keyword. Ten deliberate breaks, each failing a test.
 - **Done when:** tests pass.
 
-### TASK 11.3 — Index on schedule · IN PROGRESS
+### TASK 11.3 — Index on schedule · COMPLETED
 - **Purpose:** Scheduled emails are searchable.
 - **Depends on:** 11.2, 6.2.
-- **Files:** schedule service.
-- **Notes:** One `index-campaign` job per schedule request; the worker pages 500 rows at a time by `(campaignId, sequence)`.
+- **Files:** `backend/src/modules/campaigns/schedule.service.ts`, `backend/src/http/app.ts`, `backend/src/server.ts`, `backend/test/helpers/{app,queue,worker}.ts`, `backend/test/acceptance/search-indexing.test.ts`.
+- **Notes:** One `index-campaign` job per schedule request, added after the commit and after the email jobs; the worker pages 500 rows at a time by `(campaignId, sequence)`. The job ID is made from the campaign's ID, so a repeated request adds nothing. If the job cannot be added, the request is answered as usual and a warning is logged: search is the one thing a schedule request does not wait for. The API creates the index at startup without waiting for it and without failing if Elasticsearch is away.
 - **Acceptance:** After scheduling 1,000 emails, all are in the index.
-- **Tests:** schedule, wait for the queue to drain, count documents.
+- **Tests:** 1,000 recipients scheduled over HTTP, a real search-index worker, the queue drained: one completed job reporting 1,000 indexed, 1,000 documents with 1,000 distinct recipients, one compared field by field with its row. A repeated request adds no job. A request whose index job cannot be added still answers `201` with its emails queued.
 - **Done when:** test passes.
 
-### TASK 11.4 — Index on status change · NOT STARTED
+### TASK 11.4 — Index on status change · COMPLETED
 - **Purpose:** Search reflects sends and failures.
 - **Depends on:** 11.3, 7.4.
-- **Files:** email-send worker.
-- **Notes:** Enqueued after the status update commits, never inside the send path's critical section. Also enqueue when the limiter moves an email (`EMAIL_RESCHEDULED`, after `markDeferred`), carried over from Task 9.5.
+- **Files:** `backend/src/workers/email-send.processor.ts`, `backend/src/worker.ts`, same test file.
+- **Notes:** The processor adds one `index-emails` job after each of: sent, failed (including an abandoned claim settled as failed), and moved by the limiter (`EMAIL_RESCHEDULED`, carried over from Task 9.5). Always after the status update has committed, bounded at two seconds, and a failure to add is a warning and nothing more. The claim (`PROCESSING`) is not announced: it lasts as long as an SMTP conversation and would double the jobs. The search-index worker is a third BullMQ worker in the worker process.
 - **Acceptance:** After a send, the document has `status: sent` and `sentAt`.
-- **Tests:** end-to-end through the worker.
+- **Tests:** end-to-end through both workers: sent (status, time, Message-ID, and the document at the row's own version); failed (time and reason); moved by the limiter (still scheduled, with `deferredUntil`, then sent); twelve emails all sent before the indexer ran at all, then thirteen jobs run four at a time in any order, ending with twelve documents saying sent; an index job that cannot be added does not stop the send. Seven deliberate breaks across both tasks, each failing a test.
 - **Done when:** test passes.
 
-### TASK 11.5 — Search API · NOT STARTED
+### TASK 11.5 — Search API · IN PROGRESS
 - **Purpose:** The search endpoint.
 - **Depends on:** 11.4.
 - **Files:** `backend/src/modules/search/query.ts`, controller, routes, schemas.

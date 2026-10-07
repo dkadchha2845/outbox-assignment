@@ -10,7 +10,8 @@ import { captureLogs, type LogCapture } from './logs.js';
 import { createEmailRepository } from '../../src/modules/emails/email.repository.js';
 import type { EmailQueue } from '../../src/queues/email-queue.js';
 import { createEmailEnqueuer } from '../../src/queues/enqueue.js';
-import { useTestQueue } from './queue.js';
+import { createSearchIndexJobs, type SearchIndexQueue } from '../../src/queues/search-index.js';
+import { useTestQueue, useTestSearchIndexQueue } from './queue.js';
 import { useTestRedis } from './redis.js';
 
 export interface TestApp {
@@ -20,6 +21,8 @@ export interface TestApp {
   redis: RedisClient;
   /** The real email queue, on the test Redis database. Emptied before each test. */
   queue: EmailQueue;
+  /** The real search-index queue, on the test Redis database. Nothing consumes it unless a test starts a worker. */
+  searchIndexQueue: SearchIndexQueue;
   /** What the app has logged during the current test. */
   logs: LogCapture;
 }
@@ -43,6 +46,7 @@ export function useTestApp(
   const db = useTestDatabase();
   const redis = useTestRedis();
   const { queue } = useTestQueue(options.queue);
+  const { queue: searchIndexQueue } = useTestSearchIndexQueue();
   const logs = captureLogs();
   const config = options.configure ? options.configure(testConfig()) : testConfig();
 
@@ -54,6 +58,7 @@ export function useTestApp(
     // Off unless a test supplies one: no test creates a real mailbox by accident.
     mailboxProvisioner: null,
     emailEnqueuer: createEmailEnqueuer({ queue, emails: createEmailRepository(db) }),
+    searchIndexJobs: createSearchIndexJobs({ queue: searchIndexQueue }),
     ...options.overrides,
   });
 
@@ -61,5 +66,5 @@ export function useTestApp(
     logs.clear();
   });
 
-  return { app, config, db, redis, queue, logs };
+  return { app, config, db, redis, queue, searchIndexQueue, logs };
 }

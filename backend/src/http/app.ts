@@ -20,6 +20,7 @@ import { createSlackClient, type SlackClient } from '../modules/slack/client.js'
 import { createSlackRepository } from '../modules/slack/slack.repository.js';
 import { createSlackService } from '../modules/slack/slack.service.js';
 import type { EmailEnqueuer } from '../queues/enqueue.js';
+import type { SearchIndexJobs } from '../queues/search-index.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
 import { createCampaignsController } from './controllers/campaigns.controller.js';
@@ -66,6 +67,8 @@ export interface AppDependencies {
   slack?: SlackClient | null;
   /** Creates the delayed queue jobs for stored emails. */
   emailEnqueuer: EmailEnqueuer;
+  /** Adds the jobs that keep the search index up to date. */
+  searchIndexJobs: SearchIndexJobs;
 }
 
 /**
@@ -137,6 +140,7 @@ export function createApp(deps: AppDependencies): Express {
       senders: senderRepository,
       campaigns: createCampaignRepository(deps.db),
       enqueuer: deps.emailEnqueuer,
+      searchIndex: deps.searchIndexJobs,
       logger,
     }),
   );
