@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 and 15.2 done.
+Last updated: 2026-10-07 · Phases 0 to 14 complete. Phase 15 in progress (`GO PHASE 15 & 16` given 2026-10-07): 15.1 to 15.3 done.
 
 ## Rules
 
@@ -937,14 +937,14 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** 22 with a fake backend that pages as the real one does: rows and their order, the request's `page` and `pageSize`, next, previous, the last page, a page number that is not one, no controls for one page, the previous page kept while the next loads, a page past the end, refresh, the interval, and an email leaving the list with the count following. Sixteen deliberate breaks, each failing a test. The tests found one fault: after a page past the end was corrected, an empty table showed for a moment.
 - **Done when:** verified against the running backend. Done 2026-10-07 against a second API and worker run from this worktree in test mode (own database, Redis database, and index; signed in through `POST /auth/test-login`, not Google): 60 emails scheduled through the API listed in order with "1–25 of 60"; page 2 and 3 fetched from the server (`page=2&pageSize=25` → `200`); `?page=9` corrected to `?page=3`; five more scheduled for now with an hourly limit of 3: the worker sent three through Ethereal and moved two, which the view showed at their new time (8:30:00 PM for a 7:56:33 PM plan) as "Rescheduled", with "Scheduled 62" and "Sent 3" in the sidebar.
 
-### TASK 15.3 — Sent view · NOT STARTED
+### TASK 15.3 — Sent view · COMPLETED
 - **Purpose:** FR-25.
 - **Depends on:** 15.1.
-- **Files:** `SentPage.tsx`.
-- **Notes:** Shares `EmailList` with the Scheduled view; differs only in the query hook and the pill.
+- **Files:** `frontend/src/pages/SentPage.tsx`, `frontend/src/components/emails/StatusFilter.tsx`, additions to `hooks/useEmails.ts` and `services/emails.ts`.
+- **Notes:** Shares `EmailListPanel` with the Scheduled view; differs in the query and in what `view` makes of a row. The filter (All, Sent, Failed, with the server's counts) is three links that set `?status=` and drop `?page=`. It is shown only once something has failed or a filter is on, so a Sent view with no failures is the Figma's. A status in the address that is not `sent` or `failed` is ignored and not sent to the server.
 - **Acceptance:** Shows email, subject, sent time, status; failed rows are distinct and show the reason on hover or in detail.
-- **Tests:** sent and failed rows; status filter.
-- **Done when:** verified against the running backend.
+- **Tests:** 12: sent and failed rows, the heading, paging, and the filter (hidden with no failures, counts, failed only, sent only, back to all, first page on a change of filter, a status that is not one, a filter that matches nothing). Ten deliberate breaks; one survived at first (a filter link that kept the page number was hidden by the step back from a page past the end) and the test now checks the requests made.
+- **Done when:** verified against the running backend. Done 2026-10-07 on the same test-mode backend as 15.2: three emails sent through Ethereal by the worker listed newest first with their sent times; two more scheduled from a second sender that was then deactivated, which the worker failed, listed as "Failed" with "The sender was deactivated before this email was sent." on hover; the filter read "All 5, Sent 3, Failed 2" and choosing Failed requested `status=failed` and left the two.
 
 ### TASK 15.4 — Loading states · NOT STARTED
 - **Purpose:** No layout jump.

@@ -24,7 +24,11 @@ const open = async (path: string = paths.scheduled, user: User = TEST_USER) => {
   const sidebar = await screen.findByRole('complementary', { name: 'Sidebar' });
   return { server, sidebar, ...app };
 };
-const link = (name: string | RegExp) => screen.findByRole('link', { name });
+// A link of the sidebar. The Sent view has links of its own with the same words.
+const link = async (name: string | RegExp) =>
+  within(await screen.findByRole('complementary', { name: 'Sidebar' })).findByRole('link', {
+    name,
+  });
 
 describe('the sidebar', () => {
   it('shows the wordmark, the user, Compose, and the Core section', async () => {

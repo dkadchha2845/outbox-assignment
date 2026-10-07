@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { listScheduledEmails } from '../services/emails';
+import { listScheduledEmails, listSentEmails, type SentStatus } from '../services/emails';
 import { emailKeys } from './useEmailCounts';
 
 /** Rows per page. The server pages; the browser never holds more than this. */
@@ -39,6 +39,26 @@ export function useScheduledEmails(page: number) {
   return useQuery({
     queryKey: emailKeys.scheduled(params),
     queryFn: ({ signal }) => listScheduledEmails(params, signal),
+    ...listOptions,
+  });
+}
+
+/**
+ * Which finished emails the Sent view shows, read from the address
+ * (`?status=failed`). Anything but the two real values means all of them.
+ */
+export function useStatusParam(): SentStatus | undefined {
+  const [search] = useSearchParams();
+  const status = search.get('status');
+  return status === 'sent' || status === 'failed' ? status : undefined;
+}
+
+/** One page of the Sent list: everything that was sent or failed, or one of the two. */
+export function useSentEmails(page: number, status?: SentStatus) {
+  const params = { page, pageSize: PAGE_SIZE, status };
+  return useQuery({
+    queryKey: emailKeys.sent(params),
+    queryFn: ({ signal }) => listSentEmails(params, signal),
     ...listOptions,
   });
 }

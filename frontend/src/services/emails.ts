@@ -27,3 +27,14 @@ export interface PageParams {
 export function listScheduledEmails(params: PageParams, signal?: AbortSignal): Promise<EmailPage> {
   return api.getPage<EmailListItem>('/api/emails/scheduled', { query: { ...params }, signal });
 }
+
+/** The two ways an email can have finished. */
+export type SentStatus = 'sent' | 'failed';
+
+/** `GET /api/emails/sent`: sent or failed, most recent first. `status` narrows it to one. */
+export function listSentEmails(
+  params: PageParams & { status?: SentStatus | undefined },
+  signal?: AbortSignal,
+): Promise<EmailPage> {
+  return api.getPage<EmailListItem>('/api/emails/sent', { query: { ...params }, signal });
+}
