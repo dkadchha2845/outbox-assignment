@@ -62,11 +62,13 @@ docker compose up -d
 cd backend
 npm install
 # Setup the database schema
-npm run db:push
+npm run db:deploy
+# Build the typescript files
+npm run build
 # Start the Express API (Port 4000)
-npm run dev:api
+npm run start
 # Start the BullMQ Worker (in a new terminal)
-npm run dev:worker
+npm run start:worker
 ```
 *(Bull Board is available at `http://localhost:4000/admin/queues` using the Dashboard credentials in your `.env`)*
 
