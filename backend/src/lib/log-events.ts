@@ -58,7 +58,9 @@ export type LogEvent =
   | 'ELASTICSEARCH_INDEX_FAILED'
   | 'ELASTICSEARCH_INDEX_CREATED'
   | 'ELASTICSEARCH_UNAVAILABLE'
-  | 'ELASTICSEARCH_REINDEXED';
+  | 'ELASTICSEARCH_REINDEXED'
+  | 'ADMIN_AUTH_FAILED'
+  | 'ADMIN_QUEUE_ACTION';
 
 /** The fields of a log line. `event` is required; everything else is context. */
 export interface LogFields {

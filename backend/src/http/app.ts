@@ -22,6 +22,7 @@ import { createSlackClient, type SlackClient } from '../modules/slack/client.js'
 import { createSlackRepository } from '../modules/slack/slack.repository.js';
 import { createSlackService } from '../modules/slack/slack.service.js';
 import type { EmailEnqueuer } from '../queues/enqueue.js';
+import type { QueueSet } from '../queues/queue-set.js';
 import type { SearchIndexJobs } from '../queues/search-index.js';
 import type { RedisClient } from '../redis/client.js';
 import { createAuthController } from './controllers/auth.controller.js';
@@ -39,6 +40,7 @@ import { pathOf, requestLogger } from './middleware/request-logger.js';
 import { corsPolicy, noStore, securityHeaders } from './middleware/security.js';
 import { sessionMiddleware } from './middleware/session.js';
 import { singleFileUpload } from './middleware/upload.js';
+import { adminRouter } from './routes/admin.js';
 import { apiRouter } from './routes/api.js';
 import { authRouter } from './routes/auth.js';
 import { testLoginRouter } from './routes/test-login.js';
@@ -72,6 +74,8 @@ export interface AppDependencies {
   emailEnqueuer: EmailEnqueuer;
   /** Adds the jobs that keep the search index up to date. */
   searchIndexJobs: SearchIndexJobs;
+  /** Every queue, for the queue dashboard and the readiness report. */
+  queues: QueueSet;
   /**
    * The Elasticsearch client that search requests use. Left out in tests that
    * are not about search, where one is built from the configuration; it
@@ -169,7 +173,27 @@ export function createApp(deps: AppDependencies): Express {
 
   // Probes come from infrastructure, not browsers: no CORS, no limits, no
   // cookies, and no access-log line every few seconds.
-  app.use(healthRouter({ db: deps.db, redis: deps.redis, search: searchClient }));
+  app.use(
+    healthRouter({ db: deps.db, redis: deps.redis, search: searchClient, queues: deps.queues }),
+  );
+
+  // The queue dashboard, if it has credentials: without them it does not
+  // exist, in any environment. Here, before the access log, because the page
+  // polls every few seconds; it logs its own failed logins and its own writes.
+  // And before the session, the origin check and the API's limits, none of
+  // which apply to it: it has its own password, its own origin rule (its page
+  // is served from this origin, not the dashboard's), and its own limit.
+  if (config.bullBoard) {
+    app.use(
+      adminRouter({
+        queues: deps.queues,
+        credentials: config.bullBoard,
+        readOnly: config.isProduction,
+        limiter: limiters.adminFailures,
+        logger,
+      }),
+    );
+  }
 
   app.use(requestLogger(logger));
   app.use(corsPolicy(config));

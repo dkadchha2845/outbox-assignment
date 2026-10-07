@@ -30,6 +30,9 @@ export function testEnv(overrides: Record<string, string> = {}): Record<string, 
     SLACK_CLIENT_ID: '',
     SLACK_CLIENT_SECRET: '',
     SLACK_REDIRECT_URI: '',
+    // The same for a developer's own queue-dashboard login.
+    BULL_BOARD_USER: '',
+    BULL_BOARD_PASSWORD: '',
     ...overrides,
   };
 }

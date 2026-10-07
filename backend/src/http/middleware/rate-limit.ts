@@ -85,6 +85,11 @@ export interface RateLimiters {
   auth: RequestHandler;
   /** Scheduling a campaign, which is expensive. */
   schedule: RequestHandler;
+  /**
+   * Failed requests to the queue dashboard, per address. Requests that
+   * succeed are not counted: the dashboard polls for as long as it is open.
+   */
+  adminFailures: RequestHandler;
 }
 
 export interface RateLimiterDependencies {
@@ -117,10 +122,12 @@ export function createRateLimiters(deps: RateLimiterDependencies): RateLimiters 
     name: string,
     limit: number,
     keyGenerator: (req: Request) => string = clientKey,
+    options: { failuresOnly?: boolean } = {},
   ): RequestHandler =>
     rateLimit({
       windowMs,
       limit,
+      skipSuccessfulRequests: options.failuresOnly ?? false,
       store: new RedisRateLimitStore(deps.redis, `http-rl:${name}:`),
       keyGenerator,
       // RateLimit-* headers (IETF draft), not the legacy X-RateLimit-* ones.
@@ -144,5 +151,7 @@ export function createRateLimiters(deps: RateLimiterDependencies): RateLimiters 
     // Per address even when signed in: these are the routes worth brute-forcing.
     auth: limiter('auth', auth, addressKey),
     schedule: limiter('schedule', schedule),
+    // The same budget as a login: it is a login.
+    adminFailures: limiter('admin', auth, addressKey, { failuresOnly: true }),
   };
 }

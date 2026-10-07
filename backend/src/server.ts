@@ -9,6 +9,7 @@ import { createSearchClient, describeSearchError } from './modules/search/client
 import { ensureIndex } from './modules/search/index-definition.js';
 import { createEmailQueue } from './queues/email-queue.js';
 import { createEmailEnqueuer } from './queues/enqueue.js';
+import { createNotificationsQueue } from './queues/notifications.js';
 import { createSearchIndexJobs, createSearchIndexQueue } from './queues/search-index.js';
 import { connectRedis, createQueueConnection } from './redis/client.js';
 
@@ -77,12 +78,20 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
     },
   );
 
+  // The API never adds an alert, but its dashboard and readiness report show
+  // every queue, so it holds a handle on this one too.
+  const notificationsQueue = createNotificationsQueue({ connection: queueConnection });
+  notificationsQueue.on('error', (error) => {
+    logger.error({ event: 'REDIS_ERROR', err: error });
+  });
+
   const app = createApp({
     config,
     db,
     redis,
     logger,
     emailEnqueuer,
+    queues: { email: emailQueue, notifications: notificationsQueue, searchIndex: searchIndexQueue },
     searchIndexJobs: createSearchIndexJobs({ queue: searchIndexQueue }),
     searchClient,
   });
@@ -131,6 +140,7 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
         run: async () => {
           await emailQueue.close();
           await searchIndexQueue.close();
+          await notificationsQueue.close();
           // BullMQ may already have ended the connection; this ends it either way.
           queueConnection.disconnect();
         },

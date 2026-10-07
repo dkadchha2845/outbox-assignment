@@ -65,6 +65,7 @@ describe('request rate limiting', () => {
       logger: ctx.logs.logger,
       emailEnqueuer: { enqueuePending: () => Promise.resolve(0) },
       searchIndexJobs: noSearchIndexJobs,
+      queues: ctx.queues,
     });
 
     const statuses: number[] = [];

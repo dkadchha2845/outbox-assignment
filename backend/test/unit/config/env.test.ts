@@ -241,6 +241,7 @@ describe('.env.example', () => {
     'TEST_REDIS_URL',
     'SEED_USER_EMAIL',
     'LIVE_ETHEREAL_TESTS',
+    'DOCKER_OUTAGE_TESTS',
   ]);
 
   const schemaVariables = Object.keys(envVariables.shape);
