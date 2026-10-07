@@ -1228,7 +1228,7 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 - **Tests:** `npm run test -w frontend`. 37 new (743 to 780): the 16 of the matrix, 9 for the two services, 4 for the toast, 3 for the token sheet, 3 for the error page, and 2 backend-side contract tests are counted in Task 20.7. Nine deliberate breaks, eight failing a test; the ninth removes a format check that this JavaScript engine's own date parsing makes redundant, and is kept for the engines where it is not.
 - **Done when:** suite passes. 2026-10-08: 47 files, 780 tests; 99.3% of lines, 95.0% of branches, 98.0% of functions. Typecheck and lint clean.
 
-### TASK 20.9 — End-to-end tests · NOT STARTED
+### TASK 20.9 — End-to-end tests · DONE
 - **Purpose:** The whole journey in a browser.
 - **Depends on:** 20.8.
 - **Files:** `e2e/` (Playwright), CI-style script.
