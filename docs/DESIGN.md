@@ -40,6 +40,20 @@ Left: crops of the Figma at 1:1. Right: the same pieces built with nothing but t
 - The login card on the sheet is shorter because it has one input, not two. The real page is Phase 14, from the measurements in section 6.
 - Text is rendered by the browser, not by Figma's rasterizer. With the platform's default smoothing it is as heavy as the Figma's; with `-webkit-font-smoothing: antialiased` it was visibly thinner, so that override is not used.
 
+### Screens built so far
+
+Each is the running application captured at one screenshot pixel per CSS pixel, beside the Figma at the same scale.
+
+**Shell (Phase 14).** Signed in for real, with the name, address, and counts replaced by the Figma's sample text for the capture so that no personal data is in the image. Positions, measured in the browser, equal the Figma's: wordmark at (20, 20), user card at y = 59, Compose at 125, the two entries at 201 and 238, search field at (276, 21) and 672 × 38, filter and refresh centered at x = 974 and 1016. Three spacings were corrected by 3 to 6 px after the first capture (the user card sat low, the section label high, the icons to the right); the image was taken before the last of those corrections, which moved the "CORE" label and its entries down by 3 px.
+
+![The Figma's shell above the application's](design/shell-comparison.png)
+
+What differs, on purpose: the avatar is whatever Google supplies (initials if there is none); the chevron opens an account menu with "Sign out", which the Figma does not draw; search and filter are drawn disabled until Phase 17 gives them behavior.
+
+**Login (Phase 14).** The card, title, and "Login with Google" button are at the Figma's positions (card 496 wide, title's cap top 61 below the card's top, button 380 × 48 starting 127 below it). The Email and Password fields, the divider, and the green Login button are left out (PRD, OQ-1): the brief asks for Google sign-in only, and a form with nothing behind it would be a fake control. A line of text takes their place.
+
+![The Figma's login card beside the application's](design/login-comparison.png)
+
 ## 3. Colors
 
 | Token | Value | Figma element | Notes |
@@ -141,6 +155,8 @@ Frames are 1440 × 900. All values in design pixels, ±1.
 
 ## 7. Rules
 
+- Images that carry their own colors (the Google mark, a user's avatar) are assets, not tokens: they live in `frontend/src/assets/` or come from the user's account.
+- A capture committed to the repository shows sample text, never a real user's name or address.
 - A color, a font size, a radius, or a shadow is written in `tokens.css` and nowhere else. The theme switches Tailwind's own palette and scales off, and `tokens.test.ts` fails on a hex value, an `rgb()`, a Tailwind palette class, or an arbitrary color class anywhere else in `frontend/src`.
 - A token is added only with a Figma element to point to, or in the "added" table above with its derivation.
 - `cn()` (`frontend/src/lib/cn.ts`) knows the project's text sizes. A new `--text-*` token must be added to its list, or a size and a color in the same `className` will be taken for a conflict.

@@ -235,7 +235,7 @@ A five-minute recording covering login, compose with CSV upload, the scheduled a
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| OQ-1 | The Figma login card has email and password fields. Build them? | No. Ship Google only and leave the fields out. A non-working form would be a fake control, and a real one is a second auth system the brief does not ask for. |
+| OQ-1 | The Figma login card has email and password fields. Build them? | No. Ship Google only and leave the fields out. A non-working form would be a fake control, and a real one is a second auth system the brief does not ask for. **Built that way in Phase 14 (2026-10-07)**; the user was told before the phase began and can still ask for the fields. |
 | OQ-2 | The Figma shows attachments. Build them? | No for the first pass. Leave the paperclip out and list attachments as a stretch task after Phase 21. |
 | OQ-3 | Star, archive, delete in the Figma? | Leave star and archive out. Offer "cancel scheduled email" as a stretch task, since the `CANCELLED` status and job removal already exist in the design. |
 | OQ-4 | Approval granularity: about 125 tasks against a 48-hour deadline. | **Resolved 2026-10-06:** approval is by phase (`GO PHASE N`), with per-task reports and tracker updates kept. |

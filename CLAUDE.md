@@ -199,6 +199,10 @@ Run from the repository root.
   - Paths come from `paths` (`frontend/src/lib/paths.ts`); routes are added to the table in `app/router.tsx`, inside `RequireAuth` unless a signed-out visitor is meant to see them.
   - Tests of screens use `renderApp(path)` and `fakeApi(...)` (`frontend/src/test/app.tsx`): the real routes, guards and providers over a replaced `fetch`. An endpoint the test did not set up answers 404, so an unexpected request shows.
   - A test that checks the page after a query changes must wait for the component to hear of it; asserting straight after the request resolves can pass for the wrong reason.
+  - Nothing on a screen may look usable and do nothing (D-54). A control whose behavior comes in a later phase is rendered `disabled`, and a test asserts that it is.
+  - Menus, popovers, and dialogs are Radix primitives. While one is open the page behind it is hidden from the accessibility tree, so a test that looks behind it passes `hidden: true`.
+  - Text taken from the address bar is never shown. A query parameter selects one of our own sentences (see `lib/login-errors.ts`) or is ignored.
+  - To compare a screen with the Figma, capture it at one screenshot pixel per CSS pixel: set `document.documentElement.style.zoom = innerWidth / 800` first (the pane's width varies). Replace any real user's name, address, or data with the Figma's sample text before a capture that will be committed.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

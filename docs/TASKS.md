@@ -1,6 +1,6 @@
 # Task Tracker
 
-Last updated: 2026-10-07 · Phases 0 to 13 complete. Waiting for `GO PHASE 14`.
+Last updated: 2026-10-07 · Phases 0 to 14 complete. Waiting for `GO PHASE 15`.
 
 ## Rules
 
@@ -39,7 +39,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 11 | Elasticsearch | 6 | COMPLETED |
 | 12 | Bull Board | 3 | COMPLETED |
 | 13 | Frontend foundation | 6 | COMPLETED |
-| 14 | Auth UI | 5 | NOT STARTED |
+| 14 | Auth UI | 5 | COMPLETED |
 | 15 | Dashboard UI | 6 | NOT STARTED |
 | 16 | Compose UI | 6 | NOT STARTED |
 | 17 | Search UI | 4 | NOT STARTED |
@@ -868,50 +868,50 @@ Tests are written inside the task that introduces the behavior. Phase 20 fills g
 
 ## Phase 14 — Auth UI
 
-### TASK 14.1 — Login page · NOT STARTED
+### TASK 14.1 — Login page · COMPLETED
 - **Purpose:** The Figma login screen.
 - **Depends on:** 13.6, 13.3; answer to OQ-1.
-- **Files:** `LoginPage.tsx`, `GoogleButton.tsx`.
-- **Notes:** The Google button is a plain link to `/auth/google`: a full navigation, not a fetch. Email and password fields per the answer to OQ-1.
+- **Files:** `frontend/src/pages/LoginPage.tsx`, `frontend/src/components/auth/GoogleButton.tsx`, `frontend/src/lib/login-errors.ts`, `frontend/src/assets/google-g.svg`, `frontend/src/pages/LoginPage.test.tsx`.
+- **Notes:** The Google button is a plain link to `/auth/google`: a full navigation, not a fetch. OQ-1 was built as recommended: Google only, with no Email or Password fields and no green Login button, since nothing would be behind them (D-54); the user was told before the phase began. `?error=` selects one of our own sentences for each of the API's eight codes, and a general one for anything else; the parameter itself is never shown, so a crafted link cannot put text on the page.
 - **Acceptance:** Matches the Figma card; the button starts the real flow; `?error=` shows a message.
-- **Tests:** render test; error message test; side-by-side screenshot with the Figma.
-- **Done when:** a real login from this page reaches the dashboard.
+- **Tests:** 21: the card, the link and that it is a link, no dead fields, no request beyond the session check, every error code, an unknown code, five planted values (text, markup, `constructor`, `__proto__`, `toString`) that must not be shown. Seven deliberate breaks, each failing a test. Side by side with the Figma: `docs/design/login-comparison.png`.
+- **Done when:** a real login from this page reaches the dashboard. Done 2026-10-07: the account owner signed in at Google from this page and landed on `/scheduled`, signed in (`QA_CHECKLIST.md`, live log).
 
-### TASK 14.2 — Application shell · NOT STARTED
+### TASK 14.2 — Application shell · COMPLETED
 - **Purpose:** The sidebar-and-content layout.
 - **Depends on:** 14.1.
-- **Files:** `AppShell.tsx`, `Sidebar.tsx`.
-- **Notes:** Counts come from `GET /api/emails/counts`. Navigation uses real links so the active state follows the URL.
+- **Files:** `frontend/src/components/layout/{AppShell,Sidebar,NavItem,Wordmark}.tsx`, `frontend/src/services/emails.ts`, `frontend/src/hooks/useEmailCounts.ts`, `frontend/src/components/layout/shell.test.tsx`.
+- **Notes:** Counts come from `GET /api/emails/counts`, refreshed every half minute while the tab is in view. While they are unknown, or cannot be fetched, no number is shown: a zero would be a claim. Navigation uses real links, so the active state follows the URL and nothing else. The wordmark is drawn as blocks on the grid the Figma's is drawn on, traced from the design at 1:1.
 - **Acceptance:** Matches the Figma shell: wordmark, user card, Compose, CORE section with counts and active state.
-- **Tests:** render test; active-link test; screenshot comparison.
-- **Done when:** comparison recorded.
+- **Tests:** render, counts (with separators, and absent when unknown), the active entry by attribute and by highlight, navigation by click, Compose. Positions measured in the browser equal the Figma's after three corrections of 3 to 6 px.
+- **Done when:** comparison recorded. `docs/design/shell-comparison.png` and `DESIGN.md`, section 2; captured from the real application, signed in, with the Figma's sample text in place of the account's.
 
-### TASK 14.3 — Top bar · NOT STARTED
+### TASK 14.3 — Top bar · COMPLETED
 - **Purpose:** Search field, filter, refresh.
 - **Depends on:** 14.2.
-- **Files:** `TopBar.tsx`.
-- **Notes:** Layout only here; behavior in Phase 17.
+- **Files:** `frontend/src/components/layout/TopBar.tsx`.
+- **Notes:** Layout here; behavior in Phase 17. Refresh works now (it refetches everything about emails). Search and filter are drawn disabled, with a tooltip, until they do something (D-54).
 - **Acceptance:** Matches the Figma.
-- **Tests:** render test.
-- **Done when:** comparison recorded.
+- **Tests:** render; search and filter disabled and refresh enabled; refresh fetches the counts again.
+- **Done when:** comparison recorded. In the shell comparison: search field at (276, 21), 672 × 38; icons centered at x = 974 and 1016, as in the Figma.
 
-### TASK 14.4 — User card · NOT STARTED
+### TASK 14.4 — User card · COMPLETED
 - **Purpose:** Name, email, avatar.
 - **Depends on:** 14.2.
-- **Files:** `UserCard.tsx`.
-- **Notes:** Avatar image uses `referrerPolicy="no-referrer"`, which Google's avatar host needs. Long values truncate with a title attribute.
+- **Files:** `frontend/src/components/layout/UserCard.tsx`.
+- **Notes:** Avatar image uses `referrerPolicy="no-referrer"`, which Google's avatar host needs. Long values truncate with a title attribute. The picture falls back to initials when there is none or it fails to load.
 - **Acceptance:** Shows the signed-in user's data; avatar falls back to initials if the image fails.
-- **Tests:** render with and without an avatar; long name truncation.
+- **Tests:** with a picture, without one, with one that fails; long name and address; a name containing markup shown as text; initials for five kinds of name.
 - **Done when:** tests pass.
 
-### TASK 14.5 — Logout · NOT STARTED
+### TASK 14.5 — Logout · COMPLETED
 - **Purpose:** Sign out from the UI.
 - **Depends on:** 14.4.
-- **Files:** user card dropdown.
-- **Notes:** Radix dropdown menu on the user card's chevron. Clear the TanStack Query cache on logout.
+- **Files:** `frontend/src/components/layout/UserMenu.tsx`.
+- **Notes:** Radix dropdown menu on the user card's chevron (D-55). Signing out forgets the session and empties the TanStack Query cache only after the server has confirmed; if the request fails the menu says so and the user stays signed in. The item is disabled while the request is on its way.
 - **Acceptance:** Logout calls the API, clears cached data, and returns to `/login`; the back button does not reveal data.
-- **Tests:** interaction test; keyboard operation of the menu.
-- **Done when:** verified in the browser.
+- **Tests:** the menu's contents; sign-out end to end with the cache checked for the previous user's data; Back afterwards; the whole thing from the keyboard (Enter, Escape with focus returned, arrow, Enter); failure; a second click while pending. Thirteen deliberate breaks across the shell, user card, and menu, all failing a test in the end; one survived at first (a highlight that did not follow the address, which the tests checked only by attribute) and got an assertion on the visible state.
+- **Done when:** verified in the browser. Done 2026-10-07: `POST /api/auth/logout` `204`, then `401` from `/api/auth/me`, the application on `/login`, and Back landing on `/login` again. Frontend after Phase 14: 140 tests; typecheck, lint, format, and build clean. The backend was not touched in this phase and its suite was not rerun.
 
 **STOP.**
 

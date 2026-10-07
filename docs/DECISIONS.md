@@ -391,3 +391,17 @@ Added later, each in the task that needs it: React Router, TanStack Query, React
 - **A trap worth recording:** screenshots are color-managed, so a color read from a capture is not the color the page set (`#30993C` is captured as `#3A8C3A`). The first set of tokens was wrong for that reason and was caught only because the application's own green did not look like the Figma's. Colors were then found by rendering candidates and comparing captures.
 - **Trade-off:** Values carry a measurement error (stated per token), and two of them, the greens, are poorly determined in one channel. The Figma's contrast choices are kept even where they fail WCAG AA for small text, with the limits listed in `DESIGN.md`.
 
+## D-54 Nothing on a screen looks usable and is not
+
+- **Options:** For parts of the Figma that have no behavior yet, or never will: (a) draw them as they are drawn, working or not; (b) leave them out; (c) draw them, disabled, until they work.
+- **Chosen:** By case. The login card's Email and Password fields and its green button are left out (b): nothing will ever be behind them (OQ-1). The top bar's search field and filter icon are drawn disabled with a tooltip (c): Phase 17 gives them behavior, and the layout should not shift when it does. Refresh works from the start. The chevron on the user card, which the Figma draws with nothing behind it, opens an account menu with "Sign out", because signing out has to live somewhere and that is where a user looks.
+- **Reason:** A reviewer clicks things. A control that does nothing reads as a bug, and it is one: it is the frontend form of the placeholder implementations the brief forbids. Each test file for these components asserts the disabled state, so that enabling one without giving it behavior fails a test.
+- **Trade-off:** The login card is shorter than the Figma's, and the disabled search field is a shade away from the drawn one until Phase 17.
+
+## D-55 The account menu is Radix's dropdown menu
+
+- **Options:** A hand-written popover; Headless UI; `@radix-ui/react-dropdown-menu`.
+- **Chosen:** Radix, the one primitive, not the umbrella package.
+- **Reason:** A menu's behavior is where hand-written ones fail: focus goes in and comes back, arrows move, Escape closes, the page behind is inert, and it is announced as a menu. Radix does these, styles nothing, and is what the later popovers and dialogs (Send Later, the schedule summary) will use too. The keyboard path is covered by a test, start to finish.
+- **Trade-off:** jsdom lacks three DOM methods Radix calls, so the test setup supplies stand-ins; and a query made while the menu is open must pass `hidden: true` to see the page behind it, which Radix has rightly hidden from assistive technology.
+

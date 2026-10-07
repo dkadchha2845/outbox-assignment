@@ -121,4 +121,8 @@ These guards are for what a person sees. They are not the access control: every 
 
 ## 9. Login screen and the Figma
 
-The Figma login card also shows email and password fields. The brief requires only Google login. The recommendation in [PRD.md](PRD.md#17-open-questions) (OQ-1) is to ship Google only and omit those fields.
+The Figma login card also shows email and password fields, a divider, and a green Login button. The brief requires only Google login. The recommendation in [PRD.md](PRD.md#17-open-questions) (OQ-1) was to ship Google only and omit those fields, and that is what Phase 14 built: the card, the title, and "Login with Google" at the Figma's positions, with one line of text where the fields were. A side-by-side capture is in [DESIGN.md](DESIGN.md#2-comparison-with-the-figma).
+
+"Login with Google" is a link to `/auth/google`, not a button with a click handler: the browser goes to the API, the API sends it to Google, and Google sends it back. The page makes no request for it.
+
+When a login is refused the API redirects to `/login?error=<code>`. The page turns the eight codes of section 2 into sentences and shows a general sentence for anything else. The parameter is used only to look a sentence up, with an own-property check; it is never displayed, so a crafted link cannot put text on the login page.
