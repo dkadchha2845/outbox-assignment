@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "VITE_API_BASE_URL= npm run build",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://reachinbox-api-etm0.onrender.com/api/:path*"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://reachinbox-api-etm0.onrender.com/auth/:path*"
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
