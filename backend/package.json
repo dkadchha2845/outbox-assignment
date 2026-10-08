@@ -24,6 +24,7 @@
     "db:seed": "prisma db seed",
     "search:reindex": "tsx scripts/reindex.ts",
     "perf:db": "tsx scripts/perf-db.ts",
+    "load:demo": "tsx scripts/load-demo.ts",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "dev:worker": "tsx watch src/worker.ts",
