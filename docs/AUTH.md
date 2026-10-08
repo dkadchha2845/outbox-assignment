@@ -61,7 +61,7 @@ When a login is refused, the browser is sent to `FRONTEND_URL/login?error=<code>
 | --- | --- |
 | Store | Redis, key prefix `sess:`, through our own store on ioredis (`connect-redis` supports only the `redis` client) |
 | Cookie name | `rib.sid` |
-| Flags | `HttpOnly`, `SameSite=Lax`, `Secure` when `NODE_ENV=production`, `Path=/` |
+| Flags | `HttpOnly`, `SameSite=Lax`, `Secure` when `NODE_ENV=production` or `FRONTEND_URL` is https, `Path=/` |
 | Lifetime | 7 days, rolling |
 | Contents | `userId` only; the user is loaded per request |
 | Fixation | Session ID regenerated on login |
@@ -88,6 +88,10 @@ The session cookie is `SameSite=Lax`, so it is not sent on cross-site POST reque
 ## 6. Development topology
 
 Vite serves the SPA on port 5173 and proxies `/api` and `/auth` to the API on port 4000, so the browser talks to one origin. Google's redirect goes to `http://localhost:4000/auth/google/callback`; cookies are scoped by host, not port, so the session cookie set there is sent on proxied requests from 5173.
+
+### Hosted
+
+The same shape, with Vercel in the place of Vite: `/api` and `/auth` on the dashboard's address are passed to the API, so the browser still talks to one origin and the cookie is the dashboard's. Google's redirect goes to the dashboard's address (`https://<dashboard>/auth/google/callback`), not the API's. The API is behind proxies that end the TLS, and sets its `Secure` cookie only when `TRUST_PROXY` is at least 1; it refuses to start otherwise. A dashboard that called the API on a host of another site would never be signed in: `SameSite=Lax` keeps the cookie off those requests. Settings and checks are in [DEPLOYMENT.md](DEPLOYMENT.md); the choice is D-64.
 
 ### The dashboard's side
 

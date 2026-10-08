@@ -50,6 +50,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 22 | Security review | 1 | COMPLETED |
 | 23 | Performance review | 1 | COMPLETED |
 | 24 | Final review and submission | 4 | COMPLETED |
+| 25 | Hosted deployment | 1 | IN REVIEW |
 
 Tests are written inside the task that introduces the behavior. Phase 20 fills gaps, adds the acceptance and end-to-end suites, and measures coverage; it is not where testing begins.
 
@@ -1379,6 +1380,21 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Acceptance:** Every box ticked with evidence or marked as an explicit, explained gap.
 - **Tests:** the full suite once more; secret scan.
 - **Done when:** the checklist is complete. Pushing to GitHub and granting access are the user's steps.
+
+**STOP.**
+
+---
+
+## Phase 25 — Hosted deployment
+
+### TASK 25.1 — Login on the hosted dashboard · IN REVIEW
+- **Purpose:** "Login with Google" on the Vercel address ended on Vercel's "page could not be found" at `/login?error=not_configured`.
+- **Depends on:** Phase 24.
+- **Files:** `frontend/vercel.json`, `frontend/src/app/deployment.test.ts`, `backend/src/config/index.ts`, `backend/src/server.ts`, `backend/test/unit/config/config.test.ts`, `.env.example`, `docs/DEPLOYMENT.md`, `docs/AUTH.md`, `docs/DECISIONS.md` (D-64), `README.md`, `CLAUDE.md`.
+- **Notes:** Three causes, found by asking the two hosts directly. (1) The API on Render has no Google credentials, so `/auth/google` answers with a redirect to `/login?error=not_configured`; that is a setting on Render and only its owner can make it. (2) Vercel had no routing file, so `/login` is a 404 whenever it is asked of the server and not reached by a click. (3) The bundle called the API on `onrender.com`, where the `SameSite=Lax` session cookie is never sent from `vercel.app`, so login could not have held once (1) was fixed. `frontend/vercel.json` passes `/api` and `/auth` to the API and serves the application for every other address, and empties `VITE_API_BASE_URL` for the build. The API now refuses to start with an https dashboard and `TRUST_PROXY=0` (the `Secure` cookie is never set there), or with the development callback address in production; these are rules of the API and not of the schema, because the worker shares the environment. Also seen and not changed: `/ready` on Render reports `elasticsearch: down`; `npm run typecheck` and `npm run lint` already failed on `backend/scripts/load-demo.ts` and the `e2e` files before this task.
+- **Acceptance:** On the hosted address: `/login` opens after a reload; `/api/auth/me` is the API's answer; sign-in with Google lands on `/scheduled` and survives a reload.
+- **Tests:** 5 for the routing file, 6 for the API's rules, each seen to fail with the code broken. On a Vercel preview of the branch, against the running API: `/login`, `/scheduled`, `/emails/abc` and `/compose` are the application; `/api/auth/me` is the API's `401` envelope; `/auth/google` is the API's redirect; the bundle contains no address of the API. The real entry point started with an https dashboard and no `TRUST_PROXY` exits 1 with the rule's message.
+- **Done when:** the Google round trip has been made on the hosted address. Not done: it needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, and `TRUST_PROXY` on Render and the redirect URI in Google Cloud Console (DEPLOYMENT.md, section 3), which are the owner's steps.
 
 **STOP.**
 

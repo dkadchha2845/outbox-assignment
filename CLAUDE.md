@@ -100,6 +100,7 @@ Conventional commits scoped by area: `feat(queue): ...`, `test(rate-limit): ...`
 | Design tokens and Figma measurements | [docs/DESIGN.md](docs/DESIGN.md) |
 | Decision log | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | Demo | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
+| Hosted deployment (Vercel, Render) | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
 ## Commands
 
@@ -214,6 +215,10 @@ Run from the repository root.
   - The sidebar is on the page from 1024 px and in `SidebarDrawer` below it; `fakeViewport(false)` (`test/app.tsx`) makes a test narrow. Anything that must happen whether or not the sidebar is open belongs in `AppShell`, not in a sidebar section.
   - A dialog opened by state uses `components/ui/Dialog.tsx`, which returns the focus to what opened it; Radix alone would not, without a `Trigger`.
   - Slack in the dashboard is `SlackSection` and its three siblings in `components/layout/`. `?slack=` is read by `useSlackOutcome`; "connected" is announced only after the status endpoint agrees (D-60).
+- Hosted deployment (D-64):
+  - Hosted, the browser talks to one origin: `frontend/vercel.json` passes `/api` and `/auth` to the API and serves the application for everything else. Never point the hosted bundle at the API's own host (`VITE_API_BASE_URL`): the session cookie is `SameSite=Lax` and would not be sent. A new path prefix the API serves to browsers goes into `vercel.json`, the Vite proxy, and `deployment.test.ts`; `/admin` never does.
+  - A configuration rule that is only about HTTP goes in `apiConfigProblems` (`src/config/index.ts`), not in the schema: the worker reads the same environment.
+  - "The hosted site works" is reported only after the checks in `docs/DEPLOYMENT.md`, section 5, on the hosted address.
 - When a test passes on the first run, break the code on purpose once to see it fail.
 
 ## Database workflow

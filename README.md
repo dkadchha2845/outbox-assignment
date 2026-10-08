@@ -81,6 +81,9 @@ npm run dev
 ```
 Open `http://localhost:5173` to view the app!
 
+## Hosted deployment
+The dashboard is on Vercel and the API on Render, behind one address: Vercel passes `/api` and `/auth` on to the API (`frontend/vercel.json`), so the session cookie stays first-party. The settings each service needs, and how to check a deployment, are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Assumptions & Trade-offs
 1. **Infrastructure**: Assumed Docker is acceptable for running Redis, Postgres, and Elasticsearch locally to match standard B2B enterprise stacks.
 2. **Rate Limiting**: Rate limits are bounded per-sender, not globally across the entire tenant. This reflects real-world constraints where SMTP limits are per-mailbox.
