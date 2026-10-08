@@ -73,6 +73,8 @@ curl -s -o /dev/null -D - https://reachinbox-one-zeta.vercel.app/api/auth/me | g
 
 A signed-in user is counted by user ID, not by address, so a wrong number affects only anonymous requests and the login routes (20 a minute per address).
 
+Measured on 2026-10-08 with `TRUST_PROXY=1`: the address counted is one of Render's own (`10.x.x.x`, a few of them in turn), directly and through the dashboard alike. So 1 is too low for the limits, and every anonymous visitor shares those few counters. Through the dashboard a number that is too high still finds the visitor's address, because Vercel replaces `X-Forwarded-For` with the address it saw; `4` is the value to try next, checked with the commands above.
+
 ## 5. Checking a deployment
 
 1. `https://reachinbox-one-zeta.vercel.app/login` opens the login page, also after a reload.
@@ -81,7 +83,7 @@ A signed-in user is counted by user ID, not by address, so a wrong number affect
 4. In a browser: sign in with Google, land on `/scheduled`, reload, and still be signed in.
 5. `curl -s https://reachinbox-api-etm0.onrender.com/ready` lists `database`, `redis`, and `elasticsearch` as `up`.
 
-Verified so far (2026-10-08, on a Vercel preview of this routing, against the running API): steps 1 and 2, the redirect of step 3 passing through, and that the built bundle contains no address of the API. Not verified: the cookie of step 3 and step 4, which need the Google variables and `TRUST_PROXY` on Render; step 5 reported `elasticsearch: down`.
+Verified on the hosted address (2026-10-08, after the settings of section 3 were made on Render): steps 1 to 3, including the `Secure`, `SameSite=Lax` cookie of step 3 and a `redirect_uri` on the dashboard's address; a write from the dashboard's origin is accepted and one from another origin is refused. Not verified: step 4. Google answered `Error 400: redirect_uri_mismatch`, which means the redirect URI of section 3 is not yet on the OAuth client in Google Cloud Console. Step 5 reported `elasticsearch: down`.
 
 ## 6. Limits of the free plans
 
