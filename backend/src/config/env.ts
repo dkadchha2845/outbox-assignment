@@ -64,7 +64,7 @@ export const envVariables = z.object({
   /** `stream` builds messages without a network connection; for tests and load runs. */
   MAIL_TRANSPORT: z.enum(['smtp', 'stream']).default('smtp'),
   ETHEREAL_HOST: z.string().default('smtp.ethereal.email'),
-  ETHEREAL_PORT: integer(1, 65_535).default(587),
+  ETHEREAL_PORT: integer(1, 65_535).default(465),
   /** An Ethereal username is the mailbox's address. */
   ETHEREAL_USER: z.email().optional(),
   ETHEREAL_PASS: z.string().optional(),

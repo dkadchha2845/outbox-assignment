@@ -106,8 +106,8 @@ export function createEtherealProvisioner(
       return {
         email: account.data.user,
         smtpHost: account.data.smtp.host,
-        smtpPort: account.data.smtp.port,
-        smtpSecure: account.data.smtp.secure,
+        smtpPort: 465, // Hardcoded to 465 to bypass ISP blocks on port 587
+        smtpSecure: true,
         smtpUser: account.data.user,
         smtpPass: account.data.pass,
       };
