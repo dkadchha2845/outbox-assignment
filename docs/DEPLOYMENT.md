@@ -93,7 +93,7 @@ curl -s -o /dev/null -D - -H 'X-Forwarded-For: 203.0.113.9' https://reachinbox-o
 4. In a browser: sign in with Google, land on `/scheduled`, reload, and still be signed in.
 5. `curl -s https://reachinbox-api-etm0.onrender.com/ready` lists `database`, `redis`, and `elasticsearch` as `up`.
 
-Verified on the hosted address (2026-10-08, after the settings of section 3 were made): steps 1 to 3, including the `Secure`, `SameSite=Lax` cookie of step 3; a write from the dashboard's origin is accepted and one from another origin is refused; and Google accepts the request, showing its sign-in page "to continue to reachinbox-one-zeta.vercel.app". Step 4 was done by the owner, who reports being signed in; it was not observed from here. Step 5 reported `elasticsearch: down` (section 7). Slack answered `not_configured` (section 8).
+Verified on the hosted address (2026-10-08, after the settings of section 3 were made): steps 1 to 3, including the `Secure`, `SameSite=Lax` cookie of step 3; a write from the dashboard's origin is accepted and one from another origin is refused; and Google accepts the request, showing its sign-in page "to continue to reachinbox-one-zeta.vercel.app". Step 4 was done by the owner, who reports being signed in; it was not observed from here. Step 5 reported `elasticsearch: down` (section 7). Slack: once its variables were set, `/api/slack/callback` answers `invalid_state`, so the API has its Slack settings; connecting a workspace, the test message, and an alert have not been done on the hosted address (section 8).
 
 ## 6. Limits of the free plans
 
