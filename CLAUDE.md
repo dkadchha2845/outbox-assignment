@@ -124,6 +124,7 @@ Run from the repository root.
 | `npm run db:deploy -w backend` | Apply migrations to `DATABASE_URL`. |
 | `npm run db:diff -w backend` | Exit non-zero if the database and `schema.prisma` differ. Run after any migration. |
 | `npm run search:reindex -w backend` | Rebuild the search index from PostgreSQL into a new index and switch the alias to it. Safe while the application is running. |
+| `npm run perf:db -w backend` | Fill `DATABASE_URL` to 100,000 emails under a user of its own, then time the dashboard's reads and print their plans. `-- --clean` removes what it added. Refuses in production. |
 | `npm run test:outage -w backend` | The tests that really stop and start containers (`*.docker.test.ts`). The Elasticsearch outage test takes Elasticsearch away from everything else for about half a minute; a plain `npm test` runs the same scenario with the network cut instead. The Redis restart test starts a Redis container of its own and touches nothing else. |
 | `npm run db:seed -w backend` | Idempotent development seed. Refuses in production. Creates two real Ethereal mailboxes on first run (needs the network; without it the senders are created without mailboxes and a later run fixes them). |
 

@@ -6,11 +6,18 @@ This document outlines the findings from the performance audit, reviewing the ef
 ## Measurements & Findings
 
 ### 1. Database Queries (`EXPLAIN ANALYZE`)
-Tested against a table with ~100,000 generated records using `psql` and `docker compose exec`:
-- **`COUNT(*)` (Filtered by `status`)**: Uses an **Index Only Scan** on `emails_user_id_status_scheduled_at_idx`. Execution time is typically `< 0.05ms`.
-- **List Queries (Ordered by `scheduled_at`)**: Also uses the same index. Execution time `< 0.05ms`.
-- **List Queries (Ordered by `created_at`)**: Performs a Sort in memory (`top-N heapsort`). Execution time is fast (e.g., `< 0.3ms`) for small limits (50 rows) because PostgreSQL is efficient with `Limit`, but it lacks a dedicated index on `(user_id, created_at)`.
-- **Recommendation**: The database is structurally sound for the expected scale. If filtering strictly by `created_at` becomes a bottleneck in the future for massive tenants, an index on `(user_id, created_at DESC)` could be added. No action needed now.
+Measured again on 2026-10-08 with `npm run perf:db -w backend` (`backend/scripts/perf-db.ts`), which fills a database to 100,000 emails for one user, half scheduled and half sent, runs the dashboard's reads through the real repository, and prints their plans. (The `perf.sql` this section was first written from could not run: its rows broke the `bull_job_id` constraint. It has been removed, and the figures it was credited with are replaced by these.) PostgreSQL 16 in Docker on a laptop, the one user owning every row:
+
+| Read | Whole call | In the database | Plan |
+| --- | --- | --- | --- |
+| Scheduled list, page 1 (and page 100) | 23 to 43 ms | 6.4 ms | Parallel sequential scan, then a top-N sort. The index on `(user_id, status, scheduled_at)` is not used: the view is two statuses, and half the table matches. |
+| Its count | (in the above) | 6.8 ms | Sequential scan. |
+| Sent list, page 1 | 27 ms | 0.04 ms | Index scan on `emails_sent_view_idx`, 10 buffers. |
+| Counts by status (the sidebar) | 11 ms | 9.2 ms | Parallel sequential scan and a hash aggregate. |
+
+- **Finding**: every read is under 50 ms at 100,000 emails for one user, so nothing needs to change at the scale of the brief. The Sent list is the only one served by an index alone. The Scheduled list and the two counts read the whole table once; they grow with the table, not with the page.
+- **Caveat**: with a single user owning all the rows, `user_id` filters nothing, which is the worst case for those indexes. With many users of ordinary size the planner has more reason to use them; that was not measured.
+- **Recommendation**: none now. If one user's mailbox reaches millions of rows, the count is the first thing to change (keep it, do not compute it), before any index.
 
 ### 2. Frontend Bundle & Route Splitting
 - **Vite Build Output**:
@@ -32,4 +39,4 @@ Tested against a table with ~100,000 generated records using `psql` and `docker 
 - **Recommendation**: The search is optimized for multi-tenancy. No action needed.
 
 ## Conclusion
-The application architecture is performant and appropriately scaled for 100,000+ records per tenant and concurrent sending. All limits are bound by O(1) or O(log N) data structures. No immediate performance fixes are required.
+The application architecture is performant and appropriately scaled for 100,000+ records per tenant and concurrent sending. The sending path (the limiter, the claim) is bound by O(1) or O(log N) structures. Two of the dashboard's reads, the Scheduled list and the counts, scan one user's rows and are measured at under 50 ms for 100,000 (section 1). No immediate performance fixes are required.
