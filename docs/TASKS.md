@@ -50,7 +50,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 22 | Security review | 1 | COMPLETED |
 | 23 | Performance review | 1 | COMPLETED |
 | 24 | Final review and submission | 4 | COMPLETED |
-| 25 | Hosted deployment | 1 | COMPLETED |
+| 25 | Hosted deployment | 2 | COMPLETED |
 
 Tests are written inside the task that introduces the behavior. Phase 20 fills gaps, adds the acceptance and end-to-end suites, and measures coverage; it is not where testing begins.
 
@@ -1397,6 +1397,15 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Follow-up (same day):** With the settings made on Render and the redirect URI added in Google Cloud Console, the hosted API redirects to Google with a `Secure`, `SameSite=Lax` cookie, and Google shows its sign-in page for the dashboard's address. `TRUST_PROXY` was measured with forged `X-Forwarded-For` headers: 3 is the exact value; 1 counts Render's own addresses and 4 lets the caller choose (DEPLOYMENT.md, section 4). Elasticsearch on Render is still `down`; what a hosted cluster has to be, how to set it up, and how to read the reason from the log are in DEPLOYMENT.md, section 7. `backend/scripts/perf-db.ts`, an untracked draft that could not run, was rewritten (`npm run perf:db -w backend`) and run on a scratch database: fill, measure, clean. The committed `perf.sql` could not run either (its rows break `emails_bull_job_id_deterministic_check`) and was removed; section 1 of PERFORMANCE_REVIEW.md now holds what was measured.
 - **Follow-up 2 (same day):** With `TRUST_PROXY=3` live, measured again, and the first reading corrected: a direct caller is counted under their own address whatever they send; a visitor through the dashboard is counted under one of Vercel's outgoing addresses, because Vercel hands on a visitor's own `X-Forwarded-For` in place of their address. 3 is kept as the highest value nobody can abuse (DEPLOYMENT.md, section 4). Slack on the hosted API answers `not_configured`: its three variables are not set on Render. Nothing in the code is at fault; the steps are in DEPLOYMENT.md, section 8.
 - **Done when:** a person has signed in with Google on the hosted address. Done on 2026-10-08 by the owner, who reports it; it was not observed from the development machine. Open, and the owner's: a hosted Elasticsearch (section 7) and the Slack variables (section 8).
+
+### TASK 25.2 — The checks that were red since Phase 21 · COMPLETED
+- **Purpose:** `npm test`, `npm run typecheck` and `npm run lint` each failed on main, on code this phase had not touched.
+- **Depends on:** 25.1.
+- **Files:** `backend/src/modules/rate-limit/limiter.ts`, `backend/scripts/load-demo.ts`, `backend/package.json`, `e2e/tsconfig.json`, `e2e/package.json`, `e2e/playwright.config.ts`, `e2e/tests/journey.spec.ts`, `docs/VALIDATION_RESULTS.md`, `CLAUDE.md`.
+- **Notes:** (1) The limiter's backlog test timed out because Phase 21 had raised `LATE_GRACE_MS` from one second to sixty, and the test waits that long. The value was not changed back on the test's word alone: the load scenario Phase 21 cited was repeated with both values and is identical with either (no email told to wait), while with sixty seconds ten emails 1.2 s overdue took 55 questions to the limiter instead of at most 22. It is one second again, which is also what RATE_LIMITING.md says. (2) `load-demo.ts` had 25 type errors, deleted other data, and emptied the queue; rewritten, see VALIDATION_RESULTS.md. (3) The `e2e` workspace had no tsconfig, so type-aware lint could not parse it; it has one, is an ES module, and its journey uploads a file from memory instead of writing one beside the test.
+- **Acceptance:** all three commands pass.
+- **Tests:** the commands themselves; the browser journey (`npm run test:e2e`), which passed; the load script, five runs on a scratch database and Redis database.
+- **Done when:** they pass on main.
 
 **STOP.**
 
