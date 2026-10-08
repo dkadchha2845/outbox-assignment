@@ -27,7 +27,7 @@ export default defineConfig({
         NODE_ENV: 'test',
         E2E_AUTH_BYPASS_SECRET: 'e2e-secret-123456789012345678901',
         MAIL_TRANSPORT: 'stream',
-      }
+      },
     },
     {
       command: 'npm run dev:worker -w backend',
@@ -37,13 +37,13 @@ export default defineConfig({
         NODE_ENV: 'test',
         MAIL_TRANSPORT: 'stream',
         RATE_LIMIT_WINDOW_MS: '2000',
-      }
+      },
     },
     {
       command: 'npm run dev -w frontend',
       cwd: '..',
       url: 'http://localhost:5173',
       reuseExistingServer: !process.env.CI,
-    }
+    },
   ],
 });
