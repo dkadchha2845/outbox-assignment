@@ -1,4 +1,4 @@
-import { readProcessEnv, type Env } from './env.js';
+import { EnvValidationError, readProcessEnv, type Env } from './env.js';
 
 /**
  * The application's configuration: validated environment variables arranged by
@@ -219,6 +219,46 @@ export function buildConfig(env: Env): Config {
 /** Reads, validates, and freezes the configuration of the running process. */
 export function loadConfig(): Config {
   return buildConfig(readProcessEnv());
+}
+
+/**
+ * What is wrong with a configuration for the API in particular. These are not
+ * rules of the schema because the worker reads the same environment and has
+ * no HTTP side: a worker with no `TRUST_PROXY` is a correct worker.
+ *
+ * Each of these is a deployment that starts, answers its health check, and
+ * can never sign anyone in, which is worse than one that does not start.
+ */
+export function apiConfigProblems(config: Config): string[] {
+  const problems: string[] = [];
+
+  // This server speaks plain HTTP, so a dashboard on https means a proxy in
+  // front of it ends the TLS. The session cookie is then `Secure`, and is
+  // only ever sent when that proxy is trusted to say the request was https.
+  // Without this the login redirects to Google, comes back, and finds no
+  // session: every attempt ends in `oauth_state_mismatch`.
+  if (config.session.cookieSecure && config.http.trustProxy === 0) {
+    problems.push(
+      'TRUST_PROXY: must be at least 1 when FRONTEND_URL is https; ' +
+        'without it the session cookie is never set and nobody can log in',
+    );
+  }
+
+  // The default is the development address. Google would refuse it, on its
+  // own error page, after the user has already chosen an account.
+  if (config.isProduction && config.google && !config.google.callbackUrl.startsWith('https://')) {
+    problems.push('GOOGLE_CALLBACK_URL: must be set to an https URL in production');
+  }
+
+  return problems;
+}
+
+/** Reads the configuration for the API, which has rules of its own. */
+export function loadApiConfig(): Config {
+  const config = loadConfig();
+  const problems = apiConfigProblems(config);
+  if (problems.length > 0) throw new EnvValidationError(problems);
+  return config;
 }
 
 /**

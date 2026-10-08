@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../../../src/config/env.js';
-import { buildConfig, describeConfig } from '../../../src/config/index.js';
+import { apiConfigProblems, buildConfig, describeConfig } from '../../../src/config/index.js';
 
 const SESSION_SECRET = 'unit-test-session-secret-0123456789-abcdef';
 const ENCRYPTION_KEY = Buffer.alloc(32, 1).toString('base64');
@@ -156,5 +156,61 @@ describe('describeConfig', () => {
     expect(summary).toContain('db.internal:5432');
     expect(summary).toContain('"googleLogin":"configured"');
     expect(summary).toContain('"slack":"not configured"');
+  });
+});
+
+/**
+ * Rules for the API alone. The worker reads the same environment and none of
+ * these would be a mistake there.
+ */
+describe('apiConfigProblems', () => {
+  const hosted = {
+    NODE_ENV: 'production',
+    FRONTEND_URL: 'https://app.example.com',
+    TRUST_PROXY: '1',
+    GOOGLE_CLIENT_ID: 'google-id',
+    GOOGLE_CLIENT_SECRET: 'google-secret',
+    GOOGLE_CALLBACK_URL: 'https://app.example.com/auth/google/callback',
+  };
+
+  it('finds nothing wrong with the development defaults', () => {
+    expect(apiConfigProblems(configFrom())).toEqual([]);
+  });
+
+  it('finds nothing wrong with a complete hosted configuration', () => {
+    expect(apiConfigProblems(configFrom(hosted))).toEqual([]);
+  });
+
+  it('refuses an https dashboard with no trusted proxy, where the session cookie is never set', () => {
+    const { TRUST_PROXY: _unset, ...untrusting } = hosted;
+
+    expect(apiConfigProblems(configFrom(untrusting))).toEqual([
+      'TRUST_PROXY: must be at least 1 when FRONTEND_URL is https; ' +
+        'without it the session cookie is never set and nobody can log in',
+    ]);
+  });
+
+  it('applies that outside production too, because the cookie is Secure there as well', () => {
+    const problems = apiConfigProblems(configFrom({ FRONTEND_URL: 'https://tunnel.example.com' }));
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^TRUST_PROXY: /);
+  });
+
+  it('refuses the development callback address in production', () => {
+    const { GOOGLE_CALLBACK_URL: _unset, ...withDefaultCallback } = hosted;
+
+    expect(apiConfigProblems(configFrom(withDefaultCallback))).toEqual([
+      'GOOGLE_CALLBACK_URL: must be set to an https URL in production',
+    ]);
+  });
+
+  it('leaves the development callback address alone in development', () => {
+    const config = configFrom({
+      GOOGLE_CLIENT_ID: 'google-id',
+      GOOGLE_CLIENT_SECRET: 'google-secret',
+    });
+
+    expect(apiConfigProblems(config)).toEqual([]);
   });
 });

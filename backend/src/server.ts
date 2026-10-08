@@ -1,5 +1,5 @@
 import { EnvValidationError } from './config/env.js';
-import { describeConfig, loadConfig, type Config } from './config/index.js';
+import { describeConfig, loadApiConfig, type Config } from './config/index.js';
 import { createDatabase } from './db/client.js';
 import { createApp } from './http/app.js';
 import { createLogger, type AppLogger } from './lib/logger.js';
@@ -165,7 +165,7 @@ async function main(config: Config, logger: AppLogger): Promise<void> {
  */
 function loadConfigOrExit(): Config {
   try {
-    return loadConfig();
+    return loadApiConfig();
   } catch (error) {
     if (error instanceof EnvValidationError) {
       process.stderr.write(`${error.message}\n`);
