@@ -38,7 +38,8 @@ The queue dashboard (`/admin/queues`) is not passed on. It stays on the API's ow
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the Google Cloud OAuth client. |
 | `GOOGLE_CALLBACK_URL` | `https://reachinbox-one-zeta.vercel.app/auth/google/callback` |
 | `NODE_ENV` | `production` (read-only queue dashboard, JSON logs, and the production rules of `env.ts`). |
-| `SLACK_REDIRECT_URI` (if Slack is used) | `https://reachinbox-one-zeta.vercel.app/api/slack/callback` |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | From the Slack app (Basic Information, App Credentials). All three Slack variables, or none. Section 8. |
+| `SLACK_REDIRECT_URI` | `https://reachinbox-one-zeta.vercel.app/api/slack/callback` |
 | `ELASTICSEARCH_URL`, `ELASTICSEARCH_API_KEY` | A hosted cluster. Without one the API runs and search answers `503`. After the first connection: `npm run search:reindex -w backend`. |
 | `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY` | As in `.env.example`. |
 
@@ -52,9 +53,9 @@ The queue dashboard (`/admin/queues`) is not passed on. It stays on the API's ow
 - Root Directory: `frontend`. Framework preset: Vite.
 - No `VITE_API_BASE_URL`. Remove it if it is there.
 
-### Slack (if used)
+### Slack
 
-- Redirect URL: `https://reachinbox-one-zeta.vercel.app/api/slack/callback`.
+- Redirect URL: `https://reachinbox-one-zeta.vercel.app/api/slack/callback`. Section 8 has the rest.
 
 ### A different API address
 
@@ -62,25 +63,27 @@ The API's address is written in `frontend/vercel.json`, twice, because that file
 
 ## 4. `TRUST_PROXY`: the exact number
 
-**3**, measured on 2026-10-08, and the same whether a request comes through the dashboard's address or straight to the API's.
+**3.** Any number from 1 up is enough for the session cookie. The number also decides which address the request limits count (`http/middleware/rate-limit.ts`), and there it was measured on 2026-10-08, with each value live on Render in turn:
 
-Any number from 1 up is enough for the session cookie. The number also decides which address the request limits count (`http/middleware/rate-limit.ts`), and there only one value is right:
+| `TRUST_PROXY` | Straight to the API's host | Through the dashboard's address |
+| --- | --- | --- |
+| 1 | One of Render's own addresses (`10.x.x.x`). | The same. Everyone shares those counters. |
+| 3 | The caller's address, whatever `X-Forwarded-For` they send. | One of Vercel's outgoing addresses (three were seen), whatever the caller sends. |
+| 4 | Whatever the caller wrote last in `X-Forwarded-For`. | The visitor's address, unless they send `X-Forwarded-For` themselves: then whatever they wrote. |
 
-| `TRUST_PROXY` | What was counted |
-| --- | --- |
-| 1 | One of Render's own addresses (`10.x.x.x`, a few in turn). Every anonymous visitor shares those counters. |
-| 3 | The visitor's address. |
-| 4 | Whatever the caller wrote last in an `X-Forwarded-For` header of their own, through the dashboard as well: Vercel passes that header on. A caller could pick a new address for every request and never reach a limit. |
+Render puts two proxies of its own in front of the process, so a direct caller is third from the end. Vercel is one more hop, and it hands a visitor's own `X-Forwarded-For` on in place of the visitor's address, so through the dashboard no number gives an address the visitor cannot choose. 3 is the highest value at which nobody can: with 4, a new made-up address on every request never reaches a limit.
 
-How it was measured, for the day the hosting changes. Every API response carries `RateLimit-Policy: ...; pk=:<key>:`, where the key is base64 of the first twelve hex digits of `sha256("ip:<address>")`. The first command prints the key of this machine's public address; the next two must print that same key, forged header or not:
+What 3 costs: visitors who are not signed in are counted together, per Vercel address, for the two limits that go by address. That is 300 requests a minute for anonymous requests, of which the dashboard makes one per page load, and 20 a minute on `/auth`, which is about ten logins a minute per Vercel address. A signed-in user is counted by user ID everywhere else. Telling visitors apart behind Vercel would need the API to know that a request really came from Vercel (a secret header added at the edge), which a static rewrite cannot add.
+
+How to measure it again. Every API response carries `RateLimit-Policy: ...; pk=:<key>:`, where the key is base64 of the first twelve hex digits of `sha256("ip:<address>")`. The first command prints the key of this machine's public address. The next two, straight to the API, must both print that key. The last two, through the dashboard, print the key of one of Vercel's addresses: not this machine's, and never the forged address's, which is `YzIyZGIwMjg0ZWIz`:
 
 ```bash
 node -e 'const a=process.argv[1];console.log(Buffer.from(require("crypto").createHash("sha256").update("ip:"+a).digest("hex").slice(0,12)).toString("base64"))' "$(curl -s https://api.ipify.org)"
+curl -s -o /dev/null -D - https://reachinbox-api-etm0.onrender.com/api/auth/me | grep -i ratelimit-policy
+curl -s -o /dev/null -D - -H 'X-Forwarded-For: 203.0.113.9' https://reachinbox-api-etm0.onrender.com/api/auth/me | grep -i ratelimit-policy
 curl -s -o /dev/null -D - https://reachinbox-one-zeta.vercel.app/api/auth/me | grep -i ratelimit-policy
 curl -s -o /dev/null -D - -H 'X-Forwarded-For: 203.0.113.9' https://reachinbox-one-zeta.vercel.app/api/auth/me | grep -i ratelimit-policy
 ```
-
-If the third differs from the first two, the number is too high. If the second is not this machine's key, it is too low. A signed-in user is counted by user ID, not by address, so this affects anonymous requests and the login routes (20 a minute per address).
 
 ## 5. Checking a deployment
 
@@ -90,7 +93,7 @@ If the third differs from the first two, the number is too high. If the second i
 4. In a browser: sign in with Google, land on `/scheduled`, reload, and still be signed in.
 5. `curl -s https://reachinbox-api-etm0.onrender.com/ready` lists `database`, `redis`, and `elasticsearch` as `up`.
 
-Verified on the hosted address (2026-10-08, after the settings of section 3 were made): steps 1 to 3, including the `Secure`, `SameSite=Lax` cookie of step 3; a write from the dashboard's origin is accepted and one from another origin is refused; and Google accepts the request, showing its sign-in page "to continue to reachinbox-one-zeta.vercel.app". Not verified here: step 4 from signing in onward, which needs a person with a Google account. Step 5 reported `elasticsearch: down` (section 7).
+Verified on the hosted address (2026-10-08, after the settings of section 3 were made): steps 1 to 3, including the `Secure`, `SameSite=Lax` cookie of step 3; a write from the dashboard's origin is accepted and one from another origin is refused; and Google accepts the request, showing its sign-in page "to continue to reachinbox-one-zeta.vercel.app". Step 4 was done by the owner, who reports being signed in; it was not observed from here. Step 5 reported `elasticsearch: down` (section 7). Slack answered `not_configured` (section 8).
 
 ## 6. Limits of the free plans
 
@@ -124,4 +127,20 @@ When it still says `down`, the API's log has the reason, in the line with `"even
 | `"status":401` or `403` | No API key, a wrong one, or one without rights on the `emails` indices. |
 | `"type":"ProductNotSupportedError"` | The address answers, and is not Elasticsearch 8 (OpenSearch, or an older server). |
 | `"status":400` | The cluster refused the index settings: a Serverless project. |
+
+## 8. Slack
+
+Without the three Slack variables the API has no Slack client: the sidebar says "Slack is not set up on this server, so it cannot be connected.", and `GET /api/slack/callback` redirects to `/?slack=error&reason=not_configured`. Nothing in the code is specific to where it runs; hosted, it needs the same three values as in development, with the callback on the dashboard's address.
+
+1. At api.slack.com/apps, open the app (the one whose client ID is in the development `.env`), or create one "From scratch" with the bot scope `incoming-webhook` (SLACK.md, section 9).
+2. OAuth & Permissions, Redirect URLs: add `https://reachinbox-one-zeta.vercel.app/api/slack/callback` and save. The development tunnel address can stay beside it.
+3. On Render, on the API service **and** the worker, set `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` (Basic Information, App Credentials), and `SLACK_REDIRECT_URI` to that same address. The API makes the connection; the worker is what posts the alerts, and with no Slack variables it records each alert as skipped.
+4. Deploy both.
+5. For anyone outside the app's own workspace to connect theirs: Manage Distribution, Activate Public Distribution. Until then Slack lets only that one workspace install it.
+
+Checking it:
+
+- `curl -si https://reachinbox-one-zeta.vercel.app/api/slack/callback | grep -i '^location'` ends in `reason=invalid_state`, no longer `not_configured`: the API has its Slack settings.
+- In the dashboard, signed in: the sidebar's Slack row offers "Connect"; Slack shows its channel picker; back in the dashboard a toast names the workspace and channel; "Send test message" puts a message in that channel.
+- An alert itself needs a sender to reach its hourly limit. With `MAX_EMAILS_PER_HOUR_PER_SENDER` set low on both services for the occasion, scheduling more emails than that for one hour posts one message for that sender and hour.
 

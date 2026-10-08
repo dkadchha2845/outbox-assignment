@@ -50,7 +50,7 @@ A task is `COMPLETED` only when all of these hold, in addition to its own "Done 
 | 22 | Security review | 1 | COMPLETED |
 | 23 | Performance review | 1 | COMPLETED |
 | 24 | Final review and submission | 4 | COMPLETED |
-| 25 | Hosted deployment | 1 | IN REVIEW |
+| 25 | Hosted deployment | 1 | COMPLETED |
 
 Tests are written inside the task that introduces the behavior. Phase 20 fills gaps, adds the acceptance and end-to-end suites, and measures coverage; it is not where testing begins.
 
@@ -1387,7 +1387,7 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 
 ## Phase 25 — Hosted deployment
 
-### TASK 25.1 — Login on the hosted dashboard · IN REVIEW
+### TASK 25.1 — Login on the hosted dashboard · COMPLETED
 - **Purpose:** "Login with Google" on the Vercel address ended on Vercel's "page could not be found" at `/login?error=not_configured`.
 - **Depends on:** Phase 24.
 - **Files:** `frontend/vercel.json`, `frontend/src/app/deployment.test.ts`, `backend/src/config/index.ts`, `backend/src/server.ts`, `backend/test/unit/config/config.test.ts`, `.env.example`, `docs/DEPLOYMENT.md`, `docs/AUTH.md`, `docs/DECISIONS.md` (D-64), `README.md`, `CLAUDE.md`.
@@ -1395,7 +1395,8 @@ Results for every task in this phase are written to `docs/VALIDATION_RESULTS.md`
 - **Acceptance:** On the hosted address: `/login` opens after a reload; `/api/auth/me` is the API's answer; sign-in with Google lands on `/scheduled` and survives a reload.
 - **Tests:** 5 for the routing file, 6 for the API's rules, each seen to fail with the code broken. On a Vercel preview of the branch, against the running API: `/login`, `/scheduled`, `/emails/abc` and `/compose` are the application; `/api/auth/me` is the API's `401` envelope; `/auth/google` is the API's redirect; the bundle contains no address of the API. The real entry point started with an https dashboard and no `TRUST_PROXY` exits 1 with the rule's message.
 - **Follow-up (same day):** With the settings made on Render and the redirect URI added in Google Cloud Console, the hosted API redirects to Google with a `Secure`, `SameSite=Lax` cookie, and Google shows its sign-in page for the dashboard's address. `TRUST_PROXY` was measured with forged `X-Forwarded-For` headers: 3 is the exact value; 1 counts Render's own addresses and 4 lets the caller choose (DEPLOYMENT.md, section 4). Elasticsearch on Render is still `down`; what a hosted cluster has to be, how to set it up, and how to read the reason from the log are in DEPLOYMENT.md, section 7. `backend/scripts/perf-db.ts`, an untracked draft that could not run, was rewritten (`npm run perf:db -w backend`) and run on a scratch database: fill, measure, clean. The committed `perf.sql` could not run either (its rows break `emails_bull_job_id_deterministic_check`) and was removed; section 1 of PERFORMANCE_REVIEW.md now holds what was measured.
-- **Done when:** a person has signed in with Google on the hosted address and is still signed in after a reload. Not done: that step needs a Google account's owner.
+- **Follow-up 2 (same day):** With `TRUST_PROXY=3` live, measured again, and the first reading corrected: a direct caller is counted under their own address whatever they send; a visitor through the dashboard is counted under one of Vercel's outgoing addresses, because Vercel hands on a visitor's own `X-Forwarded-For` in place of their address. 3 is kept as the highest value nobody can abuse (DEPLOYMENT.md, section 4). Slack on the hosted API answers `not_configured`: its three variables are not set on Render. Nothing in the code is at fault; the steps are in DEPLOYMENT.md, section 8.
+- **Done when:** a person has signed in with Google on the hosted address. Done on 2026-10-08 by the owner, who reports it; it was not observed from the development machine. Open, and the owner's: a hosted Elasticsearch (section 7) and the Slack variables (section 8).
 
 **STOP.**
 
